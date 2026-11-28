@@ -191,7 +191,8 @@ function byRule(a: LintIssue, b: LintIssue): number {
 	);
 }
 
-function basenameOf(path: string): string {
+/** Filename without folder or `.md` extension. */
+export function basenameOf(path: string): string {
 	return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
 }
 

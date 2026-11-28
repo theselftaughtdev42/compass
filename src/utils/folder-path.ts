@@ -8,3 +8,8 @@ export function renamedFolderPath(folder: string, oldPath: string, newPath: stri
 	if (folder.startsWith(`${oldPath}/`)) return newPath + folder.slice(oldPath.length);
 	return null;
 }
+
+/** Whether the file at `path` is a main note: a markdown file inside `mainNotesFolder` (at any depth). */
+export function isMainNotePath(path: string, mainNotesFolder: string): boolean {
+	return path.endsWith('.md') && (mainNotesFolder === '' || path.startsWith(`${mainNotesFolder}/`));
+}
