@@ -13,14 +13,20 @@ export async function collectMainNotes(
 	mainNotesFolder: string,
 ): Promise<MainNoteInput[] | null> {
 	if (mainNotesFolder !== '' && !app.vault.getFolderByPath(mainNotesFolder)) return null;
-	const prefix = mainNotesFolder === '' ? '' : `${mainNotesFolder}/`;
-	const files = app.vault.getMarkdownFiles().filter((file) => file.path.startsWith(prefix));
+	const files = app.vault
+		.getMarkdownFiles()
+		.filter((file) => isInMainNotesFolder(file, mainNotesFolder));
 
 	// Right after startup some notes may not be indexed yet; linting them would
 	// report a missing previous link that is really there.
 	if (files.some((file) => !app.metadataCache.getFileCache(file))) await cacheResolved(app);
 
 	return files.map((file) => toInput(app, file));
+}
+
+/** Whether `file` is inside the main notes folder (at any depth). */
+export function isInMainNotesFolder(file: TFile, mainNotesFolder: string): boolean {
+	return mainNotesFolder === '' || file.path.startsWith(`${mainNotesFolder}/`);
 }
 
 function toInput(app: App, file: TFile): MainNoteInput {
