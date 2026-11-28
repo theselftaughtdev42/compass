@@ -1,6 +1,7 @@
-import { App, normalizePath, PluginSettingTab, Setting } from 'obsidian';
+import { App, normalizePath, PluginSettingTab, Setting, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
 import { FolderSuggest } from './ui/folder-suggest';
+import { renamedFolderPath } from './utils/folder-path';
 
 export { DEFAULT_SETTINGS } from './settings-defaults';
 export type { CompassSettings } from './settings-defaults';
@@ -9,6 +10,19 @@ export function normalizeFolderPath(path: string): string {
 	const trimmed = path.trim();
 	if (trimmed === '' || trimmed === '/') return '';
 	return normalizePath(trimmed);
+}
+
+/** Keeps the main notes folder setting pointing at its folder when it, or a folder above it, is renamed. */
+export function followMainNotesFolderRenames(plugin: CompassPlugin): void {
+	plugin.registerEvent(
+		plugin.app.vault.on('rename', (file, oldPath) => {
+			if (!(file instanceof TFolder)) return;
+			const renamed = renamedFolderPath(plugin.settings.mainNotesFolder, oldPath, file.path);
+			if (renamed === null) return;
+			plugin.settings.mainNotesFolder = renamed;
+			void plugin.saveSettings();
+		}),
+	);
 }
 
 export class CompassSettingTab extends PluginSettingTab {
