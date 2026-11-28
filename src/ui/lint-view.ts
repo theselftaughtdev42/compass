@@ -89,22 +89,31 @@ export class LintView extends ItemView {
 		this.render();
 	}
 
-	/** Flags the report as out of date if the main notes folder is no longer the one it was linted against. */
+	/**
+	 * Flags the report as out of date if the main notes folder is no longer the one it was linted
+	 * against, or if the scoped note may be a main note again.
+	 */
 	mainNotesFolderChanged(mainNotesFolder: string): void {
-		if (mainNotesFolder !== this.lintedFolder) this.markStale();
+		if (mainNotesFolder !== this.lintedFolder || this.scopeNotMainNote) this.markStale();
 	}
 
-	/** Flags the report as out of date if `file`, at any of `paths`, is a main note. */
+	/**
+	 * Flags the report as out of date if `file`, at any of `paths`, is a main note, or is the
+	 * scoped note that was no longer a main note and may be one again.
+	 */
 	private checkStale(file: TAbstractFile, ...paths: string[]): void {
-		if (!this.report || this.stale) return;
-		if (file instanceof TFile && paths.some((path) => isMainNotePath(path, this.lintedFolder))) {
+		if (!(file instanceof TFile)) return;
+		const scopedNote = this.scopeNotMainNote && this.lintScope.kind === 'note' ? this.lintScope.path : null;
+		if (paths.some((path) => path === scopedNote || isMainNotePath(path, this.lintedFolder))) {
 			this.markStale();
 		}
 	}
 
+	/** Shows the "may be out of date" banner with Re-run, in place of any "no longer a main note" one. */
 	private markStale(): void {
-		if (!this.report || this.stale) return;
+		if (!this.report || (this.stale && !this.scopeNotMainNote)) return;
 		this.stale = true;
+		this.scopeNotMainNote = false;
 		this.render();
 	}
 
