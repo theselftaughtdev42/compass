@@ -1,4 +1,5 @@
 import { App, normalizePath, PluginSettingTab, Setting, TFolder } from 'obsidian';
+import { mainNotesFolderChanged } from './commands/lint';
 import type CompassPlugin from './main';
 import { FolderSuggest } from './ui/folder-suggest';
 import { renamedFolderPath } from './utils/folder-path';
@@ -21,6 +22,7 @@ export function followMainNotesFolderRenames(plugin: CompassPlugin): void {
 			if (renamed === null) return;
 			plugin.settings.mainNotesFolder = renamed;
 			void plugin.saveSettings();
+			mainNotesFolderChanged(plugin);
 		}),
 	);
 }
@@ -47,6 +49,7 @@ export class CompassSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.mainNotesFolder = normalizeFolderPath(value);
 						await this.plugin.saveSettings();
+						mainNotesFolderChanged(this.plugin);
 					});
 				new FolderSuggest(this.app, text.inputEl);
 			});

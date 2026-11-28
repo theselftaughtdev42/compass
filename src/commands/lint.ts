@@ -6,7 +6,7 @@ import { lintNotes } from '../rules/lint';
 import { LINT_ICON, LINT_VIEW_TYPE, LintView } from '../ui/lint-view';
 
 export function registerLint(plugin: CompassPlugin): void {
-	plugin.registerView(LINT_VIEW_TYPE, (leaf) => new LintView(leaf, () => void lintAllNotes(plugin)));
+	plugin.registerView(LINT_VIEW_TYPE, (leaf) => new LintView(leaf, (scope) => void lint(plugin, scope)));
 
 	plugin.addCommand({
 		id: 'lint-note',
@@ -50,7 +50,14 @@ async function lint(plugin: CompassPlugin, scope: LintScope): Promise<void> {
 	}
 	const report = buildReport(notes, lintNotes(notes), scope);
 	new Notice(report.notice);
-	(await openLintPanel(plugin))?.setReport(report);
+	(await openLintPanel(plugin))?.setReport(report, folder);
+}
+
+/** Flags lint panel results as out of date if they were linted against another main notes folder. */
+export function mainNotesFolderChanged(plugin: CompassPlugin): void {
+	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
+		if (leaf.view instanceof LintView) leaf.view.mainNotesFolderChanged(plugin.settings.mainNotesFolder);
+	}
 }
 
 /** Set while the panel is opening, so a second call reuses it instead of opening another. */

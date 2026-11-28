@@ -54,3 +54,19 @@
 .compass-lint-missing {
 	color: var(--text-faint);
 }
+
+.compass-lint-ran-at {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.compass-lint-stale {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
+	margin-bottom: var(--size-4-3);
+	border-radius: var(--radius-s);
+	background-color: rgba(var(--color-yellow-rgb), 0.15);
+}

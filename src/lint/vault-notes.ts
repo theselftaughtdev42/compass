@@ -1,5 +1,6 @@
 import { App, TFile } from 'obsidian';
 import { MainNoteInput } from '../rules/lint';
+import { isMainNotePath } from '../utils/folder-path';
 
 /** How long to wait for the metadata cache before linting with what it has. */
 const CACHE_WAIT_MS = 3000;
@@ -24,9 +25,9 @@ export async function collectMainNotes(
 	return files.map((file) => toInput(app, file));
 }
 
-/** Whether `file` is inside the main notes folder (at any depth). */
+/** Whether `file` is a main note: a markdown file inside the main notes folder (at any depth). */
 export function isInMainNotesFolder(file: TFile, mainNotesFolder: string): boolean {
-	return mainNotesFolder === '' || file.path.startsWith(`${mainNotesFolder}/`);
+	return isMainNotePath(file.path, mainNotesFolder);
 }
 
 function toInput(app: App, file: TFile): MainNoteInput {
