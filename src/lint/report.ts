@@ -46,24 +46,31 @@ export interface LintReport {
 	noteCount: number;
 	/** "N lint issues in M notes", or "No lint issues". */
 	summary: string;
+	/** The count notice: the summary, after the note's name in single-note scope. */
+	notice: string;
 }
 
 const RULE_ORDER = Object.keys(LINT_RULE_SUMMARIES) as LintRuleId[];
 const KIND_ORDER = Object.keys(LINT_ISSUE_NAMES) as LintIssueKind[];
 
 /**
- * Builds the report for `issues`, found by linting `notes`. A single-note scope
+ * Builds the report for `allIssues`, found by linting `notes`. A single-note scope
  * keeps only that note's issues; they were still found against every note.
  */
 export function buildReport(
 	notes: MainNoteInput[],
 	allIssues: LintIssue[],
-	scope: LintScope = ALL_NOTES,
+	scope: LintScope,
 ): LintReport {
 	const basenames = new Map(notes.map((n) => [n.path, n.basename]));
 	const nameOf = (path: string) => basenames.get(path) ?? basenameOf(path);
-	const issues =
-		scope.kind === 'all' ? allIssues : allIssues.filter((issue) => issue.path === scope.path);
+	const { issues, scopeName } =
+		scope.kind === 'all'
+			? { issues: allIssues, scopeName: 'All notes' }
+			: {
+					issues: allIssues.filter((issue) => issue.path === scope.path),
+					scopeName: nameOf(scope.path),
+				};
 
 	const byPath = new Map<string, LintIssue[]>();
 	for (const issue of issues) byPath.set(issue.path, [...(byPath.get(issue.path) ?? []), issue]);
@@ -85,14 +92,16 @@ export function buildReport(
 	unsortable.sort((a, b) => compareText(a.path, b.path));
 	sorted.sort((a, b) => compareIds(a.id, b.id) || compareText(a.group.path, b.group.path));
 
+	const summary = countText(issues.length, byPath.size);
 	return {
 		scope,
-		scopeName: scope.kind === 'all' ? 'All notes' : nameOf(scope.path),
+		scopeName,
 		unsortable,
 		sorted: sorted.map((s) => s.group),
 		issueCount: issues.length,
 		noteCount: byPath.size,
-		summary: countText(issues.length, byPath.size),
+		summary,
+		notice: scope.kind === 'all' ? summary : `${scopeName}: ${summary}`,
 	};
 }
 

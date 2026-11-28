@@ -43,24 +43,27 @@ export class LintView extends ItemView {
 
 		if (!this.report) {
 			root.createDiv({ cls: 'compass-lint-empty', text: 'Not run yet' });
-			const button = root.createEl('button', { cls: 'mod-cta', text: 'Run lint' });
-			// Not registerDomEvent: the button goes away on the next render, and its listener with it.
-			button.addEventListener('click', () => this.runLint());
+			this.addRunLintButton(root, 'Run lint').addClass('mod-cta');
 			return;
 		}
 
 		const header = root.createDiv({ cls: 'compass-lint-header' });
 		header.createDiv({ cls: 'compass-lint-scope', text: this.report.scopeName });
 		header.createDiv({ cls: 'compass-lint-summary', text: this.report.summary });
-		if (this.report.scope.kind === 'note') {
-			const button = header.createEl('button', { text: 'Switch to all notes' });
-			button.addEventListener('click', () => this.runLint());
-		}
+		if (this.report.scope.kind === 'note') this.addRunLintButton(header, 'Switch to all notes');
 		if (this.report.unsortable.length > 0) {
 			root.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
 			this.renderGroups(this.report.unsortable);
 		}
 		this.renderGroups(this.report.sorted);
+	}
+
+	/** A button that lints all notes. */
+	private addRunLintButton(parent: HTMLElement, text: string): HTMLButtonElement {
+		const button = parent.createEl('button', { text });
+		// Not registerDomEvent: the button goes away on the next render, and its listener with it.
+		button.addEventListener('click', () => this.runLint());
+		return button;
 	}
 
 	private renderGroups(groups: NoteGroup[]): void {

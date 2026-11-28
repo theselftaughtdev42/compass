@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lintNotes, MainNoteInput } from '../rules/lint';
-import { buildReport, countText, LintReport, LintScope } from './report';
+import { ALL_NOTES, buildReport, countText, LintReport, LintScope } from './report';
 
 function note(basename: string, previous?: string | string[]): MainNoteInput {
 	const link = (t: string) => `[[${t}]]`;
@@ -11,7 +11,7 @@ function note(basename: string, previous?: string | string[]): MainNoteInput {
 	};
 }
 
-function report(notes: MainNoteInput[], scope?: LintScope): LintReport {
+function report(notes: MainNoteInput[], scope: LintScope = ALL_NOTES): LintReport {
 	return buildReport(notes, lintNotes(notes), scope);
 }
 
@@ -118,6 +118,7 @@ describe('buildReport', () => {
 			issueCount: 0,
 			noteCount: 0,
 			summary: 'No lint issues',
+			notice: 'No lint issues',
 		});
 	});
 
@@ -146,11 +147,12 @@ describe('buildReport', () => {
 
 		it('names the note as the scope and counts only its issues', () => {
 			const r = report(notes, scope('3b-Other'));
-			expect([r.scopeName, r.issueCount, r.noteCount, r.summary]).toEqual([
+			expect([r.scopeName, r.issueCount, r.noteCount, r.summary, r.notice]).toEqual([
 				'3b-Other',
 				1,
 				1,
 				'1 lint issue in 1 note',
+				'3b-Other: 1 lint issue in 1 note',
 			]);
 		});
 

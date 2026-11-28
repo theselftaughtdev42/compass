@@ -49,7 +49,7 @@ async function lint(plugin: CompassPlugin, scope: LintScope): Promise<void> {
 		return;
 	}
 	const report = buildReport(notes, lintNotes(notes), scope);
-	new Notice(scope.kind === 'all' ? report.summary : `${report.scopeName}: ${report.summary}`);
+	new Notice(report.notice);
 	(await openLintPanel(plugin))?.setReport(report);
 }
 
