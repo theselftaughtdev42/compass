@@ -1,6 +1,17 @@
 .compass-lint-header {
-	font-weight: var(--font-semibold);
 	margin-bottom: var(--size-4-3);
+}
+
+.compass-lint-scope {
+	font-weight: var(--font-semibold);
+}
+
+.compass-lint-summary {
+	color: var(--text-muted);
+}
+
+.compass-lint-header button {
+	margin-top: var(--size-4-2);
 }
 
 .compass-lint-empty {

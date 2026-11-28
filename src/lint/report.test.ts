@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lintNotes, MainNoteInput } from '../rules/lint';
-import { buildReport, countText, LintReport } from './report';
+import { buildReport, countText, LintReport, LintScope } from './report';
 
 function note(basename: string, previous?: string | string[]): MainNoteInput {
 	const link = (t: string) => `[[${t}]]`;
@@ -11,8 +11,8 @@ function note(basename: string, previous?: string | string[]): MainNoteInput {
 	};
 }
 
-function report(notes: MainNoteInput[]): LintReport {
-	return buildReport(notes, lintNotes(notes));
+function report(notes: MainNoteInput[], scope?: LintScope): LintReport {
+	return buildReport(notes, lintNotes(notes), scope);
 }
 
 /** Each group as [note name, ...issue lines], with the rule ID after `·`. */
@@ -111,11 +111,52 @@ describe('buildReport', () => {
 	it('says "No lint issues" when the folder is clean', () => {
 		const r = report([note('3-Topic'), note('3a-A', '3-Topic')]);
 		expect(r).toEqual({
+			scope: { kind: 'all' },
+			scopeName: 'All notes',
 			unsortable: [],
 			sorted: [],
 			issueCount: 0,
 			noteCount: 0,
 			summary: 'No lint issues',
+		});
+	});
+
+	describe('single-note scope', () => {
+		const notes = [
+			note('3-Topic'),
+			note('3a-A', '3-Topic'),
+			note('3b-B', '3a-A'),
+			note('3b-Other', '3a-A'),
+			note('3d-D', '3c'),
+		];
+		const scope = (basename: string): LintScope => ({ kind: 'note', path: `Main/${basename}.md` });
+
+		it("shows only the note's lint issues, including ones that depend on other notes", () => {
+			const r = report(notes, scope('3b-B'));
+			expect(lines(r)).toEqual({
+				unsortable: [],
+				sorted: [['3b-B', 'Duplicate ID: ID also used by 3b-Other · N2']],
+			});
+		});
+
+		it('finds an orphan by looking at the whole folder', () => {
+			const r = report(notes, scope('3d-D'));
+			expect(lines(r).sorted).toEqual([['3d-D', "Orphan: predecessor 3c doesn't exist · N3"]]);
+		});
+
+		it('names the note as the scope and counts only its issues', () => {
+			const r = report(notes, scope('3b-Other'));
+			expect([r.scopeName, r.issueCount, r.noteCount, r.summary]).toEqual([
+				'3b-Other',
+				1,
+				1,
+				'1 lint issue in 1 note',
+			]);
+		});
+
+		it('says "No lint issues" for a clean note in a folder with issues', () => {
+			const r = report(notes, scope('3a-A'));
+			expect([r.unsortable, r.sorted, r.summary]).toEqual([[], [], 'No lint issues']);
 		});
 	});
 });

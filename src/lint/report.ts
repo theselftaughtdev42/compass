@@ -29,7 +29,15 @@ export interface NoteGroup {
 	issues: ReportIssue[];
 }
 
+/** What a report covers: every main note, or one note by vault path. */
+export type LintScope = { kind: 'all' } | { kind: 'note'; path: string };
+
+export const ALL_NOTES: LintScope = { kind: 'all' };
+
 export interface LintReport {
+	scope: LintScope;
+	/** The scope as shown in the panel header: "All notes" or the note's name. */
+	scopeName: string;
 	/** Notes with a missing or malformed ID, which can't be placed in the sequence. */
 	unsortable: NoteGroup[];
 	/** Notes with a valid ID, in Folgezettel order (R11). */
@@ -43,10 +51,19 @@ export interface LintReport {
 const RULE_ORDER = Object.keys(LINT_RULE_SUMMARIES) as LintRuleId[];
 const KIND_ORDER = Object.keys(LINT_ISSUE_NAMES) as LintIssueKind[];
 
-/** Builds the report for `issues`, found by linting `notes`. */
-export function buildReport(notes: MainNoteInput[], issues: LintIssue[]): LintReport {
+/**
+ * Builds the report for `issues`, found by linting `notes`. A single-note scope
+ * keeps only that note's issues; they were still found against every note.
+ */
+export function buildReport(
+	notes: MainNoteInput[],
+	allIssues: LintIssue[],
+	scope: LintScope = ALL_NOTES,
+): LintReport {
 	const basenames = new Map(notes.map((n) => [n.path, n.basename]));
 	const nameOf = (path: string) => basenames.get(path) ?? basenameOf(path);
+	const issues =
+		scope.kind === 'all' ? allIssues : allIssues.filter((issue) => issue.path === scope.path);
 
 	const byPath = new Map<string, LintIssue[]>();
 	for (const issue of issues) byPath.set(issue.path, [...(byPath.get(issue.path) ?? []), issue]);
@@ -69,6 +86,8 @@ export function buildReport(notes: MainNoteInput[], issues: LintIssue[]): LintRe
 	sorted.sort((a, b) => compareIds(a.id, b.id) || compareText(a.group.path, b.group.path));
 
 	return {
+		scope,
+		scopeName: scope.kind === 'all' ? 'All notes' : nameOf(scope.path),
 		unsortable,
 		sorted: sorted.map((s) => s.group),
 		issueCount: issues.length,

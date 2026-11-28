@@ -1,13 +1,18 @@
 import { Notice } from 'obsidian';
 import type CompassPlugin from '../main';
-import { buildReport } from '../lint/report';
-import { collectMainNotes } from '../lint/vault-notes';
+import { ALL_NOTES, buildReport, LintScope } from '../lint/report';
+import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintNotes } from '../rules/lint';
 import { LINT_ICON, LINT_VIEW_TYPE, LintView } from '../ui/lint-view';
 
 export function registerLint(plugin: CompassPlugin): void {
 	plugin.registerView(LINT_VIEW_TYPE, (leaf) => new LintView(leaf, () => void lintAllNotes(plugin)));
 
+	plugin.addCommand({
+		id: 'lint-note',
+		name: 'Lint note',
+		callback: () => void lintActiveNote(plugin),
+	});
 	plugin.addCommand({
 		id: 'lint-all-notes',
 		name: 'Lint all notes',
@@ -22,15 +27,29 @@ export function registerLint(plugin: CompassPlugin): void {
 }
 
 /** Lints the main notes folder, shows the report in the lint panel and a count notice. */
-export async function lintAllNotes(plugin: CompassPlugin): Promise<void> {
+export function lintAllNotes(plugin: CompassPlugin): Promise<void> {
+	return lint(plugin, ALL_NOTES);
+}
+
+/** Lints the main notes folder, showing only the active main note's lint issues. */
+export async function lintActiveNote(plugin: CompassPlugin): Promise<void> {
+	const file = plugin.app.workspace.getActiveFile();
+	if (!file || file.extension !== 'md' || !isInMainNotesFolder(file, plugin.settings.mainNotesFolder)) {
+		new Notice('The active file isn\'t a main note');
+		return;
+	}
+	await lint(plugin, { kind: 'note', path: file.path });
+}
+
+async function lint(plugin: CompassPlugin, scope: LintScope): Promise<void> {
 	const folder = plugin.settings.mainNotesFolder;
 	const notes = await collectMainNotes(plugin.app, folder);
 	if (!notes) {
 		new Notice(`Main notes folder not found: "${folder}"`);
 		return;
 	}
-	const report = buildReport(notes, lintNotes(notes));
-	new Notice(report.summary);
+	const report = buildReport(notes, lintNotes(notes), scope);
+	new Notice(scope.kind === 'all' ? report.summary : `${report.scopeName}: ${report.summary}`);
 	(await openLintPanel(plugin))?.setReport(report);
 }
 

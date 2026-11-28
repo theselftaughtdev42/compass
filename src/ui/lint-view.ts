@@ -49,7 +49,13 @@ export class LintView extends ItemView {
 			return;
 		}
 
-		root.createDiv({ cls: 'compass-lint-header', text: this.report.summary });
+		const header = root.createDiv({ cls: 'compass-lint-header' });
+		header.createDiv({ cls: 'compass-lint-scope', text: this.report.scopeName });
+		header.createDiv({ cls: 'compass-lint-summary', text: this.report.summary });
+		if (this.report.scope.kind === 'note') {
+			const button = header.createEl('button', { text: 'Switch to all notes' });
+			button.addEventListener('click', () => this.runLint());
+		}
 		if (this.report.unsortable.length > 0) {
 			root.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
 			this.renderGroups(this.report.unsortable);
