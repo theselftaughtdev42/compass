@@ -23,14 +23,29 @@ export function registerLint(plugin: CompassPlugin): void {
 
 /** Lints the main notes folder, shows the report in the lint panel and a count notice. */
 export async function lintAllNotes(plugin: CompassPlugin): Promise<void> {
-	const notes = collectMainNotes(plugin.app, plugin.settings.mainNotesFolder);
+	const folder = plugin.settings.mainNotesFolder;
+	const notes = await collectMainNotes(plugin.app, folder);
+	if (!notes) {
+		new Notice(`Main notes folder not found: "${folder}"`);
+		return;
+	}
 	const report = buildReport(notes, lintNotes(notes));
 	new Notice(report.summary);
 	(await openLintPanel(plugin))?.setReport(report);
 }
 
+/** Set while the panel is opening, so a second call reuses it instead of opening another. */
+let opening: Promise<LintView | null> | null = null;
+
 /** Reveals the lint panel, opening it in the right sidebar if there isn't one. */
-export async function openLintPanel(plugin: CompassPlugin): Promise<LintView | null> {
+export function openLintPanel(plugin: CompassPlugin): Promise<LintView | null> {
+	opening ??= revealPanel(plugin).finally(() => {
+		opening = null;
+	});
+	return opening;
+}
+
+async function revealPanel(plugin: CompassPlugin): Promise<LintView | null> {
 	const { workspace } = plugin.app;
 	let leaf = workspace.getLeavesOfType(LINT_VIEW_TYPE)[0] ?? null;
 	if (!leaf) {

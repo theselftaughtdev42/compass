@@ -1,16 +1,44 @@
-import { App } from 'obsidian';
+import { App, TFile } from 'obsidian';
 import { MainNoteInput } from '../rules/lint';
 
-/** Every markdown file in the main notes folder, with `previous` read from the metadata cache. */
-export function collectMainNotes(app: App, mainNotesFolder: string): MainNoteInput[] {
+/** How long to wait for the metadata cache before linting with what it has. */
+const CACHE_WAIT_MS = 3000;
+
+/**
+ * Every markdown file in the main notes folder, with `previous` read from the
+ * metadata cache, or null if the folder doesn't exist.
+ */
+export async function collectMainNotes(
+	app: App,
+	mainNotesFolder: string,
+): Promise<MainNoteInput[] | null> {
+	if (mainNotesFolder !== '' && !app.vault.getFolderByPath(mainNotesFolder)) return null;
 	const prefix = mainNotesFolder === '' ? '' : `${mainNotesFolder}/`;
-	return app.vault
-		.getMarkdownFiles()
-		.filter((file) => file.path.startsWith(prefix))
-		.map((file) => ({
-			path: file.path,
-			basename: file.basename,
-			previous: (app.metadataCache.getFileCache(file)?.frontmatter as { previous?: unknown } | undefined)
-				?.previous,
-		}));
+	const files = app.vault.getMarkdownFiles().filter((file) => file.path.startsWith(prefix));
+
+	// Right after startup some notes may not be indexed yet; linting them would
+	// report a missing previous link that is really there.
+	if (files.some((file) => !app.metadataCache.getFileCache(file))) await cacheResolved(app);
+
+	return files.map((file) => toInput(app, file));
+}
+
+function toInput(app: App, file: TFile): MainNoteInput {
+	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter as
+		| { previous?: unknown }
+		| undefined;
+	return { path: file.path, basename: file.basename, previous: frontmatter?.previous };
+}
+
+/** Resolves on the metadata cache's next `resolved` event, or after a timeout. */
+function cacheResolved(app: App): Promise<void> {
+	return new Promise((resolve) => {
+		const done = () => {
+			app.metadataCache.offref(ref);
+			window.clearTimeout(timer);
+			resolve();
+		};
+		const ref = app.metadataCache.on('resolved', done);
+		const timer = window.setTimeout(done, CACHE_WAIT_MS);
+	});
 }

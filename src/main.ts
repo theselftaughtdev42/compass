@@ -1,6 +1,12 @@
 import { Plugin } from 'obsidian';
 import { registerLint } from './commands/lint';
-import { CompassSettings, CompassSettingTab, DEFAULT_SETTINGS } from './settings';
+import {
+	CompassSettings,
+	CompassSettingTab,
+	DEFAULT_SETTINGS,
+	followMainNotesFolderRenames,
+	normalizeFolderPath,
+} from './settings';
 
 export default class CompassPlugin extends Plugin {
 	settings!: CompassSettings;
@@ -8,6 +14,7 @@ export default class CompassPlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
 		this.addSettingTab(new CompassSettingTab(this.app, this));
+		followMainNotesFolderRenames(this);
 		registerLint(this);
 	}
 
@@ -19,6 +26,10 @@ export default class CompassPlugin extends Plugin {
 			DEFAULT_SETTINGS,
 			(await this.loadData()) as Partial<CompassSettings>,
 		);
+		// data.json may be edited by hand, e.g. with a trailing slash.
+		const folder: unknown = this.settings.mainNotesFolder;
+		this.settings.mainNotesFolder =
+			typeof folder === 'string' ? normalizeFolderPath(folder) : DEFAULT_SETTINGS.mainNotesFolder;
 	}
 
 	async saveSettings() {
