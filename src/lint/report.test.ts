@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lintNotes, MainNoteInput } from '../rules/lint';
-import { ALL_NOTES, buildReport, countText, LintReport, LintScope } from './report';
+import { ALL_NOTES, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
 
 function note(basename: string, previous?: string | string[]): MainNoteInput {
 	const link = (t: string) => `[[${t}]]`;
@@ -15,10 +15,15 @@ function report(notes: MainNoteInput[], scope: LintScope = ALL_NOTES): LintRepor
 	return buildReport(notes, lintNotes(notes), scope);
 }
 
+const text = (parts: DetailPart[]) => parts.map((p) => (typeof p === 'string' ? p : p.name)).join('');
+
 /** Each group as [note name, ...issue lines], with the rule ID after `·`. */
 function lines(r: LintReport): { unsortable: string[][]; sorted: string[][] } {
 	const show = (groups: LintReport['sorted']) =>
-		groups.map((g) => [g.name, ...g.issues.map((i) => `${i.name}: ${i.detail} · ${i.rule}`)]);
+		groups.map((g) => [
+			g.name,
+			...g.issues.map((i) => `${i.name}: ${text(i.detailParts)} · ${i.rule}`),
+		]);
 	return { unsortable: show(r.unsortable), sorted: show(r.sorted) };
 }
 
@@ -160,6 +165,37 @@ describe('buildReport', () => {
 			const r = report(notes, scope('3a-A'));
 			expect([r.unsortable, r.sorted, r.summary]).toEqual([[], [], 'No lint issues']);
 		});
+	});
+});
+
+describe('detailParts', () => {
+	const ref = (name: string) => ({ path: `Main/${name}.md`, name });
+	const partsOf = (r: LintReport, noteName: string) =>
+		[...r.unsortable, ...r.sorted]
+			.find((g) => g.name === noteName)
+			?.issues.map((i) => i.detailParts);
+
+	it('links duplicate partners', () => {
+		const r = report([note('3-T'), note('3a-A', '3-T'), note('3a-B', '3-T'), note('3a-C', '3-T')]);
+		expect(partsOf(r, '3a-A')).toEqual([
+			['ID also used by ', ref('3a-B'), ' and ', ref('3a-C')],
+		]);
+	});
+
+	it('links existing predecessors, but not a missing predecessor ID', () => {
+		const r = report([note('3-T'), note('3a-A'), note('3c-C')]);
+		expect(partsOf(r, '3a-A')).toEqual([['should link to ', ref('3-T')]]);
+		expect(partsOf(r, '3c-C')).toEqual([
+			["predecessor 3b doesn't exist"],
+			['should link to ', '3b'],
+		]);
+	});
+
+	it('links previous link targets that name a main note, and the predecessor', () => {
+		const r = report([note('3-T'), note('3a-A', '3-T'), note('3b-B', ['3-T', 'Nowhere'])]);
+		expect(partsOf(r, '3b-B')).toEqual([
+			['links to ', ref('3-T'), ' and ', 'Nowhere', ', should link to ', ref('3a-A')],
+		]);
 	});
 });
 

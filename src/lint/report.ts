@@ -14,12 +14,20 @@ export interface ReportIssue {
 	kind: LintIssueKind;
 	/** Glossary name, e.g. `Orphan`. */
 	name: string;
-	/** What is wrong, e.g. `predecessor 3b doesn't exist`. */
-	detail: string;
+	/** What is wrong, e.g. `predecessor 3b doesn't exist`, as text and the notes it names. */
+	detailParts: DetailPart[];
 	rule: LintRuleId;
 	ruleSummary: string;
 	actions: LintAction[];
 }
+
+/** A main note named in a lint issue's detail. */
+export interface NoteRef {
+	path: string;
+	name: string;
+}
+
+export type DetailPart = string | NoteRef;
 
 export interface NoteGroup {
 	/** Vault path of the main note. */
@@ -115,39 +123,51 @@ function reportIssue(issue: LintIssue, nameOf: (path: string) => string): Report
 	return {
 		kind: issue.kind,
 		name: LINT_ISSUE_NAMES[issue.kind],
-		detail: detailOf(issue, nameOf),
+		detailParts: detailOf(issue, nameOf),
 		rule: issue.rule,
 		ruleSummary: LINT_RULE_SUMMARIES[issue.rule],
 		actions: [],
 	};
 }
 
-function detailOf(issue: LintIssue, nameOf: (path: string) => string): string {
-	const names = (paths: string[]) => paths.map(nameOf);
+function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPart[] {
+	const refs = (paths: string[]): NoteRef[] => paths.map((path) => ({ path, name: nameOf(path) }));
 	switch (issue.kind) {
 		case 'missing-id':
-			return "filename doesn't start with a Folgezettel ID";
+			return ["filename doesn't start with a Folgezettel ID"];
 		case 'malformed-id':
-			return `${idCandidate(nameOf(issue.path))} isn't a valid Folgezettel ID`;
+			return [`${idCandidate(nameOf(issue.path))} isn't a valid Folgezettel ID`];
 		case 'duplicate-id':
-			return `ID also used by ${list(names(issue.sharedWith), 'and')}`;
+			return ['ID also used by ', ...list(refs(issue.sharedWith), 'and')];
 		case 'orphan':
-			return `predecessor ${issue.predecessorId} doesn't exist`;
+			return [`predecessor ${issue.predecessorId} doesn't exist`];
 		case 'skipped-branch':
-			return `branch ${issue.requiredBranchId} doesn't exist yet`;
+			return [`branch ${issue.requiredBranchId} doesn't exist yet`];
 		case 'missing-previous-link':
-			return `should link to ${expected(issue.predecessorId, names(issue.predecessorPaths))}`;
+			return ['should link to ', ...expected(issue.predecessorId, refs(issue.predecessorPaths))];
 		case 'previous-link-mismatch': {
-			const linksTo = `links to ${list(issue.targets, 'and')}`;
-			if (issue.predecessorId === null) return `${linksTo}, but a bare root has no predecessor`;
-			return `${linksTo}, should link to ${expected(issue.predecessorId, names(issue.predecessorPaths))}`;
+			const targetNotes = refs(issue.targetPaths);
+			const targets = issue.targets.map((target) => targetRef(target, targetNotes));
+			const linksTo = ['links to ', ...list(targets, 'and')];
+			if (issue.predecessorId === null) return [...linksTo, ', but a bare root has no predecessor'];
+			return [
+				...linksTo,
+				', should link to ',
+				...expected(issue.predecessorId, refs(issue.predecessorPaths)),
+			];
 		}
 	}
 }
 
+/** The note a previous link target names, if exactly one main note has that name. */
+function targetRef(target: string, targetNotes: NoteRef[]): DetailPart {
+	const [only, ...rest] = targetNotes.filter((n) => n.name === target);
+	return only && rest.length === 0 ? only : target;
+}
+
 /** The existing predecessor notes, or else the predecessor's ID. */
-function expected(predecessorId: string, predecessorNames: string[]): string {
-	return predecessorNames.length > 0 ? list(predecessorNames, 'or') : predecessorId;
+function expected(predecessorId: string, predecessors: NoteRef[]): DetailPart[] {
+	return predecessors.length > 0 ? list(predecessors, 'or') : [predecessorId];
 }
 
 /** The ID part of a filename: the text before the first `-`. */
@@ -156,9 +176,12 @@ function idCandidate(basename: string): string {
 	return dash === -1 ? basename : basename.slice(0, dash);
 }
 
-function list(items: string[], conjunction: 'and' | 'or'): string {
-	if (items.length <= 1) return items.join('');
-	return `${items.slice(0, -1).join(', ')} ${conjunction} ${items[items.length - 1] ?? ''}`;
+/** `items` joined as "a, b and c". */
+function list(items: DetailPart[], conjunction: 'and' | 'or'): DetailPart[] {
+	return items.flatMap((item, i) => {
+		if (i === 0) return [item];
+		return [i === items.length - 1 ? ` ${conjunction} ` : ', ', item];
+	});
 }
 
 function byRule(a: LintIssue, b: LintIssue): number {
