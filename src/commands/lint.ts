@@ -48,6 +48,11 @@ async function lint(plugin: CompassPlugin, scope: LintScope): Promise<void> {
 		new Notice(`Main notes folder not found: "${folder}"`);
 		return;
 	}
+	// A re-run of a note deleted, moved or left out by a folder change would report no issues.
+	if (scope.kind === 'note' && !notes.some((note) => note.path === scope.path)) {
+		(await openLintPanel(plugin))?.showScopeNotMainNote();
+		return;
+	}
 	const report = buildReport(notes, lintNotes(notes), scope);
 	new Notice(report.notice);
 	(await openLintPanel(plugin))?.setReport(report, folder);

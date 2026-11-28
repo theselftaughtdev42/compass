@@ -1,5 +1,5 @@
 import { debounce, ItemView, Keymap, moment, setTooltip, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
-import { ALL_NOTES, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
+import { ALL_NOTES, basenameOf, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
 import { isMainNotePath } from '../utils/folder-path';
 
 export const LINT_VIEW_TYPE = 'compass-lint';
@@ -17,6 +17,8 @@ export class LintView extends ItemView {
 	/** The report's scope, following the scoped note if it is renamed. */
 	private lintScope: LintScope = ALL_NOTES;
 	private stale = false;
+	/** Set when a re-run found the scoped note is no longer a main note. */
+	private scopeNotMainNote = false;
 	/** Paths of the notes the panel links to, so unrelated vault changes don't re-render it. */
 	private linkedPaths = new Set<string>();
 
@@ -77,6 +79,13 @@ export class LintView extends ItemView {
 		this.ranAt = new Date();
 		this.lintScope = report.scope;
 		this.stale = false;
+		this.scopeNotMainNote = false;
+		this.render();
+	}
+
+	/** Shows, in place of Re-run, that the scoped note can't be linted on its own any more. */
+	showScopeNotMainNote(): void {
+		this.scopeNotMainNote = true;
 		this.render();
 	}
 
@@ -113,8 +122,13 @@ export class LintView extends ItemView {
 
 		if (this.stale) {
 			const banner = root.createDiv({ cls: 'compass-lint-stale' });
-			banner.createSpan({ text: 'Results may be out of date' });
-			this.addRunLintButton(banner, 'Re-run', () => this.lintScope).addClass('mod-cta');
+			if (this.scopeNotMainNote && this.lintScope.kind === 'note') {
+				banner.createSpan({ text: `${basenameOf(this.lintScope.path)} is no longer a main note` });
+				this.addRunLintButton(banner, 'Switch to all notes', () => ALL_NOTES).addClass('mod-cta');
+			} else {
+				banner.createSpan({ text: 'Results may be out of date' });
+				this.addRunLintButton(banner, 'Re-run', () => this.lintScope).addClass('mod-cta');
+			}
 		}
 
 		const header = root.createDiv({ cls: 'compass-lint-header' });
