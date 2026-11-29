@@ -5,9 +5,24 @@ import { isMainNotePath } from '../utils/folder-path';
 export const LINT_VIEW_TYPE = 'compass-lint';
 export const LINT_ICON = 'list-checks';
 
+/** How long auto re-run waits after the last main note change. */
+const AUTO_RERUN_MS = 1000;
+
+/** What the lint panel needs from the plugin. */
+export interface LintViewHost {
+	/** Lints with `scope`, showing the report in the panel with a count notice. */
+	lint(scope: LintScope): void;
+	/** Lints with `scope` into `view` alone, without a notice. */
+	relint(view: LintView, scope: LintScope): void;
+	/** Whether the **Auto re-run lint** setting is on. */
+	autoRerun(): boolean;
+	isMainNote(file: TFile): boolean;
+}
+
 /**
- * The lint panel. It only renders reports it is given and never lints on its own,
- * but flags its report as out of date once a main note or the main notes folder changes.
+ * The lint panel. Once a main note or the main notes folder changes, it flags its report as
+ * out of date, or with auto re-run on, re-lints with the same scope. A single-note panel then
+ * also follows the active main note. It never lints before the first run.
  */
 export class LintView extends ItemView {
 	private report: LintReport | null = null;
@@ -21,10 +36,22 @@ export class LintView extends ItemView {
 	private scopeNotMainNote = false;
 	/** Paths of the notes the panel links to, so unrelated vault changes don't re-render it. */
 	private linkedPaths = new Set<string>();
+	/** Set once the panel closes, so a lint run still in flight doesn't update it. */
+	closed = false;
+	/** Set while an auto re-run waits out the debounce. */
+	private rerunPending = false;
+	private readonly rerun = debounce(
+		() => {
+			this.rerunPending = false;
+			this.host.relint(this, this.lintScope);
+		},
+		AUTO_RERUN_MS,
+		true,
+	);
 
 	constructor(
 		leaf: WorkspaceLeaf,
-		private readonly runLint: (scope: LintScope) => void,
+		private readonly host: LintViewHost,
 	) {
 		super(leaf);
 	}
@@ -70,7 +97,14 @@ export class LintView extends ItemView {
 		);
 		// Not vault `modify`: by `changed` the frontmatter the lint reads is already re-parsed.
 		this.registerEvent(this.app.metadataCache.on('changed', (file) => this.checkStale(file, file.path)));
+		this.registerEvent(this.app.workspace.on('file-open', (file) => this.followActiveNote(file)));
 		this.render();
+	}
+
+	async onClose(): Promise<void> {
+		this.closed = true;
+		this.rerun.cancel();
+		this.rerunPending = false;
 	}
 
 	setReport(report: LintReport, mainNotesFolder: string): void {
@@ -85,6 +119,7 @@ export class LintView extends ItemView {
 
 	/** Shows, in place of Re-run, that the scoped note can't be linted on its own any more. */
 	showScopeNotMainNote(): void {
+		this.stale = true;
 		this.scopeNotMainNote = true;
 		this.render();
 	}
@@ -94,7 +129,21 @@ export class LintView extends ItemView {
 	 * against, or if the scoped note may be a main note again.
 	 */
 	mainNotesFolderChanged(mainNotesFolder: string): void {
-		if (mainNotesFolder !== this.lintedFolder || this.scopeNotMainNote) this.markStale();
+		if (mainNotesFolder !== this.lintedFolder || this.scopeNotMainNote) this.outOfDate();
+	}
+
+	/**
+	 * Once auto re-run is on, re-lints results flagged as out of date. Once it is off, flags them
+	 * as out of date if a re-run was still pending.
+	 */
+	autoRerunChanged(): void {
+		if (this.host.autoRerun()) {
+			if (this.stale && !this.scopeNotMainNote) this.scheduleRerun();
+		} else if (this.rerunPending) {
+			this.rerun.cancel();
+			this.rerunPending = false;
+			this.markStale();
+		}
 	}
 
 	/**
@@ -105,12 +154,33 @@ export class LintView extends ItemView {
 		if (!(file instanceof TFile)) return;
 		const scopedNote = this.scopeNotMainNote && this.lintScope.kind === 'note' ? this.lintScope.path : null;
 		if (paths.some((path) => path === scopedNote || isMainNotePath(path, this.lintedFolder))) {
-			this.markStale();
+			this.outOfDate();
 		}
 	}
 
+	/** Re-lints with auto re-run on, else shows the "may be out of date" banner. Nothing before the first run. */
+	private outOfDate(): void {
+		if (!this.report) return;
+		if (this.host.autoRerun()) this.scheduleRerun();
+		else this.markStale();
+	}
+
+	private scheduleRerun(): void {
+		this.rerunPending = true;
+		this.rerun();
+	}
+
+	/** With auto re-run on, re-lints a single-note panel straight away for a newly active main note. */
+	private followActiveNote(file: TFile | null): void {
+		if (!file || !this.report || this.lintScope.kind !== 'note' || file.path === this.lintScope.path) return;
+		if (!this.host.autoRerun() || !this.host.isMainNote(file)) return;
+		this.lintScope = { kind: 'note', path: file.path };
+		this.scheduleRerun();
+		this.rerun.run();
+	}
+
 	/** Shows the "may be out of date" banner with Re-run, in place of any "no longer a main note" one. */
-	private markStale(): void {
+	markStale(): void {
 		if (!this.report || (this.stale && !this.scopeNotMainNote)) return;
 		this.stale = true;
 		this.scopeNotMainNote = false;
@@ -158,7 +228,7 @@ export class LintView extends ItemView {
 	private addRunLintButton(parent: HTMLElement, text: string, scope: () => LintScope): HTMLButtonElement {
 		const button = parent.createEl('button', { text });
 		// Not registerDomEvent: the button goes away on the next render, and its listener with it.
-		button.addEventListener('click', () => this.runLint(scope()));
+		button.addEventListener('click', () => this.host.lint(scope()));
 		return button;
 	}
 
@@ -200,5 +270,5 @@ export class LintView extends ItemView {
 /** The time of day for a run today, else the date and time. */
 function ranAtText(ranAt: Date): string {
 	const time = moment(ranAt);
-	return time.format(time.isSame(moment(), 'day') ? 'LT' : 'lll');
+	return time.format(time.isSame(moment(), 'day') ? 'LTS' : 'll LTS');
 }
