@@ -1,5 +1,5 @@
 import { App, normalizePath, PluginSettingTab, Setting, TFolder } from 'obsidian';
-import { mainNotesFolderChanged } from './commands/lint';
+import { autoRerunLintChanged, mainNotesFolderChanged } from './commands/lint';
 import type CompassPlugin from './main';
 import { FolderSuggest } from './ui/folder-suggest';
 import { renamedFolderPath } from './utils/folder-path';
@@ -53,5 +53,16 @@ export class CompassSettingTab extends PluginSettingTab {
 					});
 				new FolderSuggest(this.app, text.inputEl);
 			});
+
+		new Setting(containerEl)
+			.setName('Auto re-run lint')
+			.setDesc('While the lint panel is open, re-lint when a main note changes.')
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.autoRerunLint).onChange(async (value) => {
+					this.plugin.settings.autoRerunLint = value;
+					await this.plugin.saveSettings();
+					autoRerunLintChanged(this.plugin);
+				}),
+			);
 	}
 }
