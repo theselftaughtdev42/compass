@@ -54,26 +54,35 @@ function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
 	return file.extension === 'md' && isInMainNotesFolder(file, plugin.settings.mainNotesFolder);
 }
 
+/** Counts lint runs, so a run that finishes after a newer one has started is dropped. */
+let latestRun = 0;
+
 /**
  * Lints with `scope` and shows the report in the lint panel with a count notice. An auto re-run
  * passes its `panel` instead: the report goes there without a notice or revealing the panel.
+ * The result is dropped if a newer run has started or the panel has closed.
  */
 async function lint(plugin: CompassPlugin, scope: LintScope, panel?: LintView): Promise<void> {
+	const run = ++latestRun;
+	const superseded = () => run !== latestRun || panel?.closed === true;
 	const folder = plugin.settings.mainNotesFolder;
 	const notes = await collectMainNotes(plugin.app, folder);
+	if (superseded()) return;
 	if (!notes) {
 		if (panel) panel.markStale();
 		else new Notice(`Main notes folder not found: "${folder}"`);
 		return;
 	}
+	const view = panel ?? (await openLintPanel(plugin));
+	if (!view || superseded()) return;
 	// A re-run of a note deleted, moved or left out by a folder change would report no issues.
 	if (scope.kind === 'note' && !notes.some((note) => note.path === scope.path)) {
-		(panel ?? (await openLintPanel(plugin)))?.showScopeNotMainNote();
+		view.showScopeNotMainNote();
 		return;
 	}
 	const report = buildReport(notes, lintNotes(notes), scope);
 	if (!panel) new Notice(report.notice);
-	(panel ?? (await openLintPanel(plugin)))?.setReport(report, folder);
+	view.setReport(report, folder);
 }
 
 /** Flags lint panel results as out of date if they were linted against another main notes folder. */

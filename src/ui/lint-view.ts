@@ -36,6 +36,8 @@ export class LintView extends ItemView {
 	private scopeNotMainNote = false;
 	/** Paths of the notes the panel links to, so unrelated vault changes don't re-render it. */
 	private linkedPaths = new Set<string>();
+	/** Set once the panel closes, so a lint run still in flight doesn't update it. */
+	closed = false;
 	/** Set while an auto re-run waits out the debounce. */
 	private rerunPending = false;
 	private readonly rerun = debounce(
@@ -100,6 +102,7 @@ export class LintView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		this.closed = true;
 		this.rerun.cancel();
 		this.rerunPending = false;
 	}
