@@ -36,7 +36,7 @@ describe('R1–R4 syntax', () => {
 	});
 
 	it('R2: treats a multi-letter run as one segment', () => {
-		expect(id('3aa').segments).toEqual([{ kind: 'letter', value: 27, dots: 0 }]);
+		expect(id('3za').segments).toEqual([{ kind: 'letter', value: 27, dots: 0 }]);
 	});
 
 	it('R3: records dots on the segment they precede', () => {
@@ -94,4 +94,44 @@ describe('R11 sort order', () => {
 			expect(shuffled.map(id).sort(compareIds).map(formatId)).toEqual(order);
 		},
 	);
+});
+
+describe('R11 alphabetical listing', () => {
+	const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+	// Each branch is its parent plus the dots before its own segments.
+	const branches: [string, 'letter' | 'number'][] = [
+		['3', 'letter'],
+		['3.', 'letter'],
+		['3a', 'number'],
+		['3a.', 'number'],
+		['3z..', 'number'],
+		['3za', 'number'],
+		['3a1', 'letter'],
+		['3zza.10', 'letter'],
+		['3a..2.zz', 'number'],
+	];
+
+	it.each(branches)('lists the branch %s… in value order', (stem, kind) => {
+		const other = kind === 'letter' ? ['1', '10', '.1', '..1', '1a', '1.za'] : ['a', 'za', '.a', '..a', 'a1', 'zz.10'];
+		const note = (value: number) => stem + (kind === 'letter' ? valueToLetters(value) : String(value));
+		const parent = stem.replace(/\.+$/, '');
+		const before = (a: string, b: string) => {
+			expect(parseId(a), a).not.toBeNull();
+			expect(parseId(b), b).not.toBeNull();
+			// Titles that would reverse the order if they were compared too early.
+			for (const [titleA, titleB] of [['', ''], ['-Zebra', '-Apple'], ['-9 lives', ''], ['', '-Apple']]) {
+				expect(collator.compare(a + titleA, b + titleB), `${a}${titleA} before ${b}${titleB}`).toBeLessThan(0);
+			}
+		};
+
+		before(parent, note(1));
+		for (let value = 1; value <= 80; value++) {
+			const next = note(value + 1);
+			before(note(value), next);
+			for (const suffix of other) {
+				before(note(value), note(value) + suffix);
+				before(note(value) + suffix, next);
+			}
+		}
+	});
 });

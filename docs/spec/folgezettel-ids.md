@@ -17,7 +17,7 @@ number-part  = dots , number , [ letter-part ] ;
 
 root         = "0" | number ;
 number       = nonzero-digit , { digit } ;
-letters      = lower , { lower } ;
+letters      = { "z" } , lower ;
 dots         = { "." } ;
 
 nonzero-digit = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
@@ -37,7 +37,7 @@ A bare root (e.g. `3`) is a topic head note. It is optional.
 
 After the root, segments alternate letter → number → letter …, starting with a letter. No separator is needed because each segment changes type.
 
-- A **letter segment** is one or more lowercase letters `a`–`z`. Letters MUST be lowercase: `3A`, `3Ab` and `3aB` are invalid, never read as `3a` or `3ab`. A run of letters is always one segment: `aa` is one segment, not two. A letter segment has at most 6 letters.
+- A **letter segment** is zero or more `z`s followed by one lowercase letter `a`–`z`. Letters MUST be lowercase: `3A`, `3Za` and `3zA` are invalid, never read as `3a` or `3za`. A run of letters is always one segment: `za` is one segment, not two. Only `z` can be followed by another letter: `3aa` and `3ba` are invalid. A letter segment has at most 15 letters.
 - A **number segment** is a positive integer with no leading zeros. `0` is not a valid number segment. A number segment has at most 15 digits.
 
 ### R3. Dots
@@ -48,7 +48,7 @@ Any segment after the root MAY be preceded by one or more dots. Dots MUST NOT ap
 
 Each ID has exactly one spelling. Two IDs are the same ID only if their text is identical.
 
-Invalid examples: `""`, `a`, `03`, `3A`, `3a01`, `3a0`, `3a.`, `.3a`, `3a-1`, `3a 1`, `1234567890123456` (16 digits), `3abcdefg` (7 letters).
+Invalid examples: `""`, `a`, `03`, `3A`, `3a01`, `3a0`, `3a.`, `.3a`, `3a-1`, `3a 1`, `1234567890123456` (16 digits), `3aa`, `3ab1c`, `3ba`, `3zaa`, `3zzzzzzzzzzzzzzzz` (16 letters).
 
 ## 2. Segment values
 
@@ -57,13 +57,15 @@ Invalid examples: `""`, `a`, `03`, `3A`, `3a01`, `3a0`, `3a.`, `.3a`, `3a-1`, `3
 Every segment after the root has a 1-based value. The first value of each type is `1` or `a`.
 
 - Number segments count in decimal with no roll-over: `9` → `10`.
-- Letter segments count like spreadsheet columns: `a`–`z` is 1–26, then `aa` (27) … `az` (52), `ba` (53) … `zz` (702), `aaa` (703).
+- Letter segments count `a`–`z` as 1–26, then keep the `z` and add a letter: `za` (27) … `zz` (52), `zza` (53). The value is 26 × the number of leading `z`s, plus the value of the last letter. This keeps letters in value order when IDs are sorted alphabetically (R11).
 
 ## 3. Sequence
 
 ### R6. Next note
 
-Incrementing the last segment gives the next note in the sequence: `3a` → `3b`, `3a1` → `3a2`, `3z` → `3aa`.
+Incrementing the last segment gives the next note in the sequence: `3a` → `3b`, `3a1` → `3a2`, `3z` → `3za`, `3zz` → `3zza`.
+
+A segment at the largest value its length limit allows (R2) has no next note. For letters that is 390: `3zzzzzzzzzzzzzzz` (15 letters) has no next note, because the next value, `3zzzzzzzzzzzzzzza`, has 16 letters and is invalid. For numbers it is 15 nines: `3a999999999999999` has no next note.
 
 ### R7. Branch
 
@@ -102,18 +104,24 @@ The **lineage** is the run of predecessors back to the root:
 IDs sort depth-first. Compare roots by number, then segments position by position:
 
 1. fewer dots first;
-2. then lower value first (letters by value, not alphabetically);
+2. then lower value first;
 3. if one ID is a prefix of the other, the shorter one comes first.
 
 `3, 3a, 3a1, 3a2, 3a.1, 3a.2, 3a..1, 3b`
 
-Letters sort by value: `3z` comes before `3aa`. Roots sort by number: `9a` comes before `10`.
+`3y, 3z, 3z1, 3z10, 3za, 3zz, 3zza`
+
+Roots sort by number: `9a` comes before `10`.
+
+The IDs of notes within a branch are also in this order under a numeric-aware alphabetical sort: each note comes before its descendants, and its descendants before the next note. Order between branches of the same parent is not guaranteed there: `3a.1` may come before `3a1`.
 
 ## 5. Note rules
 
 These rules apply to main notes. Each one that a note breaks is a lint issue, named as in `GLOSSARY.md`. One note can have several issues. A note with a missing or malformed ID gets no other issues, because the other rules need its ID.
 
 ### N1. Filename
+
+Compass applies these rules to Markdown files. The `.md` extension is not part of the ID or the title, and Obsidian's file explorer sorts without it.
 
 A main note's filename (without `.md`) is `<id>-<title>`, or just `<id>` for a note with no title. The ID is the text before the first `-`; the title MAY contain more dashes (`3a-Title - with dash`).
 
