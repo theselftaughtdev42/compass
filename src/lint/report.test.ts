@@ -87,11 +87,11 @@ describe('buildReport', () => {
 	});
 
 	it('orders notes by Folgezettel ID (R11)', () => {
-		const ids = ['10', '3aa', '9a', '3a.1', '3z', '3a1', '3a..1', '3a2', '3a'];
+		const ids = ['10', '3za', '9a', '3a.1', '3z', '3a1', '3a..1', '3a2', '3a'];
 		// Every note is a duplicate, so each one has an issue.
 		const notes = ids.flatMap((id) => [note(`${id}-X`), note(`${id}-Y`)]);
 		const order = report(notes).sorted.map((g) => g.name.split('-')[0]);
-		expect([...new Set(order)]).toEqual(['3a', '3a1', '3a2', '3a.1', '3a..1', '3z', '3aa', '9a', '10']);
+		expect([...new Set(order)]).toEqual(['3a', '3a1', '3a2', '3a.1', '3a..1', '3z', '3za', '9a', '10']);
 	});
 
 	it('puts issues within a note in rule order', () => {

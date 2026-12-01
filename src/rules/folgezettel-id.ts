@@ -7,7 +7,7 @@ export type SegmentKind = 'number' | 'letter';
 
 export interface Segment {
 	kind: SegmentKind;
-	/** 1-based ordinal: `1` → 1, `a` → 1, `z` → 26, `aa` → 27. */
+	/** 1-based ordinal: `1` → 1, `a` → 1, `z` → 26, `za` → 27. */
 	value: number;
 	/** Dots before the segment; each marks one more branch from the same parent. */
 	dots: number;
@@ -20,9 +20,9 @@ export interface FolgezettelId {
 	segments: Segment[];
 }
 
-// Length caps (R1, R2) keep every value a safe integer.
+// The 15-digit caps (R1, R2) keep every value a safe integer; letters share the limit.
 const ROOT_PATTERN = /^(0|[1-9]\d{0,14})/;
-const SEGMENT_PATTERN = /^(\.*)([a-z]{1,6}|[1-9]\d{0,14})/;
+const SEGMENT_PATTERN = /^(\.*)(z{0,14}[a-z]|[1-9]\d{0,14})/;
 
 /** Parses an ID such as `3a.1b`. Returns null if it breaks the syntax rules. */
 export function parseId(text: string): FolgezettelId | null {
@@ -109,22 +109,13 @@ export function compareIds(a: FolgezettelId, b: FolgezettelId): number {
 	return a.segments.length - b.segments.length;
 }
 
-/** Spreadsheet-column style: `a` → 1, `z` → 26, `aa` → 27. */
+/** Leading `z`s count 26 each (R5): `a` → 1, `z` → 26, `za` → 27, `zza` → 53. */
 export function lettersToValue(letters: string): number {
-	let value = 0;
-	for (const char of letters) {
-		value = value * 26 + (char.charCodeAt(0) - 96);
-	}
-	return value;
+	const leadingZs = letters.length - 1;
+	return leadingZs * 26 + (letters.charCodeAt(leadingZs) - 96);
 }
 
 export function valueToLetters(value: number): string {
-	let letters = '';
-	let n = value;
-	while (n > 0) {
-		const remainder = (n - 1) % 26;
-		letters = String.fromCharCode(97 + remainder) + letters;
-		n = Math.floor((n - 1) / 26);
-	}
-	return letters;
+	const leadingZs = Math.floor((value - 1) / 26);
+	return 'z'.repeat(leadingZs) + String.fromCharCode(97 + ((value - 1) % 26));
 }

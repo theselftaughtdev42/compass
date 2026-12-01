@@ -8,13 +8,16 @@
 		{ "id": "3a", "rule": "R2" },
 		{ "id": "3a1", "rule": "R2" },
 		{ "id": "3z10b", "rule": "R2" },
-		{ "id": "3aa", "rule": "R2" },
-		{ "id": "3ab1c", "rule": "R2" },
+		{ "id": "3za", "rule": "R2" },
+		{ "id": "3zz", "rule": "R2" },
+		{ "id": "3zza", "rule": "R2" },
+		{ "id": "3zb1c", "rule": "R2" },
 		{ "id": "3a.1b", "rule": "R3" },
 		{ "id": "3a..1", "rule": "R3" },
 		{ "id": "3.a", "rule": "R3" },
 		{ "id": "123456789012345", "rule": "R1" },
-		{ "id": "3zzzzzz123456789012345", "rule": "R2" }
+		{ "id": "3zzzzzzzzzzzzzzz123456789012345", "rule": "R2" },
+		{ "id": "3a999999999999999", "rule": "R2" }
 	],
 	"invalid": [
 		{ "id": "", "rule": "R1" },
@@ -23,6 +26,8 @@
 		{ "id": "3A", "rule": "R2" },
 		{ "id": "3Ab", "rule": "R2" },
 		{ "id": "3aB", "rule": "R2" },
+		{ "id": "3Za", "rule": "R2" },
+		{ "id": "3zA", "rule": "R2" },
 		{ "id": "3a1B", "rule": "R2" },
 		{ "id": "3a01", "rule": "R2" },
 		{ "id": "3a0", "rule": "R2" },
@@ -32,22 +37,30 @@
 		{ "id": "3a 1", "rule": "R2" },
 		{ "id": "1234567890123456", "rule": "R1" },
 		{ "id": "3a1234567890123456", "rule": "R2" },
-		{ "id": "3abcdefg", "rule": "R2" },
+		{ "id": "3aa", "rule": "R2" },
+		{ "id": "3ab1c", "rule": "R2" },
+		{ "id": "3ba", "rule": "R2" },
+		{ "id": "3zaa", "rule": "R2" },
+		{ "id": "3zzzzzzzzzzzzzzzz", "rule": "R2" },
+		{ "id": "3zzzzzzzzzzzzzzza", "rule": "R2" },
+		{ "id": "3a1000000000000000", "rule": "R2" },
 		{ "id": "3 a", "rule": "R2" }
 	],
 	"letterValues": [
 		["a", 1],
 		["z", 26],
-		["aa", 27],
-		["az", 52],
-		["ba", 53],
-		["zz", 702],
-		["aaa", 703]
+		["za", 27],
+		["zb", 28],
+		["zz", 52],
+		["zza", 53],
+		["zzz", 78],
+		["zzzzzzzzzzzzzzz", 390]
 	],
 	"next": [
 		["3a", "3b"],
 		["3a1", "3a2"],
-		["3z", "3aa"],
+		["3z", "3za"],
+		["3zz", "3zza"],
 		["3a9", "3a10"]
 	],
 	"branch": [
@@ -70,13 +83,14 @@
 		["3a2", "3a1"],
 		["3a.2", "3a.1"],
 		["3a..1", "3a"],
-		["3aa", "3z"],
+		["3za", "3z"],
+		["3zza", "3zz"],
 		["3a10", "3a9"]
 	],
 	"lineage": ["3a.2b", "3a.2a", "3a.2", "3a.1", "3a", "3"],
 	"sortOrder": [
 		["3", "3a", "3a1", "3a2", "3a.1", "3a.2", "3a..1", "3b"],
-		["3z", "3aa"],
+		["3y", "3z", "3z1", "3z10", "3za", "3zz", "3zza"],
 		["9a", "10"]
 	],
 	"filenames": [

@@ -18,7 +18,7 @@ The identifier that fixes a main note's position in the sequence, e.g. `3a.1b`.
 _Avoid_: Zettel ID, note number, ID number
 
 **Segment**:
-One run of letters or digits inside a Folgezettel ID. After the root, segments alternate between letters and numbers. A letter segment may hold several letters (`aa` is one segment).
+One run of letters or digits inside a Folgezettel ID. After the root, segments alternate between letters and numbers. A letter segment may hold several letters (`za` is one segment).
 
 **Root**:
 The first segment of a Folgezettel ID, always a number. It names the chain.
