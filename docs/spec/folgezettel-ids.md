@@ -61,6 +61,10 @@ Every segment after the root has a 1-based value. The first value of each type i
 
 ## 3. Sequence
 
+**Main notes are permanent.** A main note records a thought as it was, so it keeps its ID, its place and its content. Compass doesn't delete, renumber or close gaps. To add a note between two others, branch off the earlier one. To revise or contradict a note, write a new note that links to it.
+
+Moving a note out of its chain, including into chain 0, counts as deleting it from that chain. Moving a standalone note into a chain is how it gets a place, and is not a deletion.
+
 ### R6. Next note
 
 Incrementing the last segment gives the next note in the sequence: `3a` → `3b`, `3a1` → `3a2`, `3z` → `3za`, `3zz` → `3zza`.
