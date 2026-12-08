@@ -137,11 +137,11 @@ No two main notes MAY share an ID (R4). Every note that shares one is a *duplica
 
 ### N3. Predecessor exists
 
-A note's predecessor (R10) MUST exist, or it is an *orphan*: `3c` with no `3b`. A bare root is optional (R1), so a missing topic head note never makes a note an orphan.
+A note's predecessor (R10) MUST exist, or it is an *orphan*: `3c` with no `3b`. A bare root is optional (R1), so a missing topic head note never makes a note an orphan. A standalone note is never an orphan.
 
 ### N4. Branch order
 
-A note that breaks R9 is a *skipped branch*: `3a.1` with no `3a1`.
+A note that breaks R9 is a *skipped branch*: `3a.1` with no `3a1`. A standalone note is never a skipped branch.
 
 ### N5. Previous link value
 
@@ -158,7 +158,8 @@ An empty value, an empty link (`[[]]`) and anything other than text or a list co
 Every note with a predecessor MUST have a previous link, or it is a *missing previous link*. Excused:
 
 - a bare root, which has no predecessor;
-- a note whose predecessor is a bare root that doesn't exist (`3a` or `3.a` with no `3`).
+- a note whose predecessor is a bare root that doesn't exist (`3a` or `3.a` with no `3`);
+- a standalone note, which has no place in a sequence.
 
 For apps like Obsidian, this ensures the graph view displays correct connections.
 
@@ -170,6 +171,8 @@ A previous link MUST point to the note's predecessor, or it is a *previous link 
 - If the predecessor doesn't exist, the link MUST carry the predecessor's ID (`[[3-Head]]` on `3a` with no `3`). The title part is not checked.
 - A note with no predecessor (a bare root) MUST NOT have a previous link.
 - A note has one predecessor, so more than one previous link is a mismatch.
+
+A standalone note is exempt: any previous link it has is not checked until the note moves into a chain.
 
 When a note's only previous link points to an existing main note, the link may be right and the note's own ID stale: a renumbering moved its parent but not the note. Relinking would then attach the note to the wrong parent, so the mismatch also suggests renaming the note, and a fix MUST NOT rewrite such a link automatically.
 
