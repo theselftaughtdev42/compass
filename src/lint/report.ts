@@ -56,7 +56,14 @@ export interface LintReport {
 	summary: string;
 	/** The count notice: the summary, after the note's name in single-note scope. */
 	notice: string;
+	/** Shown with notes without a valid ID when notes with a valid ID also have issues. */
+	idFirstHint: string | null;
+	/** Single-note scope: other notes with ID issues that may cause this note's issues. */
+	elsewhereHint: string | null;
 }
+
+/** Issues on notes without a valid ID can cause orphans, skipped branches and mismatches after them. */
+export const ID_FIRST_HINT = 'Fix these first: they may be the cause of other issues listed below';
 
 const RULE_ORDER = Object.keys(LINT_RULE_SUMMARIES) as LintRuleId[];
 const KIND_ORDER = Object.keys(LINT_ISSUE_NAMES) as LintIssueKind[];
@@ -101,6 +108,10 @@ export function buildReport(
 	sorted.sort((a, b) => compareIds(a.id, b.id) || compareText(a.group.path, b.group.path));
 
 	const summary = countText(issues.length, byPath.size);
+	const elsewhere =
+		scope.kind === 'note' && issues.length > 0
+			? new Set(allIssues.filter((i) => i.rule === 'N1' && i.path !== scope.path).map((i) => i.path)).size
+			: 0;
 	return {
 		scope,
 		scopeName,
@@ -110,6 +121,8 @@ export function buildReport(
 		noteCount: byPath.size,
 		summary,
 		notice: scope.kind === 'all' ? summary : `${scopeName}: ${summary}`,
+		idFirstHint: unsortable.length > 0 && sorted.length > 0 ? ID_FIRST_HINT : null,
+		elsewhereHint: elsewhere > 0 ? elsewhereText(elsewhere) : null,
 	};
 }
 
@@ -117,6 +130,12 @@ export function buildReport(
 export function countText(issueCount: number, noteCount: number): string {
 	if (issueCount === 0) return 'No lint issues';
 	return `${plural(issueCount, 'lint issue')} in ${plural(noteCount, 'note')}`;
+}
+
+/** "N notes elsewhere have ID issues, which may cause these". */
+function elsewhereText(noteCount: number): string {
+	const [has, issues] = noteCount === 1 ? ['has an', 'issue'] : ['have', 'issues'];
+	return `${plural(noteCount, 'note')} elsewhere ${has} ID ${issues}, which may cause these`;
 }
 
 function reportIssue(issue: LintIssue, nameOf: (path: string) => string): ReportIssue {

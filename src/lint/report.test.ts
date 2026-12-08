@@ -132,6 +132,24 @@ describe('buildReport', () => {
 			noteCount: 0,
 			summary: 'No lint issues',
 			notice: 'No lint issues',
+			idFirstHint: null,
+			elsewhereHint: null,
+		});
+	});
+
+	describe('idFirstHint', () => {
+		it('asks to fix ID issues first when notes with a valid ID also have issues', () => {
+			const r = report([note('3A-Bad'), note('3b-B', '3A-Bad')]);
+			expect(r.idFirstHint).toBe(
+				'Fix these first: they may be the cause of other issues listed below',
+			);
+		});
+
+		it.each([
+			['only ID issues', [note('3A-Bad'), note('Loose')]],
+			['no ID issues', [note('3c-C')]],
+		])('is absent with %s', (_, notes) => {
+			expect(report(notes).idFirstHint).toBeNull();
 		});
 	});
 
@@ -172,6 +190,28 @@ describe('buildReport', () => {
 		it('says "No lint issues" for a clean note in a folder with issues', () => {
 			const r = report(notes, scope('3a-A'));
 			expect([r.unsortable, r.sorted, r.summary]).toEqual([[], [], 'No lint issues']);
+		});
+
+		describe('elsewhereHint', () => {
+			const withIdIssues = [...notes, note('3C-Bad'), note('Loose'), note('Other loose')];
+
+			it('counts other notes with ID issues when the note has issues', () => {
+				expect(report(withIdIssues, scope('3d-D')).elsewhereHint).toBe(
+					'3 notes elsewhere have ID issues, which may cause these',
+				);
+				expect(report([...notes, note('Loose')], scope('3d-D')).elsewhereHint).toBe(
+					'1 note elsewhere has an ID issue, which may cause these',
+				);
+			});
+
+			it('is absent for a clean note, with no ID issues elsewhere, and in all-notes scope', () => {
+				expect(report(withIdIssues, scope('3a-A')).elsewhereHint).toBeNull();
+				expect(report(notes, scope('3d-D')).elsewhereHint).toBeNull();
+				expect(report(withIdIssues, scope('Loose')).elsewhereHint).toBe(
+					'2 notes elsewhere have ID issues, which may cause these',
+				);
+				expect(report(withIdIssues).elsewhereHint).toBeNull();
+			});
 		});
 	});
 });

@@ -1,6 +1,6 @@
 import { CompassSettings, DEFAULT_SETTINGS } from '../settings-defaults';
-import { LINT_ISSUE_NAMES, lintNotes, LintIssue, MainNoteInput } from '../rules/lint';
-import { countText } from '../lint/report';
+import { lintNotes, MainNoteInput } from '../rules/lint';
+import { ALL_NOTES, buildReport, LintReport, NoteGroup } from '../lint/report';
 import { readProperties } from './frontmatter';
 import { firstHeading } from './heading';
 
@@ -56,20 +56,23 @@ export function runLintCli(
 	if (!paths) return usageError(`Main notes folder not found: "${folder}"`);
 
 	const notes = paths.map((path) => toInput(vault, path));
-	let issues = lintNotes(notes, { allowIdInHeading: settings.allowIdInHeading });
+	const issues = lintNotes(notes, { allowIdInHeading: settings.allowIdInHeading });
 
+	let report: LintReport;
 	if (command === 'note') {
 		const notePath = vault.toVaultPath(target ?? '');
 		if (notePath === null || !paths.includes(notePath)) {
 			return usageError(`Not a main note in "${folder || '/'}": "${target ?? ''}"`);
 		}
-		issues = issues.filter((issue) => issue.path === notePath);
+		report = buildReport(notes, issues, { kind: 'note', path: notePath });
+	} else {
+		report = buildReport(notes, issues, ALL_NOTES);
 	}
 
 	return {
-		stdout: [...issueLines(issues), countText(issues.length, new Set(issues.map((i) => i.path)).size)],
+		stdout: reportLines(report),
 		stderr: [],
-		exitCode: issues.length > 0 ? 1 : 0,
+		exitCode: report.issueCount > 0 ? 1 : 0,
 	};
 }
 
@@ -109,8 +112,15 @@ function toInput(vault: VaultReader, path: string): MainNoteInput {
 	return { path, basename, previous: readProperties(markdown).previous, heading: firstHeading(markdown) };
 }
 
-function issueLines(issues: LintIssue[]): string[] {
-	return [...issues]
-		.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-		.map((issue) => `"${issue.path}": ${LINT_ISSUE_NAMES[issue.kind]}`);
+/** Issue lines in the panel's order, with its hints, then the count. */
+function reportLines(report: LintReport): string[] {
+	const issueLines = (groups: NoteGroup[]) =>
+		groups.flatMap((group) => group.issues.map((issue) => `"${group.path}": ${issue.name}`));
+	return [
+		...issueLines(report.unsortable),
+		...(report.idFirstHint ? [report.idFirstHint] : []),
+		...issueLines(report.sorted),
+		...(report.elsewhereHint ? [report.elsewhereHint] : []),
+		report.summary,
+	];
 }
