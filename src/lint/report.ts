@@ -110,7 +110,9 @@ export function buildReport(
 	const summary = countText(issues.length, byPath.size);
 	const elsewhere =
 		scope.kind === 'note' && issues.length > 0
-			? new Set(allIssues.filter((i) => i.rule === 'N1' && i.path !== scope.path).map((i) => i.path)).size
+			? [...new Set(allIssues.map((i) => i.path))].filter(
+					(path) => path !== scope.path && !hasValidId(nameOf(path)),
+				).length
 			: 0;
 	return {
 		scope,
@@ -205,6 +207,11 @@ function list(items: DetailPart[], conjunction: 'and' | 'or'): DetailPart[] {
 		if (i === 0) return [item];
 		return [i === items.length - 1 ? ` ${conjunction} ` : ', ', item];
 	});
+}
+
+/** Whether a filename starts with a valid ID: the same test that splits `unsortable` from `sorted`. */
+function hasValidId(basename: string): boolean {
+	return idFromBasename(basename).status === 'ok';
 }
 
 function byRule(a: LintIssue, b: LintIssue): number {
