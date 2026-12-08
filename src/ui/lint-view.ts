@@ -218,15 +218,21 @@ export class LintView extends ItemView {
 		const header = root.createDiv({ cls: 'compass-lint-header' });
 		header.createDiv({ cls: 'compass-lint-scope', text: this.report.scopeName });
 		header.createDiv({ cls: 'compass-lint-summary', text: this.report.summary });
+		if (this.report.elsewhereHint) {
+			header.createDiv({ cls: 'compass-lint-hint', text: this.report.elsewhereHint });
+		}
 		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(this.ranAt)}` });
 		if (this.report.scope.kind === 'note') {
 			this.addRunLintButton(header, 'Switch to all notes', () => ALL_NOTES);
 		}
-		if (this.report.unsortable.length > 0) {
+		const { unsortable, sorted, idFirstHint } = this.report;
+		if (unsortable.length > 0) {
 			root.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
-			this.renderGroups(this.report.unsortable);
+			if (idFirstHint) root.createDiv({ cls: 'compass-lint-hint', text: idFirstHint });
+			this.renderGroups(unsortable);
+			if (sorted.length > 0) root.createDiv({ cls: 'compass-lint-section', text: 'Notes with a valid ID' });
 		}
-		this.renderGroups(this.report.sorted);
+		this.renderGroups(sorted);
 	}
 
 	/** A button that lints with the scope `scope` returns when it is selected. */

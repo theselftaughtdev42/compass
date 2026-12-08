@@ -179,6 +179,10 @@ The filename is the source of truth for the title. A note's first heading, of an
 
 The heading is compared exactly, after trimming surrounding spaces.
 
+### Report order
+
+Lint lists issues on notes without a valid ID (N1) first. Such a note is missing from the sequence, so it can cause orphans, skipped branches and previous link mismatches in the notes that follow it: `3A-Title` meant as `3a` makes `3b` and `3a1` orphans, and their links to it mismatches. Fixing the ID first often clears those knock-on issues. The other notes follow in sort order (R11).
+
 ## Origin
 
 Written from the vault note `1e2b-Dot notation for multiple branches`. That note stays as the idea; this file is the specification.

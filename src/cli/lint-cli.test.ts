@@ -38,8 +38,9 @@ describe('lint:notes', () => {
 	it('lints the folder from the plugin settings', () => {
 		const result = runLintCli('notes', ['vault'], open(vault));
 		expect(result.stdout).toEqual([
-			'"Main/3d-D.md": Orphan',
 			'"Main/Loose.md": Missing ID',
+			'Fix these first: they may be the cause of other issues listed below',
+			'"Main/3d-D.md": Orphan',
 			'2 lint issues in 2 notes',
 		]);
 		expect(result.exitCode).toBe(1);
@@ -97,7 +98,11 @@ describe('lint:notes', () => {
 describe('lint:note', () => {
 	it('shows only the note’s issues, including cross-note ones', () => {
 		const result = runLintCli('note', ['vault', 'Main/3d-D.md'], open(vault));
-		expect(result.stdout).toEqual(['"Main/3d-D.md": Orphan', '1 lint issue in 1 note']);
+		expect(result.stdout).toEqual([
+			'"Main/3d-D.md": Orphan',
+			'1 note elsewhere has an ID issue, which may cause these',
+			'1 lint issue in 1 note',
+		]);
 		expect(result.exitCode).toBe(1);
 	});
 
