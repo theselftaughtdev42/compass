@@ -1,5 +1,5 @@
 import { App, normalizePath, PluginSettingTab, Setting, TFolder } from 'obsidian';
-import { autoRerunLintChanged, mainNotesFolderChanged } from './commands/lint';
+import { autoRerunLintChanged, lintOptionsChanged, mainNotesFolderChanged } from './commands/lint';
 import type CompassPlugin from './main';
 import { FolderSuggest } from './ui/folder-suggest';
 import { renamedFolderPath } from './utils/folder-path';
@@ -62,6 +62,17 @@ export class CompassSettingTab extends PluginSettingTab {
 					this.plugin.settings.autoRerunLint = value;
 					await this.plugin.saveSettings();
 					autoRerunLintChanged(this.plugin);
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName('Allow ID in heading')
+			.setDesc("Don't flag a main note whose heading includes its ID.")
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.allowIdInHeading).onChange(async (value) => {
+					this.plugin.settings.allowIdInHeading = value;
+					await this.plugin.saveSettings();
+					lintOptionsChanged(this.plugin);
 				}),
 			);
 	}

@@ -6,8 +6,8 @@ import { isMainNotePath } from '../utils/folder-path';
 const CACHE_WAIT_MS = 3000;
 
 /**
- * Every markdown file in the main notes folder, with `previous` read from the
- * metadata cache, or null if the folder doesn't exist.
+ * Every markdown file in the main notes folder, with `previous` and the first
+ * heading read from the metadata cache, or null if the folder doesn't exist.
  */
 export async function collectMainNotes(
 	app: App,
@@ -31,10 +31,15 @@ export function isInMainNotesFolder(file: TFile, mainNotesFolder: string): boole
 }
 
 function toInput(app: App, file: TFile): MainNoteInput {
-	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter as
-		| { previous?: unknown }
-		| undefined;
-	return { path: file.path, basename: file.basename, previous: frontmatter?.previous };
+	const cache = app.metadataCache.getFileCache(file);
+	const frontmatter = cache?.frontmatter as { previous?: unknown } | undefined;
+	const heading = cache?.headings?.[0]?.heading.trim();
+	return {
+		path: file.path,
+		basename: file.basename,
+		previous: frontmatter?.previous,
+		heading: heading === undefined ? null : heading,
+	};
 }
 
 /** Resolves on the metadata cache's next `resolved` event, or after a timeout. */

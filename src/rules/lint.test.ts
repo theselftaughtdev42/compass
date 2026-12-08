@@ -5,23 +5,36 @@ import {
 	idFromBasename,
 	LINT_ISSUE_NAMES,
 	LintIssueKind,
+	LintOptions,
 	lintNotes,
 	MainNoteInput,
 	previousLinkTargets,
+	titleFromBasename,
 } from './lint';
 import { LINT_RULE_IDS, LINT_RULE_SUMMARIES, LintRuleId } from './rule-ids';
 
-/** Builds a note; `previous` is the raw property value, as in examples.json. */
-function note(basename: string, previous?: unknown): MainNoteInput {
-	return { path: `Main Notes/${basename}.md`, basename, previous };
+/**
+ * Builds a note; `previous` is the raw property value, as in examples.json.
+ * Its heading is its title unless given (null for no heading).
+ */
+function note(basename: string, previous?: unknown, heading?: string | null): MainNoteInput {
+	return {
+		path: `Main Notes/${basename}.md`,
+		basename,
+		previous,
+		heading: heading === undefined ? titleFromBasename(basename) : heading,
+	};
 }
 
 const basenameOf = (path: string) => path.replace(/^Main Notes\/|\.md$/g, '');
 const PATH_FIELDS = ['sharedWith', 'predecessorPaths', 'targetPaths'];
 
 /** Lint issues as in examples.json: [basename, kind, details], paths as basenames. */
-function lint(notes: MainNoteInput[]): [string, string, Record<string, unknown>][] {
-	return lintNotes(notes).map(({ kind, rule, path, ...details }) => {
+function lint(
+	notes: MainNoteInput[],
+	options?: LintOptions,
+): [string, string, Record<string, unknown>][] {
+	return lintNotes(notes, options).map(({ kind, rule, path, ...details }) => {
 		expect(rule).toBe(LINT_RULE_IDS[kind]);
 		const shown: Record<string, unknown> = { ...details };
 		for (const field of PATH_FIELDS) {
@@ -50,12 +63,17 @@ describe('lintNotes', () => {
 	interface LintExample {
 		rule: string;
 		name: string;
-		notes: { basename: string; previous?: unknown }[];
+		notes: { basename: string; previous?: unknown; heading?: string | null }[];
+		allowIdInHeading?: boolean;
 		issues: unknown[];
 	}
-	it.each(examples.lint as LintExample[])('$rule: $name', ({ notes, issues }) => {
-		expect(lint(notes.map((n) => note(n.basename, n.previous)))).toEqual(issues);
-	});
+	it.each(examples.lint as LintExample[])(
+		'$rule: $name',
+		({ notes, allowIdInHeading = false, issues }) => {
+			const inputs = notes.map((n) => note(n.basename, n.previous, n.heading));
+			expect(lint(inputs, { allowIdInHeading })).toEqual(issues);
+		},
+	);
 });
 
 describe('rule IDs', () => {

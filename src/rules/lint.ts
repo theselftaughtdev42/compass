@@ -1,6 +1,6 @@
 /**
  * Lint checks for main notes.
- * Source of truth: docs/spec/folgezettel-ids.md (note rules N1–N7).
+ * Source of truth: docs/spec/folgezettel-ids.md (note rules N1–N8).
  */
 
 import {
@@ -20,7 +20,8 @@ export type LintIssueKind =
 	| 'orphan'
 	| 'skipped-branch'
 	| 'missing-previous-link'
-	| 'previous-link-mismatch';
+	| 'previous-link-mismatch'
+	| 'title-mismatch';
 
 /** Each lint issue kind's glossary name, as shown to the user. */
 export const LINT_ISSUE_NAMES: Record<LintIssueKind, string> = {
@@ -31,6 +32,7 @@ export const LINT_ISSUE_NAMES: Record<LintIssueKind, string> = {
 	'skipped-branch': 'Skipped branch',
 	'missing-previous-link': 'Missing previous link',
 	'previous-link-mismatch': 'Previous link mismatch',
+	'title-mismatch': 'Title mismatch',
 };
 
 interface IssueBase<K extends LintIssueKind> {
@@ -75,6 +77,12 @@ export type LintIssue =
 			targets: string[];
 			/** Main notes the targets resolve to; empty if none do. */
 			targetPaths: string[];
+	  })
+	| (IssueBase<'title-mismatch'> & {
+			/** The note's first heading; null if it has none. */
+			heading: string | null;
+			/** The title part of the filename; null for a note with no title. */
+			title: string | null;
 	  });
 
 type IssueOf<K extends LintIssueKind> = Extract<LintIssue, { kind: K }>;
@@ -94,7 +102,17 @@ export interface MainNoteInput {
 	basename: string;
 	/** Raw `previous` frontmatter value, e.g. `"[[3a.1a-Other title]]"`. */
 	previous: unknown;
+	/** Text of the note's first heading, of any level; null if it has none. */
+	heading: string | null;
 }
+
+/** Settings that change what lint accepts. */
+export interface LintOptions {
+	/** Also accept a heading that is the whole filename, ID included (N8). */
+	allowIdInHeading: boolean;
+}
+
+export const DEFAULT_LINT_OPTIONS: LintOptions = { allowIdInHeading: false };
 
 type IdText =
 	| { status: 'ok'; id: FolgezettelId }
@@ -137,8 +155,33 @@ function linkTarget(value: unknown): string | null {
 	return text === '' ? null : text;
 }
 
+/** The title part of a filename: the text after the first `-`; null if there is none. */
+export function titleFromBasename(basename: string): string | null {
+	const dash = basename.indexOf('-');
+	const title = dash === -1 ? '' : basename.slice(dash + 1);
+	return title === '' ? null : title;
+}
+
+/**
+ * Whether a note's first heading matches its filename (N8): the title, or no
+ * heading for a note with no title. With `allowIdInHeading`, the whole
+ * filename is accepted too.
+ */
+export function headingMatchesTitle(
+	heading: string | null,
+	basename: string,
+	options: LintOptions,
+): boolean {
+	const title = titleFromBasename(basename);
+	if (heading === null) return title === null;
+	return heading === title || (options.allowIdInHeading && heading === basename);
+}
+
 /** Lints every main note in `notes` against the others. */
-export function lintNotes(notes: MainNoteInput[]): LintIssue[] {
+export function lintNotes(
+	notes: MainNoteInput[],
+	options: LintOptions = DEFAULT_LINT_OPTIONS,
+): LintIssue[] {
 	const issues: LintIssue[] = [];
 	const parsed: { note: MainNoteInput; id: FolgezettelId; key: string }[] = [];
 	const byId = new Map<string, MainNoteInput[]>();
@@ -206,6 +249,15 @@ export function lintNotes(notes: MainNoteInput[]): LintIssue[] {
 					predecessorPaths,
 					targets,
 					targetPaths,
+				}),
+			);
+		}
+
+		if (!headingMatchesTitle(note.heading, note.basename, options)) {
+			issues.push(
+				issue('title-mismatch', note.path, {
+					heading: note.heading,
+					title: titleFromBasename(note.basename),
 				}),
 			);
 		}

@@ -123,7 +123,7 @@
 	],
 	"lint": [
 		{
-			"rule": "N1–N7",
+			"rule": "N1–N8",
 			"name": "passes a well-formed sequence",
 			"notes": [
 				{ "basename": "3-Head" },
@@ -304,6 +304,70 @@
 			"issues": [
 				["3c-C", "orphan", { "predecessorId": "3b" }],
 				["3c-C", "missing-previous-link", { "predecessorId": "3b", "predecessorPaths": [] }]
+			]
+		},
+		{
+			"rule": "N8",
+			"name": "flags a heading that differs from the title",
+			"notes": [
+				{ "basename": "3-Head", "heading": "Header" }
+			],
+			"issues": [
+				["3-Head", "title-mismatch", { "heading": "Header", "title": "Head" }]
+			]
+		},
+		{
+			"rule": "N8",
+			"name": "flags a note with a title but no heading",
+			"notes": [
+				{ "basename": "3-Head", "heading": null }
+			],
+			"issues": [
+				["3-Head", "title-mismatch", { "heading": null, "title": "Head" }]
+			]
+		},
+		{
+			"rule": "N8",
+			"name": "flags a heading that includes the ID",
+			"notes": [
+				{ "basename": "3-Head", "heading": "3-Head" }
+			],
+			"issues": [
+				["3-Head", "title-mismatch", { "heading": "3-Head", "title": "Head" }]
+			]
+		},
+		{
+			"rule": "N8",
+			"name": "accepts a heading that includes the ID when allowed",
+			"allowIdInHeading": true,
+			"notes": [
+				{ "basename": "3-Head", "heading": "3-Head" },
+				{ "basename": "3a-A", "previous": "[[3-Head]]", "heading": "A" },
+				{ "basename": "3b", "previous": "[[3a-A]]", "heading": "3b" }
+			],
+			"issues": []
+		},
+		{
+			"rule": "N8",
+			"name": "accepts a note with no title and no heading",
+			"notes": [
+				{ "basename": "3", "heading": null },
+				{ "basename": "3a", "previous": "[[3]]", "heading": "A" }
+			],
+			"issues": [
+				["3a", "title-mismatch", { "heading": "A", "title": null }]
+			]
+		},
+		{
+			"rule": "N8",
+			"name": "does not check a note with a missing or malformed ID",
+			"notes": [
+				{ "basename": "Unfinished", "heading": null },
+				{ "basename": "3A-Upper", "heading": "Other" }
+			],
+			"issues": [
+				["Unfinished", "missing-id", {}],
+				["3A-Upper", "malformed-id", {}]
 			]
 		}
 	]

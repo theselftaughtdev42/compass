@@ -17,15 +17,18 @@ function memoryVault(files: Record<string, string>): VaultReader {
 	};
 }
 
-const link = (target: string) => `---\nprevious: "[[${target}]]"\n---\n`;
-const settings = (folder: string) => JSON.stringify({ mainNotesFolder: folder });
+/** A note linking to `target`, with `heading` as its first heading. */
+const link = (target: string, heading: string) =>
+	`---\nprevious: "[[${target}]]"\n---\n# ${heading}\n`;
+const settings = (folder: string, allowIdInHeading?: boolean) =>
+	JSON.stringify({ mainNotesFolder: folder, allowIdInHeading });
 
 const vault = memoryVault({
 	'.obsidian/plugins/compass/data.json': settings('Main'),
 	'Main/3-Topic.md': '# Topic',
-	'Main/3a-A.md': link('3-Topic'),
-	'Main/3b-B.md': link('3a-A'),
-	'Main/3d-D.md': link('3c-C'),
+	'Main/3a-A.md': link('3-Topic', 'A'),
+	'Main/3b-B.md': link('3a-A', 'B'),
+	'Main/3d-D.md': link('3c-C', 'D'),
 	'Main/Loose.md': '',
 	'Inbox/Idea.md': '',
 });
@@ -48,19 +51,19 @@ describe('lint:notes', () => {
 	});
 
 	it('exits 0 with "No lint issues" when clean', () => {
-		const clean = memoryVault({ '3-Topic.md': '', '3a-A.md': link('3-Topic') });
+		const clean = memoryVault({ '3-Topic.md': '# Topic', '3a-A.md': link('3-Topic', 'A') });
 		const result = runLintCli('notes', ['vault'], open(clean));
 		expect(result).toEqual({ stdout: ['No lint issues'], stderr: [], exitCode: 0 });
 	});
 
 	it('defaults to the vault root without settings', () => {
-		const noSettings = memoryVault({ 'Main/3a-A.md': '', '.obsidian/x.md': '' });
+		const noSettings = memoryVault({ 'Main/3a-A.md': '# A', '.obsidian/x.md': '' });
 		const result = runLintCli('notes', ['vault'], open(noSettings));
 		expect(result.stdout).toEqual(['No lint issues']);
 	});
 
 	it('counts several issues on one note once in the note count', () => {
-		const v = memoryVault({ '3b-B.md': link('3x-X'), '3b-Other.md': '' });
+		const v = memoryVault({ '3b-B.md': link('3x-X', 'B'), '3b-Other.md': '# Other' });
 		const result = runLintCli('notes', ['vault'], open(v));
 		expect(result.stdout).toEqual([
 			'"3b-B.md": Duplicate ID',
@@ -71,6 +74,23 @@ describe('lint:notes', () => {
 			'"3b-Other.md": Missing previous link',
 			'6 lint issues in 2 notes',
 		]);
+	});
+
+	it('checks the first heading against the title', () => {
+		const v = memoryVault({ '3-Topic.md': '# 3-Topic', '3a-A.md': link('3-Topic', 'Other') });
+		expect(runLintCli('notes', ['vault'], open(v)).stdout).toEqual([
+			'"3-Topic.md": Title mismatch',
+			'"3a-A.md": Title mismatch',
+			'2 lint issues in 2 notes',
+		]);
+	});
+
+	it('accepts a heading with the ID when the settings allow it', () => {
+		const v = memoryVault({
+			'.obsidian/plugins/compass/data.json': settings('', true),
+			'3-Topic.md': '# 3-Topic',
+		});
+		expect(runLintCli('notes', ['vault'], open(v)).stdout).toEqual(['No lint issues']);
 	});
 });
 

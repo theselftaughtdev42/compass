@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { lintNotes, MainNoteInput } from '../rules/lint';
+import { lintNotes, MainNoteInput, titleFromBasename } from '../rules/lint';
 import { ALL_NOTES, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
 
-function note(basename: string, previous?: string | string[]): MainNoteInput {
+/** Builds a note whose heading is its title unless given. */
+function note(
+	basename: string,
+	previous?: string | string[],
+	heading: string | null = titleFromBasename(basename),
+): MainNoteInput {
 	const link = (t: string) => `[[${t}]]`;
 	return {
 		path: `Main/${basename}.md`,
 		basename,
 		previous: Array.isArray(previous) ? previous.map(link) : previous && link(previous),
+		heading,
 	};
 }
 
@@ -40,6 +46,7 @@ describe('buildReport', () => {
 			note('3e-E', '3d'),
 			note('3c.1-Dotted', '3c-C'),
 			note('3f-F', '3c-C'),
+			note('3g-G', '3f-F', 'Gee'),
 			note('4-Root', '3-Topic'),
 		]);
 		expect(lines(r)).toEqual({
@@ -54,6 +61,7 @@ describe('buildReport', () => {
 				['3c.1-Dotted', "Skipped branch: branch 3c1 doesn't exist yet · N4"],
 				['3e-E', "Orphan: predecessor 3d doesn't exist · N3"],
 				['3f-F', 'Previous link mismatch: links to 3c-C, should link to 3e-E · N7'],
+				['3g-G', 'Title mismatch: heading "Gee" should be "G" · N8'],
 				['4-Root', 'Previous link mismatch: links to 3-Topic, but a bare root has no predecessor · N7'],
 			],
 		});
@@ -196,6 +204,12 @@ describe('detailParts', () => {
 		expect(partsOf(r, '3b-B')).toEqual([
 			['links to ', ref('3-T'), ' and ', 'Nowhere', ', should link to ', ref('3a-A')],
 		]);
+	});
+
+	it('words a missing heading and a heading on a note with no title', () => {
+		const r = report([note('3-T'), note('3a-A', '3-T', null), note('3b', '3a-A', 'B')]);
+		expect(partsOf(r, '3a-A')).toEqual([['no heading, should be "A"']]);
+		expect(partsOf(r, '3b')).toEqual([['heading "B", but the filename has no title']]);
 	});
 });
 

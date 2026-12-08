@@ -2,7 +2,7 @@
 
 Status: draft. Working name until the notation has a proper one.
 
-This is the source of truth for the syntax and sequence rules of Folgezettel IDs (R1–R11) and for the note rules that lint checks main notes against (N1–N7). Terms follow `GLOSSARY.md`. Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. If you change a rule, update both files.
+This is the source of truth for the syntax and sequence rules of Folgezettel IDs (R1–R11) and for the note rules that lint checks main notes against (N1–N8). Terms follow `GLOSSARY.md`. Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. A lint example's note has its title as its heading unless it gives one (`null` for no heading). If you change a rule, update both files.
 
 The key words MUST, MUST NOT and MAY are used as in RFC 2119.
 
@@ -168,6 +168,16 @@ A previous link MUST point to the note's predecessor, or it is a *previous link 
 - If the predecessor doesn't exist, the link MUST carry the predecessor's ID (`[[3-Head]]` on `3a` with no `3`). The title part is not checked.
 - A note with no predecessor (a bare root) MUST NOT have a previous link.
 - A note has one predecessor, so more than one previous link is a mismatch.
+
+### N8. Title matches heading
+
+The filename is the source of truth for the title. A note's first heading, of any level, MUST be the title part of its filename (N1), or it is a *title mismatch*:
+
+- `3a-Some title` needs the heading `Some title`. A heading that differs, or no heading at all, is a mismatch.
+- A heading that still includes the ID (`3a-Some title`) is a mismatch, unless the **Allow ID in heading** setting is on, which also accepts the whole filename as the heading.
+- A note with no title (`3a`) MUST have no heading, or with that setting on, the heading `3a`.
+
+The heading is compared exactly, after trimming surrounding spaces.
 
 ## Origin
 

@@ -2,6 +2,13 @@ import { parse } from 'yaml';
 
 const FRONTMATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
 
+/** A markdown file's text after its properties block, if it has one. */
+export function stripFrontmatter(markdown: string): string {
+	const text = markdown.replace(/^\uFEFF/, '');
+	const match = FRONTMATTER.exec(text);
+	return match ? text.slice(match[0].length) : text;
+}
+
 /**
  * The properties of a markdown file, read the way Obsidian does: a YAML block
  * between `---` lines at the very top. Missing, invalid or non-mapping YAML

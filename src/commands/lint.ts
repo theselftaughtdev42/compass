@@ -80,7 +80,8 @@ async function lint(plugin: CompassPlugin, scope: LintScope, panel?: LintView): 
 		view.showScopeNotMainNote();
 		return;
 	}
-	const report = buildReport(notes, lintNotes(notes), scope);
+	const issues = lintNotes(notes, { allowIdInHeading: plugin.settings.allowIdInHeading });
+	const report = buildReport(notes, issues, scope);
 	if (!panel) new Notice(report.notice);
 	view.setReport(report, folder);
 }
@@ -89,6 +90,13 @@ async function lint(plugin: CompassPlugin, scope: LintScope, panel?: LintView): 
 export function mainNotesFolderChanged(plugin: CompassPlugin): void {
 	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
 		if (leaf.view instanceof LintView) leaf.view.mainNotesFolderChanged(plugin.settings.mainNotesFolder);
+	}
+}
+
+/** Flags lint panel results as out of date, since a setting changed what lint accepts. */
+export function lintOptionsChanged(plugin: CompassPlugin): void {
+	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
+		if (leaf.view instanceof LintView) leaf.view.lintOptionsChanged();
 	}
 }
 
