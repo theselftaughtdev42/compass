@@ -132,6 +132,11 @@ export class LintView extends ItemView {
 		if (mainNotesFolder !== this.lintedFolder || this.scopeNotMainNote) this.outOfDate();
 	}
 
+	/** Re-lints or flags results as out of date after a setting changed what lint accepts. */
+	lintOptionsChanged(): void {
+		if (!this.scopeNotMainNote) this.outOfDate();
+	}
+
 	/**
 	 * Once auto re-run is on, re-lints results flagged as out of date. Once it is off, flags them
 	 * as out of date if a re-run was still pending.

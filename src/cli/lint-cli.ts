@@ -1,7 +1,8 @@
-import { DEFAULT_SETTINGS } from '../settings-defaults';
+import { CompassSettings, DEFAULT_SETTINGS } from '../settings-defaults';
 import { LINT_ISSUE_NAMES, lintNotes, LintIssue, MainNoteInput } from '../rules/lint';
 import { countText } from '../lint/report';
 import { readProperties } from './frontmatter';
+import { firstHeading } from './heading';
 
 /** Read access to one vault. All paths are vault-relative and use `/`. */
 export interface VaultReader {
@@ -45,10 +46,9 @@ export function runLintCli(
 	const vault = openVault(vaultPath);
 	if (!vault) return usageError(`Not an Obsidian vault (no .obsidian folder): "${vaultPath}"`);
 
+	const settings = readSettings(vault);
 	const folder =
-		command === 'notes' && target !== undefined
-			? normalizeFolder(target)
-			: settingsFolder(vault);
+		command === 'notes' && target !== undefined ? normalizeFolder(target) : settings.mainNotesFolder;
 	if (folder.split('/').includes('..')) {
 		return usageError(`Main notes folder is outside the vault: "${folder}"`);
 	}
@@ -56,7 +56,7 @@ export function runLintCli(
 	if (!paths) return usageError(`Main notes folder not found: "${folder}"`);
 
 	const notes = paths.map((path) => toInput(vault, path));
-	let issues = lintNotes(notes);
+	let issues = lintNotes(notes, { allowIdInHeading: settings.allowIdInHeading });
 
 	if (command === 'note') {
 		const notePath = vault.toVaultPath(target ?? '');
@@ -81,24 +81,32 @@ function normalizeFolder(folder: string): string {
 	return folder.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 }
 
-/** The main notes folder from the plugin's settings, else the default. */
-function settingsFolder(vault: VaultReader): string {
+type LintSettings = Pick<CompassSettings, 'mainNotesFolder' | 'allowIdInHeading'>;
+
+/** The lint settings from the plugin's settings, each falling back to its default. */
+function readSettings(vault: VaultReader): LintSettings {
+	const settings: LintSettings = {
+		mainNotesFolder: DEFAULT_SETTINGS.mainNotesFolder,
+		allowIdInHeading: DEFAULT_SETTINGS.allowIdInHeading,
+	};
 	const raw = vault.read(SETTINGS_PATH);
-	if (raw !== null) {
-		try {
-			const data: unknown = JSON.parse(raw);
-			const folder = (data as { mainNotesFolder?: unknown } | null)?.mainNotesFolder;
-			if (typeof folder === 'string') return normalizeFolder(folder);
-		} catch {
-			// Unreadable settings: Obsidian would fall back to defaults too.
+	if (raw === null) return settings;
+	try {
+		const data = JSON.parse(raw) as Partial<Record<keyof LintSettings, unknown>> | null;
+		if (typeof data?.mainNotesFolder === 'string') {
+			settings.mainNotesFolder = normalizeFolder(data.mainNotesFolder);
 		}
+		settings.allowIdInHeading = data?.allowIdInHeading === true;
+	} catch {
+		// Unreadable settings: Obsidian would fall back to defaults too.
 	}
-	return DEFAULT_SETTINGS.mainNotesFolder;
+	return settings;
 }
 
 function toInput(vault: VaultReader, path: string): MainNoteInput {
 	const basename = path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
-	return { path, basename, previous: readProperties(vault.read(path) ?? '').previous };
+	const markdown = vault.read(path) ?? '';
+	return { path, basename, previous: readProperties(markdown).previous, heading: firstHeading(markdown) };
 }
 
 function issueLines(issues: LintIssue[]): string[] {

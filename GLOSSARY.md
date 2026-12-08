@@ -73,7 +73,7 @@ A main note whose filename carries no Folgezettel ID: it doesn't start with a di
 A main note with no previous link. The only note excused is a first note in a chain (`1a`, `2a`) whose topic head note doesn't exist.
 
 **Title mismatch**:
-A main note whose first heading differs from the title part of its filename.
+A main note whose first heading differs from the title part of its filename. A note with a title but no heading is a title mismatch, and so is a heading that still includes the ID (`# 3a-Title`), unless **Allow ID in heading** is on. A note with no title (`3a`) passes only with no heading.
 
 **Malformed ID**:
 A Folgezettel ID that breaks the ID syntax rules (e.g. two letter segments in a row, uppercase letters). Any filename starting with a digit is taken to carry an ID, so `3A` and `03-Title` are malformed, not missing.
