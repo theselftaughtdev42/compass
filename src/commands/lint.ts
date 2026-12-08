@@ -39,14 +39,9 @@ export function lintAllNotes(plugin: CompassPlugin): Promise<void> {
 	return lint(plugin, { select: 'all' });
 }
 
-/** Lints the main notes folder, showing the run in the lint panel on **This note** for the active main note. */
-export async function lintActiveNote(plugin: CompassPlugin): Promise<void> {
-	const file = plugin.app.workspace.getActiveFile();
-	if (!file || !isMainNote(plugin, file)) {
-		new Notice('The active file isn\'t a main note');
-		return;
-	}
-	await lint(plugin, { select: 'note', notePath: file.path });
+/** Lints the main notes folder, showing the run in the lint panel on **This note** for the active file. */
+export function lintActiveNote(plugin: CompassPlugin): Promise<void> {
+	return lint(plugin, { select: 'note' });
 }
 
 function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
@@ -57,7 +52,7 @@ function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
 let latestRun = 0;
 
 /** Where a lint run goes: the tab to select with a count notice, or the panel an auto re-run is for. */
-type LintTarget = { select: LintTabId; notePath?: string } | { panel: LintView };
+type LintTarget = { select: LintTabId } | { panel: LintView };
 
 /**
  * Lints the main notes folder and shows the run in both lint panel tabs. A command selects its
@@ -70,6 +65,7 @@ async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	const panel = 'panel' in target ? target.panel : null;
 	const superseded = () => run !== latestRun || panel?.closed === true;
 	const folder = plugin.settings.mainNotesFolder;
+	const startedAt = Date.now();
 	const notes = await collectMainNotes(plugin.app, folder);
 	if (superseded()) return;
 	if (!notes) {
@@ -80,15 +76,14 @@ async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	const view = panel ?? (await openLintPanel(plugin));
 	if (!view || superseded()) return;
 	const issues = lintNotes(notes, { allowIdInHeading: plugin.settings.allowIdInHeading });
-	const lintRun = { notes, issues, mainNotesFolder: folder };
+	const lintRun = { notes, issues, mainNotesFolder: folder, startedAt };
 	if ('panel' in target) {
-		view.setRun(lintRun, null, null);
+		view.setRun(lintRun, null);
 		return;
 	}
-	view.setRun(lintRun, target.select, target.notePath ?? null);
-	// This note without a note from the run: the all-notes count.
-	const report = view.reportFor(target.select) ?? view.reportFor('all');
-	if (report) new Notice(report.notice);
+	view.setRun(lintRun, target.select);
+	const notice = view.noticeFor(target.select);
+	if (notice) new Notice(notice);
 }
 
 /** Flags lint panel results as out of date if they were linted against another main notes folder. */
