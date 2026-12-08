@@ -13,9 +13,9 @@ describe('readProperties', () => {
 		expect(previousLinkTargets(props.previous)).toEqual(['3a-A']);
 	});
 
-	it('reads an unquoted wiki link the way YAML parses it', () => {
+	it('reads no link from an unquoted wiki link, as Obsidian does', () => {
 		const props = readProperties('---\nprevious: [[3a-A]]\n---\n');
-		expect(previousLinkTargets(props.previous)).toEqual(['3a-A']);
+		expect(previousLinkTargets(props.previous)).toEqual([]);
 	});
 
 	it('handles CRLF line endings and a BOM', () => {

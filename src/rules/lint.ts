@@ -68,6 +68,8 @@ export type LintIssue =
 			predecessorId: string;
 			/** Main notes with the predecessor's ID; empty if it doesn't exist. */
 			predecessorPaths: string[];
+			/** Whether `previous` holds an unquoted `[[...]]`, which isn't a link (N5). */
+			unquoted: boolean;
 	  })
 	| (IssueBase<'previous-link-mismatch'> & {
 			/** What the previous link should point to; null for a bare root. */
@@ -136,14 +138,19 @@ export function idFromBasename(basename: string): IdText {
 /**
  * Link targets from a `previous` value, each stripped of alias, heading,
  * folder and `.md`. Accepts a single link or a list of links, as Obsidian's
- * list property writes. Unquoted YAML `[[3a-A]]` parses as `[["3a-A"]]`, so a
- * one-item inner list counts as one link. Empty if there is no link.
+ * list property writes. Empty if there is no link.
  */
 export function previousLinkTargets(value: unknown): string[] {
 	const items = Array.isArray(value) ? (value as unknown[]) : [value];
-	return items
-		.map((item) => linkTarget(Array.isArray(item) && item.length === 1 ? item[0] : item))
-		.filter((target): target is string => target !== null);
+	return items.map(linkTarget).filter((target): target is string => target !== null);
+}
+
+/**
+ * Whether a `previous` value holds an unquoted `[[...]]`: YAML parses it as a
+ * list inside a list, which Obsidian doesn't read as a link.
+ */
+export function hasUnquotedLink(value: unknown): boolean {
+	return Array.isArray(value) && value.some((item) => Array.isArray(item));
 }
 
 function linkTarget(value: unknown): string | null {
@@ -237,6 +244,7 @@ export function lintNotes(
 						issue('missing-previous-link', note.path, {
 							predecessorId: predecessorKey,
 							predecessorPaths,
+							unquoted: hasUnquotedLink(note.previous),
 						}),
 					);
 				}
