@@ -68,6 +68,11 @@ export function isBareRoot(id: FolgezettelId): boolean {
 	return id.segments.length === 0;
 }
 
+/** A note in chain 0, which has no wider context yet and no place in a sequence. */
+export function isStandalone(id: FolgezettelId): boolean {
+	return id.root === 0;
+}
+
 /**
  * The note directly before this one: previous sibling if the last segment
  * isn't its first value, otherwise the parent. A bare root has none.

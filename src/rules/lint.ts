@@ -7,6 +7,7 @@ import {
 	FolgezettelId,
 	formatId,
 	isBareRoot,
+	isStandalone,
 	parseId,
 	predecessorOf,
 	requiredEarlierBranchOf,
@@ -208,49 +209,52 @@ export function lintNotes(
 			issues.push(issue('duplicate-id', note.path, { sharedWith }));
 		}
 
-		const predecessor = predecessorOf(id);
-		const predecessorKey = predecessor ? formatId(predecessor) : null;
-		const predecessorNotes = predecessorKey ? (byId.get(predecessorKey) ?? []) : [];
-		const predecessorPaths = predecessorNotes.map((n) => n.path);
-		const predecessorMissing = predecessor !== null && predecessorNotes.length === 0;
+		// A standalone note has no place in a sequence, so N3, N4, N6 and N7 don't apply.
+		if (!isStandalone(id)) {
+			const predecessor = predecessorOf(id);
+			const predecessorKey = predecessor ? formatId(predecessor) : null;
+			const predecessorNotes = predecessorKey ? (byId.get(predecessorKey) ?? []) : [];
+			const predecessorPaths = predecessorNotes.map((n) => n.path);
+			const predecessorMissing = predecessor !== null && predecessorNotes.length === 0;
 
-		if (predecessorKey !== null && predecessorMissing && !isBareRoot(predecessor)) {
-			issues.push(issue('orphan', note.path, { predecessorId: predecessorKey }));
-		}
+			if (predecessorKey !== null && predecessorMissing && !isBareRoot(predecessor)) {
+				issues.push(issue('orphan', note.path, { predecessorId: predecessorKey }));
+			}
 
-		const earlierBranch = requiredEarlierBranchOf(id);
-		const earlierBranchKey = earlierBranch ? formatId(earlierBranch) : null;
-		if (earlierBranchKey !== null && !byId.has(earlierBranchKey)) {
-			issues.push(issue('skipped-branch', note.path, { requiredBranchId: earlierBranchKey }));
-		}
+			const earlierBranch = requiredEarlierBranchOf(id);
+			const earlierBranchKey = earlierBranch ? formatId(earlierBranch) : null;
+			if (earlierBranchKey !== null && !byId.has(earlierBranchKey)) {
+				issues.push(issue('skipped-branch', note.path, { requiredBranchId: earlierBranchKey }));
+			}
 
-		const targets = previousLinkTargets(note.previous);
-		const [target] = targets;
-		if (target === undefined) {
-			const excused =
-				predecessorKey === null || (predecessorMissing && isBareRoot(predecessor));
-			if (!excused) {
+			const targets = previousLinkTargets(note.previous);
+			const [target] = targets;
+			if (target === undefined) {
+				const excused =
+					predecessorKey === null || (predecessorMissing && isBareRoot(predecessor));
+				if (!excused) {
+					issues.push(
+						issue('missing-previous-link', note.path, {
+							predecessorId: predecessorKey,
+							predecessorPaths,
+						}),
+					);
+				}
+			} else if (
+				// A note has one predecessor, so more than one previous link is a mismatch.
+				targets.length > 1 ||
+				!linkMatchesPredecessor(target, predecessorKey, predecessorNotes)
+			) {
+				const targetPaths = [...new Set(targets.flatMap((t) => byBasename.get(t) ?? []))];
 				issues.push(
-					issue('missing-previous-link', note.path, {
+					issue('previous-link-mismatch', note.path, {
 						predecessorId: predecessorKey,
 						predecessorPaths,
+						targets,
+						targetPaths,
 					}),
 				);
 			}
-		} else if (
-			// A note has one predecessor, so more than one previous link is a mismatch.
-			targets.length > 1 ||
-			!linkMatchesPredecessor(target, predecessorKey, predecessorNotes)
-		) {
-			const targetPaths = [...new Set(targets.flatMap((t) => byBasename.get(t) ?? []))];
-			issues.push(
-				issue('previous-link-mismatch', note.path, {
-					predecessorId: predecessorKey,
-					predecessorPaths,
-					targets,
-					targetPaths,
-				}),
-			);
 		}
 
 		if (!headingMatchesTitle(note.heading, note.basename, options)) {
