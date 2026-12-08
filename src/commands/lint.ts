@@ -1,17 +1,16 @@
 import { Notice, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
-import { ALL_NOTES, buildReport, LintScope } from '../lint/report';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintNotes } from '../rules/lint';
-import { LINT_ICON, LINT_VIEW_TYPE, LintView } from '../ui/lint-view';
+import { LINT_ICON, LINT_VIEW_TYPE, LintTabId, LintView } from '../ui/lint-view';
 
 export function registerLint(plugin: CompassPlugin): void {
 	plugin.registerView(
 		LINT_VIEW_TYPE,
 		(leaf) =>
 			new LintView(leaf, {
-				lint: (scope) => void lint(plugin, scope),
-				relint: (view, scope) => void lint(plugin, scope, view),
+				lint: (select) => void lint(plugin, { select }),
+				relint: (panel) => void lint(plugin, { panel }),
 				autoRerun: () => plugin.settings.autoRerunLint,
 				isMainNote: (file) => isMainNote(plugin, file),
 			}),
@@ -35,19 +34,14 @@ export function registerLint(plugin: CompassPlugin): void {
 	plugin.addRibbonIcon(LINT_ICON, 'Open lint panel', () => void openLintPanel(plugin));
 }
 
-/** Lints the main notes folder, shows the report in the lint panel and a count notice. */
+/** Lints the main notes folder, shows the run in the lint panel on **All notes** and a count notice. */
 export function lintAllNotes(plugin: CompassPlugin): Promise<void> {
-	return lint(plugin, ALL_NOTES);
+	return lint(plugin, { select: 'all' });
 }
 
-/** Lints the main notes folder, showing only the active main note's lint issues. */
-export async function lintActiveNote(plugin: CompassPlugin): Promise<void> {
-	const file = plugin.app.workspace.getActiveFile();
-	if (!file || !isMainNote(plugin, file)) {
-		new Notice('The active file isn\'t a main note');
-		return;
-	}
-	await lint(plugin, { kind: 'note', path: file.path });
+/** Lints the main notes folder, showing the run in the lint panel on **This note** for the active file. */
+export function lintActiveNote(plugin: CompassPlugin): Promise<void> {
+	return lint(plugin, { select: 'note' });
 }
 
 function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
@@ -57,15 +51,21 @@ function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
 /** Counts lint runs, so a run that finishes after a newer one has started is dropped. */
 let latestRun = 0;
 
+/** Where a lint run goes: the tab to select with a count notice, or the panel an auto re-run is for. */
+type LintTarget = { select: LintTabId } | { panel: LintView };
+
 /**
- * Lints with `scope` and shows the report in the lint panel with a count notice. An auto re-run
- * passes its `panel` instead: the report goes there without a notice or revealing the panel.
- * The result is dropped if a newer run has started or the panel has closed.
+ * Lints the main notes folder and shows the run in both lint panel tabs. A command selects its
+ * tab and shows that tab's count notice. An auto re-run passes its panel instead: the run goes
+ * there without a notice, revealing the panel or changing tab. The result is dropped if a newer
+ * run has started or the panel has closed.
  */
-async function lint(plugin: CompassPlugin, scope: LintScope, panel?: LintView): Promise<void> {
+async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	const run = ++latestRun;
+	const panel = 'panel' in target ? target.panel : null;
 	const superseded = () => run !== latestRun || panel?.closed === true;
 	const folder = plugin.settings.mainNotesFolder;
+	const startedAt = Date.now();
 	const notes = await collectMainNotes(plugin.app, folder);
 	if (superseded()) return;
 	if (!notes) {
@@ -75,15 +75,15 @@ async function lint(plugin: CompassPlugin, scope: LintScope, panel?: LintView): 
 	}
 	const view = panel ?? (await openLintPanel(plugin));
 	if (!view || superseded()) return;
-	// A re-run of a note deleted, moved or left out by a folder change would report no issues.
-	if (scope.kind === 'note' && !notes.some((note) => note.path === scope.path)) {
-		view.showScopeNotMainNote();
+	const issues = lintNotes(notes, { allowIdInHeading: plugin.settings.allowIdInHeading });
+	const lintRun = { notes, issues, mainNotesFolder: folder, startedAt };
+	if ('panel' in target) {
+		view.setRun(lintRun, null);
 		return;
 	}
-	const issues = lintNotes(notes, { allowIdInHeading: plugin.settings.allowIdInHeading });
-	const report = buildReport(notes, issues, scope);
-	if (!panel) new Notice(report.notice);
-	view.setReport(report, folder);
+	view.setRun(lintRun, target.select);
+	const notice = view.noticeFor(target.select);
+	if (notice) new Notice(notice);
 }
 
 /** Flags lint panel results as out of date if they were linted against another main notes folder. */

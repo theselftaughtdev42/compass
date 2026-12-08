@@ -10,10 +10,6 @@
 	color: var(--text-muted);
 }
 
-.compass-lint-header button {
-	margin-top: var(--size-4-2);
-}
-
 .compass-lint-empty {
 	color: var(--text-muted);
 	margin-bottom: var(--size-4-2);
@@ -75,4 +71,35 @@
 	margin-bottom: var(--size-4-3);
 	border-radius: var(--radius-s);
 	background-color: rgba(var(--color-yellow-rgb), 0.15);
+}
+
+.compass-lint-tabs {
+	display: flex;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-3);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.compass-lint-tabs .compass-lint-tab {
+	flex: 1;
+	background: none;
+	box-shadow: none;
+	border-radius: var(--radius-s) var(--radius-s) 0 0;
+	border-bottom: 2px solid transparent;
+	color: var(--text-muted);
+}
+
+.compass-lint-tabs .compass-lint-tab:hover {
+	color: var(--text-normal);
+	background-color: var(--background-modifier-hover);
+}
+
+.compass-lint-tabs .compass-lint-tab.is-active {
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+	border-bottom-color: var(--interactive-accent);
+}
+
+.compass-lint-tabs .compass-lint-tab:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
