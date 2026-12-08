@@ -78,6 +78,16 @@ describe('buildReport', () => {
 		]);
 	});
 
+	it('says to quote an unquoted previous link', () => {
+		const notes = [note('3a-A'), { ...note('3b-B'), previous: [['3a-A']] }];
+		expect(lines(report(notes)).sorted).toEqual([
+			[
+				'3b-B',
+				"Missing previous link: should link to 3a-A; quote the [[link]] in the previous property · N6",
+			],
+		]);
+	});
+
 	it('lists every previous link target in a mismatch', () => {
 		const r = report([note('3-Topic'), note('3a-A', ['3-Topic', 'Elsewhere'])]);
 		expect(lines(r).sorted).toEqual([

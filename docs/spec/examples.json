@@ -116,7 +116,7 @@
 		[null, []],
 		[42, []],
 		[["[[3a-Title]]"], ["3a-Title"]],
-		[[["3a-Title"]], ["3a-Title"]],
+		[[["3a-Title"]], []],
 		[["[[3a-A]]", "[[3b-B]]"], ["3a-A", "3b-B"]],
 		[[], []],
 		[[""], []]
@@ -196,7 +196,7 @@
 				{ "basename": "3b-B" }
 			],
 			"issues": [
-				["3b-B", "missing-previous-link", { "predecessorId": "3a", "predecessorPaths": ["3a-A"] }]
+				["3b-B", "missing-previous-link", { "predecessorId": "3a", "predecessorPaths": ["3a-A"], "unquoted": false }]
 			]
 		},
 		{
@@ -207,7 +207,7 @@
 				{ "basename": "3a-A" }
 			],
 			"issues": [
-				["3a-A", "missing-previous-link", { "predecessorId": "3", "predecessorPaths": ["3-Head"] }]
+				["3a-A", "missing-previous-link", { "predecessorId": "3", "predecessorPaths": ["3-Head"], "unquoted": false }]
 			]
 		},
 		{
@@ -223,10 +223,20 @@
 			"name": "accepts a previous link stored as a list",
 			"notes": [
 				{ "basename": "3a-A" },
-				{ "basename": "3b-B", "previous": ["[[3a-A]]"] },
-				{ "basename": "3c-C", "previous": [["3b-B"]] }
+				{ "basename": "3b-B", "previous": ["[[3a-A]]"] }
 			],
 			"issues": []
+		},
+		{
+			"rule": "N5",
+			"name": "treats an unquoted wikilink as no link",
+			"notes": [
+				{ "basename": "3a-A" },
+				{ "basename": "3b-B", "previous": [["3a-A"]] }
+			],
+			"issues": [
+				["3b-B", "missing-previous-link", { "predecessorId": "3a", "predecessorPaths": ["3a-A"], "unquoted": true }]
+			]
 		},
 		{
 			"rule": "N7",
@@ -303,7 +313,7 @@
 			],
 			"issues": [
 				["3c-C", "orphan", { "predecessorId": "3b" }],
-				["3c-C", "missing-previous-link", { "predecessorId": "3b", "predecessorPaths": [] }]
+				["3c-C", "missing-previous-link", { "predecessorId": "3b", "predecessorPaths": [], "unquoted": false }]
 			]
 		},
 		{

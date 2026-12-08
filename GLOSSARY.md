@@ -73,7 +73,7 @@ A previous link that points somewhere other than the note's predecessor, includi
 A main note whose filename carries no Folgezettel ID: it doesn't start with a digit.
 
 **Missing previous link**:
-A main note with a predecessor but no previous link. Excused: a standalone note, and a first note in a chain (`1a`, `2a`) whose topic head note doesn't exist.
+A main note with a predecessor but no previous link. An unquoted `previous: [[3a-Title]]` is not a link. Excused: a standalone note, and a first note in a chain (`1a`, `2a`) whose topic head note doesn't exist.
 
 **Title mismatch**:
 A main note whose first heading differs from the title part of its filename. A note with a title but no heading is a title mismatch, and so is a heading that still includes the ID (`# 3a-Title`), unless **Allow ID in heading** is on. A note with no title (`3a`) passes only with no heading.

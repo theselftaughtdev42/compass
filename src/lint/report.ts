@@ -165,7 +165,11 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 		case 'skipped-branch':
 			return [`branch ${issue.requiredBranchId} doesn't exist yet`];
 		case 'missing-previous-link':
-			return ['should link to ', ...expected(issue.predecessorId, refs(issue.predecessorPaths))];
+			return [
+				'should link to ',
+				...expected(issue.predecessorId, refs(issue.predecessorPaths)),
+				...(issue.unquoted ? ['; quote the [[link]] in the "previous" property'] : []),
+			];
 		case 'previous-link-mismatch': {
 			const targetNotes = refs(issue.targetPaths);
 			const targets = issue.targets.map((target) => targetRef(target, targetNotes));

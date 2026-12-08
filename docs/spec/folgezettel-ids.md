@@ -153,7 +153,9 @@ A note's previous link is its `previous` property. Lint reads the link target fr
 
 - a wikilink, ignoring any alias, heading, folder and `.md`: `[[Main Notes/3a-Title.md|alias]]` → `3a-Title`;
 - plain text: `3a-Title`;
-- a list of either, as Obsidian's list property writes. Unquoted YAML `previous: [[3a-Title]]` parses as a list holding a list, which counts as one link.
+- a list of either, as Obsidian's list property writes.
+
+A wikilink MUST be quoted: `previous: "[[3a-Title]]"`. Unquoted, YAML parses `previous: [[3a-Title]]` as a list holding a list, which Obsidian doesn't read as a link, so it counts as no link. Obsidian quotes links it writes itself.
 
 An empty value, an empty link (`[[]]`) and anything other than text or a list count as no link.
 
