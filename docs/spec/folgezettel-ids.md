@@ -169,6 +169,8 @@ A previous link MUST point to the note's predecessor, or it is a *previous link 
 - A note with no predecessor (a bare root) MUST NOT have a previous link.
 - A note has one predecessor, so more than one previous link is a mismatch.
 
+When a note's only previous link points to an existing main note, the link may be right and the note's own ID stale: a renumbering moved its parent but not the note. Relinking would then attach the note to the wrong parent, so the mismatch also suggests renaming the note, and a fix MUST NOT rewrite such a link automatically.
+
 ### N8. Title matches heading
 
 The filename is the source of truth for the title. A note's first heading, of any level, MUST be the title part of its filename (N1), or it is a *title mismatch*:
