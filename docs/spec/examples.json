@@ -307,6 +307,32 @@
 			]
 		},
 		{
+			"rule": "N3, N4, N6, N7",
+			"name": "does not lint a standalone note's place in a sequence",
+			"notes": [
+				{ "basename": "0-Head", "previous": "[[3-Other]]" },
+				{ "basename": "0a-A" },
+				{ "basename": "0c-C", "previous": "[[0a-A]]" },
+				{ "basename": "0c1-One" },
+				{ "basename": "0c3-Three", "previous": ["[[0c1-One]]", "Nowhere"] },
+				{ "basename": "0.d-D" }
+			],
+			"issues": []
+		},
+		{
+			"rule": "N2, N8",
+			"name": "still lints a standalone note's ID and title",
+			"notes": [
+				{ "basename": "0a-One" },
+				{ "basename": "0a-Two", "heading": "Other" }
+			],
+			"issues": [
+				["0a-One", "duplicate-id", { "sharedWith": ["0a-Two"] }],
+				["0a-Two", "duplicate-id", { "sharedWith": ["0a-One"] }],
+				["0a-Two", "title-mismatch", { "heading": "Other", "title": "Two" }]
+			]
+		},
+		{
 			"rule": "N8",
 			"name": "flags a heading that differs from the title",
 			"notes": [

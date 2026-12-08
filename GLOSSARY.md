@@ -11,6 +11,9 @@ _Avoid_: Zettel, permanent note
 **Topic head note**:
 An optional main note whose ID is a bare root (e.g. `3`). It introduces a chain.
 
+**Standalone note**:
+A main note in chain 0. It has no wider context yet, so it has no place in a sequence: it never needs a predecessor or a previous link, and any it has are left unchecked. Its ID and previous link start to count once it moves into a chain.
+
 ## Folgezettel IDs
 
 **Folgezettel ID**:
@@ -49,7 +52,7 @@ _Avoid_: Heritage, ancestry
 A link in a main note's properties pointing to its predecessor, kept so Obsidian's graph shows sequences. It mirrors the ID and never overrides it.
 
 **Chain 0**:
-The catch-all chain (root `0`) for main notes that don't have a wider context yet.
+The catch-all chain (root `0`) for main notes that don't have a wider context yet. Its notes are standalone notes, so an unrelated note never needs a root of its own.
 
 ## Lint issues
 
@@ -64,13 +67,13 @@ A dotted branch whose branch with one fewer dot doesn't exist (e.g. `3a.1` with 
 Two or more main notes sharing the same Folgezettel ID.
 
 **Previous link mismatch**:
-A previous link that points somewhere other than the note's predecessor, including a note that has a previous link but no predecessor.
+A previous link that points somewhere other than the note's predecessor, including a note that has a previous link but no predecessor. A standalone note's previous link is never a mismatch.
 
 **Missing ID**:
 A main note whose filename carries no Folgezettel ID: it doesn't start with a digit.
 
 **Missing previous link**:
-A main note with no previous link. The only note excused is a first note in a chain (`1a`, `2a`) whose topic head note doesn't exist.
+A main note with a predecessor but no previous link. Excused: a standalone note, and a first note in a chain (`1a`, `2a`) whose topic head note doesn't exist.
 
 **Title mismatch**:
 A main note whose first heading differs from the title part of its filename. A note with a title but no heading is a title mismatch, and so is a heading that still includes the ID (`# 3a-Title`), unless **Allow ID in heading** is on. A note with no title (`3a`) passes only with no heading.

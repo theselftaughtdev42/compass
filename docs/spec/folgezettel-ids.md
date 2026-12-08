@@ -29,7 +29,7 @@ lower         = "a" | "b" | … | "z" ;
 
 ### R1. Root
 
-The first segment is the **root**: a number that names the chain. It MUST NOT have leading zeros and MUST have at most 15 digits. `0` is allowed and names chain 0.
+The first segment is the **root**: a number that names the chain. It MUST NOT have leading zeros and MUST have at most 15 digits. `0` is allowed and names chain 0, the catch-all for notes without a wider context yet.
 
 A bare root (e.g. `3`) is a topic head note. It is optional.
 
@@ -118,6 +118,8 @@ The IDs of notes within a branch are also in this order under a numeric-aware al
 ## 5. Note rules
 
 These rules apply to main notes. Each one that a note breaks is a lint issue, named as in `GLOSSARY.md`. One note can have several issues. A note with a missing or malformed ID gets no other issues, because the other rules need its ID.
+
+Every note in chain 0 is a **standalone note**: it has no wider context yet, so it has no place in a sequence. N3, N4, N6 and N7 don't apply to it, whatever its ID or previous link. N1, N2 and N8 still do.
 
 ### N1. Filename
 
