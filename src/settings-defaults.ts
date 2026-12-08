@@ -10,6 +10,6 @@ export interface CompassSettings {
 
 export const DEFAULT_SETTINGS: CompassSettings = {
 	mainNotesFolder: '',
-	autoRerunLint: false,
+	autoRerunLint: true,
 	allowIdInHeading: false,
 };

@@ -30,7 +30,7 @@ export default class CompassPlugin extends Plugin {
 		const folder: unknown = this.settings.mainNotesFolder;
 		this.settings.mainNotesFolder =
 			typeof folder === 'string' ? normalizeFolderPath(folder) : DEFAULT_SETTINGS.mainNotesFolder;
-		this.settings.autoRerunLint = this.settings.autoRerunLint === true;
+		this.settings.autoRerunLint = this.settings.autoRerunLint !== false;
 		this.settings.allowIdInHeading = this.settings.allowIdInHeading === true;
 	}
 
