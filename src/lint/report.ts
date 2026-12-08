@@ -171,10 +171,14 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 			const targets = issue.targets.map((target) => targetRef(target, targetNotes));
 			const linksTo = ['links to ', ...list(targets, 'and')];
 			if (issue.predecessorId === null) return [...linksTo, ', but a bare root has no predecessor'];
+			// A single link to an existing main note may be the right parent, with this
+			// note's ID left stale by a renumbering: relinking would attach it elsewhere.
+			const parentMayHaveMoved = targets.length === 1 && typeof targets[0] !== 'string';
 			return [
 				...linksTo,
 				', should link to ',
 				...expected(issue.predecessorId, refs(issue.predecessorPaths)),
+				...(parentMayHaveMoved ? [', or rename this note if its parent moved'] : []),
 			];
 		}
 		case 'title-mismatch':

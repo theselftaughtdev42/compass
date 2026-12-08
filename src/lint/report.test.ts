@@ -60,7 +60,7 @@ describe('buildReport', () => {
 				['3c-C', 'Missing previous link: should link to 3b-B or 3b-Other · N6'],
 				['3c.1-Dotted', "Skipped branch: branch 3c1 doesn't exist yet · N4"],
 				['3e-E', "Orphan: predecessor 3d doesn't exist · N3"],
-				['3f-F', 'Previous link mismatch: links to 3c-C, should link to 3e-E · N7'],
+				['3f-F', 'Previous link mismatch: links to 3c-C, should link to 3e-E, or rename this note if its parent moved · N7'],
 				['3g-G', 'Title mismatch: heading "Gee" should be "G" · N8'],
 				['4-Root', 'Previous link mismatch: links to 3-Topic, but a bare root has no predecessor · N7'],
 			],
@@ -244,6 +244,27 @@ describe('detailParts', () => {
 		expect(partsOf(r, '3b-B')).toEqual([
 			['links to ', ref('3-T'), ' and ', 'Nowhere', ', should link to ', ref('3a-A')],
 		]);
+	});
+
+	it('suggests renaming only when the one previous link names an existing main note', () => {
+		const r = report([
+			note('3-T'),
+			note('3a-A', '3-T'),
+			note('3b-New', '3a-A'),
+			note('3c-Old', '3b-New'),
+			note('3b1-Child', '3c-Old'),
+			note('3d-D', 'Nowhere'),
+		]);
+		expect(partsOf(r, '3b1-Child')).toEqual([
+			[
+				'links to ',
+				ref('3c-Old'),
+				', should link to ',
+				ref('3b-New'),
+				', or rename this note if its parent moved',
+			],
+		]);
+		expect(partsOf(r, '3d-D')).toEqual([['links to ', 'Nowhere', ', should link to ', ref('3c-Old')]]);
 	});
 
 	it('words a missing heading and a heading on a note with no title', () => {
