@@ -168,7 +168,7 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 			return [
 				'should link to ',
 				...expected(issue.predecessorId, refs(issue.predecessorPaths)),
-				...(issue.unquoted ? ['; quote the [[link]] in the "previous" property'] : []),
+				...(issue.unquoted ? ['; quote the [[link]] in the previous property'] : []),
 			];
 		case 'previous-link-mismatch': {
 			const targetNotes = refs(issue.targetPaths);
