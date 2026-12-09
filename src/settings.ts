@@ -1,5 +1,4 @@
 import { App, normalizePath, PluginSettingTab, Setting, TFolder } from 'obsidian';
-import { autoRerunLintChanged, lintOptionsChanged, mainNotesFolderChanged } from './commands/lint';
 import type CompassPlugin from './main';
 import type { LintOptions, TitleHeadingMode } from './rules/lint';
 import { FolderSuggest } from './ui/folder-suggest';
@@ -23,7 +22,6 @@ export function followMainNotesFolderRenames(plugin: CompassPlugin): void {
 			if (renamed === null) return;
 			plugin.settings.mainNotesFolder = renamed;
 			void plugin.saveSettings();
-			mainNotesFolderChanged(plugin);
 		}),
 	);
 }
@@ -50,7 +48,6 @@ export class CompassSettingTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.mainNotesFolder = normalizeFolderPath(value);
 						await this.plugin.saveSettings();
-						mainNotesFolderChanged(this.plugin);
 					});
 				new FolderSuggest(this.app, text.inputEl);
 			});
@@ -62,7 +59,6 @@ export class CompassSettingTab extends PluginSettingTab {
 				toggle.setValue(this.plugin.settings.autoRerunLint).onChange(async (value) => {
 					this.plugin.settings.autoRerunLint = value;
 					await this.plugin.saveSettings();
-					autoRerunLintChanged(this.plugin);
 				}),
 			);
 
@@ -117,12 +113,11 @@ export class CompassSettingTab extends PluginSettingTab {
 			);
 	}
 
-	/** Saves one lint option and lets the lint panel know its results may be out of date. */
+	/** Saves one lint option. */
 	private async saveLintOption<K extends keyof LintOptions>(key: K, value: LintOptions[K]): Promise<void> {
 		const options: LintOptions = this.plugin.settings;
 		options[key] = value;
 		await this.plugin.saveSettings();
-		lintOptionsChanged(this.plugin);
 	}
 }
 

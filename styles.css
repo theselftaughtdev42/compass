@@ -104,7 +104,7 @@
 	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
-.compass-notice-icon {
+.compass-lint-warning-icon {
 	display: inline-flex;
 	vertical-align: text-bottom;
 	margin-inline-end: var(--size-4-2);

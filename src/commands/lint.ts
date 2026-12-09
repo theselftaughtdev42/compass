@@ -1,4 +1,4 @@
-import { Notice, setIcon, TFile } from 'obsidian';
+import { TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintNotes } from '../rules/lint';
@@ -58,8 +58,7 @@ type LintTarget = { select: LintTabId } | { panel: LintView };
 /**
  * Lints the main notes folder and shows the run in both lint panel tabs. A command reveals the
  * panel and selects its tab. An auto re-run passes its panel instead: the run goes there without
- * revealing the panel or changing tab. A missing main notes folder shows in the panel, and for a
- * command also in a notice. The result is dropped if a newer run has started or the panel has closed.
+ * revealing the panel or changing tab. A missing main notes folder shows in the panel. The result is dropped if a newer run has started or the panel has closed.
  */
 async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	const run = ++latestRun;
@@ -73,7 +72,6 @@ async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	if (superseded()) return;
 	if (!notes) {
 		view?.setFolderMissing(folder);
-		if (!panel) warn(`Main notes folder not found: "${folder}"`);
 		return;
 	}
 	if (!view) return;
@@ -82,24 +80,10 @@ async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	view.setRun(lintRun, 'select' in target ? target.select : null);
 }
 
-/** Flags lint panel results as out of date if they were linted against another main notes folder. */
-export function mainNotesFolderChanged(plugin: CompassPlugin): void {
+/** Re-lints each open lint panel that has run, after a setting changed. */
+export function settingsChanged(plugin: CompassPlugin): void {
 	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
-		if (leaf.view instanceof LintView) leaf.view.mainNotesFolderChanged(plugin.settings.mainNotesFolder);
-	}
-}
-
-/** Flags lint panel results as out of date, since a setting changed what lint accepts. */
-export function lintOptionsChanged(plugin: CompassPlugin): void {
-	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
-		if (leaf.view instanceof LintView) leaf.view.lintOptionsChanged();
-	}
-}
-
-/** Re-lints a lint panel with out-of-date results once auto re-run is on, or stops a pending re-run once it is off. */
-export function autoRerunLintChanged(plugin: CompassPlugin): void {
-	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
-		if (leaf.view instanceof LintView) leaf.view.autoRerunChanged();
+		if (leaf.view instanceof LintView) leaf.view.settingsChanged();
 	}
 }
 
@@ -124,13 +108,4 @@ async function revealPanel(plugin: CompassPlugin): Promise<LintView | null> {
 	}
 	await workspace.revealLeaf(leaf);
 	return leaf.view instanceof LintView ? leaf.view : null;
-}
-
-/** Shows a notice with a warning icon before `message`. */
-function warn(message: string): void {
-	const fragment = createFragment((el) => {
-		setIcon(el.createSpan({ cls: 'compass-notice-icon' }), 'alert-triangle');
-		el.appendText(message);
-	});
-	new Notice(fragment);
 }

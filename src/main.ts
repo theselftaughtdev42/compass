@@ -1,5 +1,5 @@
 import { Plugin } from 'obsidian';
-import { registerLint } from './commands/lint';
+import { registerLint, settingsChanged } from './commands/lint';
 import {
 	CompassSettings,
 	CompassSettingTab,
@@ -35,7 +35,9 @@ export default class CompassPlugin extends Plugin {
 		Object.assign(this.settings, lintOptionsFrom(this.settings));
 	}
 
+	/** Saves settings and re-lints any open lint panel. */
 	async saveSettings() {
 		await this.saveData(this.settings);
+		settingsChanged(this);
 	}
 }
