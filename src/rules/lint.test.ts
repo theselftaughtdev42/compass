@@ -2,17 +2,15 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import examples from '../../docs/spec/examples.json';
 import {
-	DEFAULT_LINT_OPTIONS,
 	idFromBasename,
 	LINT_ISSUE_NAMES,
 	LintIssueKind,
-	LintOptions,
 	lintNotes,
 	MainNoteInput,
 	previousLinkTargets,
-	titleFromBasename,
 } from './lint';
 import { LINT_RULE_IDS, LINT_RULE_SUMMARIES, LintRuleId } from './rule-ids';
+import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from './title-heading';
 
 /**
  * Builds a note; `previous` is the raw property value, as in examples.json.

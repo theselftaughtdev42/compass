@@ -1,5 +1,6 @@
 /** The plugin's one lint run, kept free of `obsidian` imports so it can be tested. */
-import { LintIssue, LintOptions, lintNotes, MainNoteInput } from '../rules/lint';
+import { LintIssue, lintNotes, MainNoteInput } from '../rules/lint';
+import { LintOptions } from '../rules/title-heading';
 import { isMainNotePath } from '../utils/folder-path';
 
 /** How long an automatic re-lint waits after the last change. */

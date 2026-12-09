@@ -1,4 +1,4 @@
-import type { NoteHeading } from '../rules/lint';
+import type { NoteHeading } from '../rules/title-heading';
 import { stripFrontmatter } from './frontmatter';
 
 const ATX_HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;

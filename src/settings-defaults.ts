@@ -1,5 +1,5 @@
 /** Settings shape and defaults, kept free of `obsidian` imports so the CLI can use them. */
-import { LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from './rules/lint';
+import { LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from './rules/title-heading';
 
 export interface CompassSettings {
 	/** Vault-relative folder containing main notes (those with Folgezettel IDs). Empty = vault root. */
