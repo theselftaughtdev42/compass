@@ -85,7 +85,7 @@ export type LintIssue =
 			/** The note's heading, as O1 counts it; null if it has none. */
 			heading: string | null;
 			/** The first heading, if it didn't count because it isn't a `#` heading; else null. */
-			lowerHeading: string | null;
+			uncountedHeading: string | null;
 			/** The title part of the filename; null for a note with no title. */
 			title: string | null;
 	  });
@@ -304,7 +304,7 @@ export function lintNotes(
 			issues.push(
 				issue('title-mismatch', note.path, {
 					heading,
-					lowerHeading: heading === null && note.heading ? note.heading.text : null,
+					uncountedHeading: heading === null && note.heading ? note.heading.text : null,
 					title: titleFromBasename(note.basename),
 				}),
 			);

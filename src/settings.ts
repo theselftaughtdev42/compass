@@ -1,7 +1,7 @@
 import { App, normalizePath, PluginSettingTab, Setting, TFolder } from 'obsidian';
 import { autoRerunLintChanged, lintOptionsChanged, mainNotesFolderChanged } from './commands/lint';
 import type CompassPlugin from './main';
-import type { TitleHeadingMode } from './rules/lint';
+import type { LintOptions, TitleHeadingMode } from './rules/lint';
 import { FolderSuggest } from './ui/folder-suggest';
 import { renamedFolderPath } from './utils/folder-path';
 
@@ -89,9 +89,7 @@ export class CompassSettingTab extends PluginSettingTab {
 					.addOptions(TITLE_HEADING_LABELS)
 					.setValue(settings.titleHeading)
 					.onChange(async (value) => {
-						settings.titleHeading = value as TitleHeadingMode;
-						await this.plugin.saveSettings();
-						lintOptionsChanged(this.plugin);
+						await this.saveLintOption('titleHeading', value as TitleHeadingMode);
 						this.display();
 					}),
 			);
@@ -104,23 +102,27 @@ export class CompassSettingTab extends PluginSettingTab {
 				"Count a note's first heading only if it is a # heading, so a note that starts with ## or lower has no heading. Turn off to count the first heading of any level.",
 			)
 			.addToggle((toggle) =>
-				toggle.setValue(settings.onlyCountH1Headings).onChange(async (value) => {
-					settings.onlyCountH1Headings = value;
-					await this.plugin.saveSettings();
-					lintOptionsChanged(this.plugin);
-				}),
+				toggle
+					.setValue(settings.onlyCountH1Headings)
+					.onChange((value) => this.saveLintOption('onlyCountH1Headings', value)),
 			);
 
 		new Setting(containerEl)
 			.setName('Allow ID in heading')
 			.setDesc("Don't flag a main note whose heading includes its ID.")
 			.addToggle((toggle) =>
-				toggle.setValue(settings.allowIdInHeading).onChange(async (value) => {
-					settings.allowIdInHeading = value;
-					await this.plugin.saveSettings();
-					lintOptionsChanged(this.plugin);
-				}),
+				toggle
+					.setValue(settings.allowIdInHeading)
+					.onChange((value) => this.saveLintOption('allowIdInHeading', value)),
 			);
+	}
+
+	/** Saves one lint option and lets the lint panel know its results may be out of date. */
+	private async saveLintOption<K extends keyof LintOptions>(key: K, value: LintOptions[K]): Promise<void> {
+		const options: LintOptions = this.plugin.settings;
+		options[key] = value;
+		await this.plugin.saveSettings();
+		lintOptionsChanged(this.plugin);
 	}
 }
 

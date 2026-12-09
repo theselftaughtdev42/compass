@@ -385,7 +385,7 @@
 			"issues": [
 				["0a-One", "duplicate-id", { "sharedWith": ["0a-Two"] }],
 				["0a-Two", "duplicate-id", { "sharedWith": ["0a-One"] }],
-				["0a-Two", "title-mismatch", { "heading": "Other", "lowerHeading": null, "title": "Two" }]
+				["0a-Two", "title-mismatch", { "heading": "Other", "uncountedHeading": null, "title": "Two" }]
 			]
 		},
 		{
@@ -406,7 +406,7 @@
 				{ "basename": "3-Head", "heading": "Header" }
 			],
 			"issues": [
-				["3-Head", "title-mismatch", { "heading": "Header", "lowerHeading": null, "title": "Head" }]
+				["3-Head", "title-mismatch", { "heading": "Header", "uncountedHeading": null, "title": "Head" }]
 			]
 		},
 		{
@@ -417,7 +417,7 @@
 				{ "basename": "3-Head", "heading": null }
 			],
 			"issues": [
-				["3-Head", "title-mismatch", { "heading": null, "lowerHeading": null, "title": "Head" }]
+				["3-Head", "title-mismatch", { "heading": null, "uncountedHeading": null, "title": "Head" }]
 			]
 		},
 		{
@@ -430,8 +430,8 @@
 				{ "basename": "3b", "previous": "[[3a-A]]", "heading": "B" }
 			],
 			"issues": [
-				["3a-A", "title-mismatch", { "heading": "Other", "lowerHeading": null, "title": "A" }],
-				["3b", "title-mismatch", { "heading": "B", "lowerHeading": null, "title": null }]
+				["3a-A", "title-mismatch", { "heading": "Other", "uncountedHeading": null, "title": "A" }],
+				["3b", "title-mismatch", { "heading": "B", "uncountedHeading": null, "title": null }]
 			]
 		},
 		{
@@ -442,7 +442,7 @@
 				{ "basename": "3-Head", "heading": "3-Head" }
 			],
 			"issues": [
-				["3-Head", "title-mismatch", { "heading": "3-Head", "lowerHeading": null, "title": "Head" }]
+				["3-Head", "title-mismatch", { "heading": "3-Head", "uncountedHeading": null, "title": "Head" }]
 			]
 		},
 		{
@@ -465,7 +465,7 @@
 				{ "basename": "3a", "previous": "[[3]]", "heading": "A" }
 			],
 			"issues": [
-				["3a", "title-mismatch", { "heading": "A", "lowerHeading": null, "title": null }]
+				["3a", "title-mismatch", { "heading": "A", "uncountedHeading": null, "title": null }]
 			]
 		},
 		{
@@ -487,8 +487,8 @@
 				{ "basename": "3b", "previous": "[[3a-A]]", "heading": "Section", "headingLevel": 3 }
 			],
 			"issues": [
-				["3-Head", "title-mismatch", { "heading": null, "lowerHeading": "Section", "title": "Head" }],
-				["3a-A", "title-mismatch", { "heading": null, "lowerHeading": "A", "title": "A" }]
+				["3-Head", "title-mismatch", { "heading": null, "uncountedHeading": "Section", "title": "Head" }],
+				["3a-A", "title-mismatch", { "heading": null, "uncountedHeading": "A", "title": "A" }]
 			]
 		},
 		{
@@ -509,7 +509,7 @@
 				{ "basename": "3a-A", "previous": "[[3-Head]]", "heading": "Section", "headingLevel": 3 }
 			],
 			"issues": [
-				["3a-A", "title-mismatch", { "heading": "Section", "lowerHeading": null, "title": "A" }]
+				["3a-A", "title-mismatch", { "heading": "Section", "uncountedHeading": null, "title": "A" }]
 			]
 		},
 		{
