@@ -1,9 +1,9 @@
 import { debounce, ItemView, Keymap, moment, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
+import { COMPASS_ICON } from '../utils/constants';
 
 export const LINT_VIEW_TYPE = 'compass-lint';
-export const LINT_ICON = 'list-checks';
 
 /** A lint panel tab, named after the scope kind it shows. */
 export type LintTabId = LintScope['kind'];
@@ -46,7 +46,7 @@ export class LintView extends ItemView {
 	}
 
 	getIcon(): string {
-		return LINT_ICON;
+		return COMPASS_ICON;
 	}
 
 	async onOpen(): Promise<void> {
