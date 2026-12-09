@@ -1,4 +1,4 @@
-import { Notice, TFile } from 'obsidian';
+import { Notice, setIcon, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintNotes } from '../rules/lint';
@@ -35,7 +35,7 @@ export function registerLint(plugin: CompassPlugin): void {
 	plugin.addRibbonIcon(LINT_ICON, 'Open lint panel', () => void openLintPanel(plugin));
 }
 
-/** Lints the main notes folder, shows the run in the lint panel on **All notes** and a count notice. */
+/** Lints the main notes folder, showing the run in the lint panel on **All notes**. */
 export function lintAllNotes(plugin: CompassPlugin): Promise<void> {
 	return lint(plugin, { select: 'all' });
 }
@@ -52,14 +52,14 @@ function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
 /** Counts lint runs, so a run that finishes after a newer one has started is dropped. */
 let latestRun = 0;
 
-/** Where a lint run goes: the tab to select with a count notice, or the panel an auto re-run is for. */
+/** Where a lint run goes: the tab a command selects, or the panel an auto re-run is for. */
 type LintTarget = { select: LintTabId } | { panel: LintView };
 
 /**
- * Lints the main notes folder and shows the run in both lint panel tabs. A command selects its
- * tab and shows that tab's count notice. An auto re-run passes its panel instead: the run goes
- * there without a notice, revealing the panel or changing tab. The result is dropped if a newer
- * run has started or the panel has closed.
+ * Lints the main notes folder and shows the run in both lint panel tabs. A command reveals the
+ * panel and selects its tab. An auto re-run passes its panel instead: the run goes there without
+ * revealing the panel or changing tab. A missing main notes folder shows in the panel, and for a
+ * command also in a notice. The result is dropped if a newer run has started or the panel has closed.
  */
 async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	const run = ++latestRun;
@@ -69,22 +69,17 @@ async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	const startedAt = Date.now();
 	const notes = await collectMainNotes(plugin.app, folder);
 	if (superseded()) return;
+	const view = panel ?? (await openLintPanel(plugin));
+	if (superseded()) return;
 	if (!notes) {
-		if (panel) panel.markStale();
-		else new Notice(`Main notes folder not found: "${folder}"`);
+		view?.setFolderMissing(folder);
+		if (!panel) warn(`Main notes folder not found: "${folder}"`);
 		return;
 	}
-	const view = panel ?? (await openLintPanel(plugin));
-	if (!view || superseded()) return;
+	if (!view) return;
 	const issues = lintNotes(notes, lintOptionsFrom(plugin.settings));
 	const lintRun = { notes, issues, mainNotesFolder: folder, startedAt };
-	if ('panel' in target) {
-		view.setRun(lintRun, null);
-		return;
-	}
-	view.setRun(lintRun, target.select);
-	const notice = view.noticeFor(target.select);
-	if (notice) new Notice(notice);
+	view.setRun(lintRun, 'select' in target ? target.select : null);
 }
 
 /** Flags lint panel results as out of date if they were linted against another main notes folder. */
@@ -129,4 +124,13 @@ async function revealPanel(plugin: CompassPlugin): Promise<LintView | null> {
 	}
 	await workspace.revealLeaf(leaf);
 	return leaf.view instanceof LintView ? leaf.view : null;
+}
+
+/** Shows a notice with a warning icon before `message`. */
+function warn(message: string): void {
+	const fragment = createFragment((el) => {
+		setIcon(el.createSpan({ cls: 'compass-notice-icon' }), 'alert-triangle');
+		el.appendText(message);
+	});
+	new Notice(fragment);
 }

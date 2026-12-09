@@ -143,7 +143,6 @@ describe('buildReport', () => {
 			issueCount: 0,
 			noteCount: 0,
 			summary: 'No lint issues',
-			notice: 'No lint issues',
 			idFirstHint: null,
 			elsewhereHint: null,
 		});
@@ -190,12 +189,11 @@ describe('buildReport', () => {
 
 		it('names the note as the scope and counts only its issues', () => {
 			const r = report(notes, scope('3b-Other'));
-			expect([r.scopeName, r.issueCount, r.noteCount, r.summary, r.notice]).toEqual([
+			expect([r.scopeName, r.issueCount, r.noteCount, r.summary]).toEqual([
 				'3b-Other',
 				1,
 				1,
 				'1 lint issue in 1 note',
-				'3b-Other: 1 lint issue in 1 note',
 			]);
 		});
 

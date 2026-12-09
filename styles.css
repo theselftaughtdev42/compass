@@ -103,3 +103,10 @@
 .compass-lint-tabs .compass-lint-tab:focus-visible {
 	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
+
+.compass-notice-icon {
+	display: inline-flex;
+	vertical-align: text-bottom;
+	margin-inline-end: var(--size-4-2);
+	color: var(--text-warning);
+}
