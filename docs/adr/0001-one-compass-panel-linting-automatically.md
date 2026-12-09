@@ -1,4 +1,4 @@
-# One lint panel, linting automatically
+# One Compass panel, linting automatically
 
 Lint issues reach the user through a single side panel in the right sidebar, rather than file explorer markers, a modal or inline editor decorations. The panel shows the latest lint run from one plugin-level lint store, so opening it shows results straight away without linting.
 
@@ -14,5 +14,5 @@ With the **Lint automatically** setting on (the default), the store lints once t
 ## Consequences
 
 - Every other lint feedback surface (markers, fixes, status bar) reads from the lint store, not a lint of its own.
-- The lint panel holds no lint state: it renders the store's run and re-renders when it changes.
+- The Compass panel holds no lint state: it renders the store's run and re-renders when it changes.
 - A lint that finds the main notes folder missing wipes the store's run, so no surface reports lint issues for a folder that isn't there.
