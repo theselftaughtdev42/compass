@@ -52,7 +52,7 @@ export interface LintReport {
 	sorted: NoteGroup[];
 	issueCount: number;
 	noteCount: number;
-	/** "N lint issues in M notes", or "No lint issues". */
+	/** "N lint issues in M notes" (single-note scope: "N lint issues"), or "No lint issues". */
 	summary: string;
 	/** Shown with notes without a valid ID when notes with a valid ID also have issues. */
 	idFirstHint: string | null;
@@ -105,7 +105,7 @@ export function buildReport(
 	unsortable.sort((a, b) => compareText(a.path, b.path));
 	sorted.sort((a, b) => compareIds(a.id, b.id) || compareText(a.group.path, b.group.path));
 
-	const summary = countText(issues.length, byPath.size);
+	const summary = countText(issues.length, scope.kind === 'all' ? byPath.size : undefined);
 	const elsewhere =
 		scope.kind === 'note' && issues.length > 0
 			? [...new Set(allIssues.map((i) => i.path))].filter(
@@ -125,10 +125,11 @@ export function buildReport(
 	};
 }
 
-/** "N lint issues in M notes", or "No lint issues". */
-export function countText(issueCount: number, noteCount: number): string {
+/** "N lint issues in M notes", or "N lint issues" without `noteCount`, or "No lint issues". */
+export function countText(issueCount: number, noteCount?: number): string {
 	if (issueCount === 0) return 'No lint issues';
-	return `${plural(issueCount, 'lint issue')} in ${plural(noteCount, 'note')}`;
+	const issues = plural(issueCount, 'lint issue');
+	return noteCount === undefined ? issues : `${issues} in ${plural(noteCount, 'note')}`;
 }
 
 /** "N notes elsewhere have ID issues, which may cause these". */

@@ -126,7 +126,7 @@ describe('lint:note', () => {
 		expect(result.stdout).toEqual([
 			'"Main/3d-D.md": Orphan',
 			'1 note elsewhere has an ID issue, which may cause these',
-			'1 lint issue in 1 note',
+			'1 lint issue',
 		]);
 		expect(result.exitCode).toBe(1);
 	});
