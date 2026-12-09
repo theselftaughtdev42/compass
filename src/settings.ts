@@ -53,11 +53,11 @@ export class CompassSettingTab extends PluginSettingTab {
 			});
 
 		new Setting(containerEl)
-			.setName('Auto re-run lint')
-			.setDesc('While the lint panel is open, re-lint when a main note changes.')
+			.setName('Lint automatically')
+			.setDesc('Lint main notes when Obsidian starts, and again when a main note or setting changes. Turn off to lint only when you ask.')
 			.addToggle((toggle) =>
-				toggle.setValue(this.plugin.settings.autoRerunLint).onChange(async (value) => {
-					this.plugin.settings.autoRerunLint = value;
+				toggle.setValue(this.plugin.settings.autoLint).onChange(async (value) => {
+					this.plugin.settings.autoLint = value;
 					await this.plugin.saveSettings();
 				}),
 			);

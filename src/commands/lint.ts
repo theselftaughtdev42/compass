@@ -1,31 +1,40 @@
-import { TFile } from 'obsidian';
+import { TAbstractFile, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
+import { LintStore } from '../lint/lint-store';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
-import { lintNotes } from '../rules/lint';
 import { lintOptionsFrom } from '../settings-defaults';
 import { LINT_ICON, LINT_VIEW_TYPE, LintTabId, LintView } from '../ui/lint-view';
 
-export function registerLint(plugin: CompassPlugin): void {
-	plugin.registerView(
-		LINT_VIEW_TYPE,
-		(leaf) =>
-			new LintView(leaf, {
-				lint: (select) => void lint(plugin, { select }),
-				relint: (panel) => void lint(plugin, { panel }),
-				autoRerun: () => plugin.settings.autoRerunLint,
-				isMainNote: (file) => isMainNote(plugin, file),
-			}),
-	);
+/** Sets up the lint store, the lint panel and the lint commands. Returns the store. */
+export function registerLint(plugin: CompassPlugin): LintStore {
+	const { app } = plugin;
+	const store = new LintStore({
+		collect: (folder) => collectMainNotes(app, folder),
+		settings: () => ({
+			mainNotesFolder: plugin.settings.mainNotesFolder,
+			autoLint: plugin.settings.autoLint,
+			options: lintOptionsFrom(plugin.settings),
+		}),
+	});
+	plugin.register(() => store.dispose());
+	// Not during onload: wait for the layout, so startup stays light and skips the `create` event
+	// Obsidian fires for every file as it loads the vault.
+	app.workspace.onLayoutReady(() => {
+		watchMainNotes(plugin, store);
+		store.layoutReady();
+	});
+
+	plugin.registerView(LINT_VIEW_TYPE, (leaf) => new LintView(leaf, store, (file) => isMainNote(plugin, file)));
 
 	plugin.addCommand({
 		id: 'lint-note',
 		name: 'Lint note',
-		callback: () => void lintActiveNote(plugin),
+		callback: () => void lintAndShow(plugin, store, 'note'),
 	});
 	plugin.addCommand({
 		id: 'lint-all-notes',
 		name: 'Lint all notes',
-		callback: () => void lintAllNotes(plugin),
+		callback: () => void lintAndShow(plugin, store, 'all'),
 	});
 	plugin.addCommand({
 		id: 'open-lint-panel',
@@ -33,58 +42,31 @@ export function registerLint(plugin: CompassPlugin): void {
 		callback: () => void openLintPanel(plugin),
 	});
 	plugin.addRibbonIcon(LINT_ICON, 'Open lint panel', () => void openLintPanel(plugin));
+	return store;
 }
 
-/** Lints the main notes folder, showing the run in the lint panel on **All notes**. */
-export function lintAllNotes(plugin: CompassPlugin): Promise<void> {
-	return lint(plugin, { select: 'all' });
+/** Tells the store about every file created, deleted, renamed or re-indexed; it picks out main notes. */
+function watchMainNotes(plugin: CompassPlugin, store: LintStore): void {
+	const { vault, metadataCache } = plugin.app;
+	const changed = (file: TAbstractFile, ...paths: string[]) => {
+		if (file instanceof TFile) store.mainNoteChanged(...paths);
+	};
+	plugin.registerEvent(vault.on('create', (file) => changed(file, file.path)));
+	plugin.registerEvent(vault.on('delete', (file) => changed(file, file.path)));
+	plugin.registerEvent(vault.on('rename', (file, oldPath) => changed(file, file.path, oldPath)));
+	// Not vault `modify`: by `changed` the frontmatter the lint reads is already re-parsed.
+	plugin.registerEvent(metadataCache.on('changed', (file) => changed(file, file.path)));
 }
 
-/** Lints the main notes folder, showing the run in the lint panel on **This note** for the active file. */
-export function lintActiveNote(plugin: CompassPlugin): Promise<void> {
-	return lint(plugin, { select: 'note' });
+/** Lints fresh, then reveals the lint panel on `tab`. */
+async function lintAndShow(plugin: CompassPlugin, store: LintStore, tab: LintTabId): Promise<void> {
+	await store.lint();
+	const view = await openLintPanel(plugin);
+	view?.selectTab(tab);
 }
 
 function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
 	return file.extension === 'md' && isInMainNotesFolder(file, plugin.settings.mainNotesFolder);
-}
-
-/** Counts lint runs, so a run that finishes after a newer one has started is dropped. */
-let latestRun = 0;
-
-/** Where a lint run goes: the tab a command selects, or the panel an auto re-run is for. */
-type LintTarget = { select: LintTabId } | { panel: LintView };
-
-/**
- * Lints the main notes folder and shows the run in both lint panel tabs. A command reveals the
- * panel and selects its tab. An auto re-run passes its panel instead: the run goes there without
- * revealing the panel or changing tab. A missing main notes folder shows in the panel. The result is dropped if a newer run has started or the panel has closed.
- */
-async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
-	const run = ++latestRun;
-	const panel = 'panel' in target ? target.panel : null;
-	const superseded = () => run !== latestRun || panel?.closed === true;
-	const folder = plugin.settings.mainNotesFolder;
-	const startedAt = Date.now();
-	const notes = await collectMainNotes(plugin.app, folder);
-	if (superseded()) return;
-	const view = panel ?? (await openLintPanel(plugin));
-	if (superseded()) return;
-	if (!notes) {
-		view?.setFolderMissing(folder);
-		return;
-	}
-	if (!view) return;
-	const issues = lintNotes(notes, lintOptionsFrom(plugin.settings));
-	const lintRun = { notes, issues, mainNotesFolder: folder, startedAt };
-	view.setRun(lintRun, 'select' in target ? target.select : null);
-}
-
-/** Re-lints each open lint panel that has run, after a setting changed. */
-export function settingsChanged(plugin: CompassPlugin): void {
-	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
-		if (leaf.view instanceof LintView) leaf.view.settingsChanged();
-	}
 }
 
 /** Set while the panel is opening, so a second call reuses it instead of opening another. */

@@ -54,6 +54,18 @@ A link in a main note's properties pointing to its predecessor, kept so Obsidian
 **Chain 0**:
 The catch-all chain (root `0`) for main notes that don't have a wider context yet. Its notes are standalone notes, so an unrelated note never needs a root of its own.
 
+## Linting
+
+**Lint run**:
+One lint of the whole main notes folder: its main notes, their lint issues and when it ran. A lint run that finds the main notes folder missing leaves no run, so no lint issues are reported for a folder that isn't there.
+
+**Lint store**:
+The plugin's one holder of lint state: the latest lint run, a missing main notes folder, and whether the run is stale. It lints automatically or on request, and every lint surface, such as the lint panel, shows what it holds rather than linting itself.
+
+**Stale**:
+Said of a lint run when a main note has changed since it ran and **Lint automatically** is off.
+_Avoid_: Out of date, dirty
+
 ## Lint issues
 
 **Lint issue**:
