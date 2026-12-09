@@ -32,8 +32,9 @@ export interface LintStoreDeps {
 
 /**
  * Holds the latest lint run, which every lint surface shows. With **Lint automatically** on, it
- * re-lints after main note and setting changes; with it off, a main note change marks the run
- * stale. It never lints on a change before the first run.
+ * lints once the workspace layout is ready, then re-lints after main note and setting changes.
+ * With it off, it lints only when asked: a main note change marks the run stale, and a setting
+ * change re-lints only once there has been a lint.
  */
 export class LintStore {
 	private latestRun: LintRun | null = null;
@@ -56,6 +57,11 @@ export class LintStore {
 	/** The main notes folder the latest lint couldn't find, or null once a lint finds it. */
 	get missingFolder(): string | null {
 		return this.missing;
+	}
+
+	/** The **Lint automatically** setting. */
+	get autoLint(): boolean {
+		return this.deps.settings().autoLint;
 	}
 
 	/** Whether a main note changed since the run, with **Lint automatically** off. */
@@ -90,6 +96,11 @@ export class LintStore {
 		if (this.changes !== changesBefore) this.outOfDate();
 	}
 
+	/** Lints once the workspace layout is ready, with **Lint automatically** on. */
+	layoutReady(): void {
+		if (this.autoLint) void this.lint();
+	}
+
 	/** Takes note of a changed file at each of `paths`; only main notes count. */
 	mainNoteChanged(...paths: string[]): void {
 		const { mainNotesFolder } = this.deps.settings();
@@ -98,10 +109,10 @@ export class LintStore {
 		this.outOfDate();
 	}
 
-	/** Re-lints after a setting changed, once there has been a lint. */
+	/** Re-lints after a setting changed: with **Lint automatically** on, or once there has been a lint. */
 	settingsChanged(): void {
 		this.changes++;
-		if (this.hasLinted()) this.schedule();
+		if (this.autoLint || this.hasLinted()) this.schedule();
 		this.emit();
 	}
 
@@ -118,7 +129,7 @@ export class LintStore {
 	/** Re-lints with **Lint automatically** on, else marks the run stale. Nothing before the first lint. */
 	private outOfDate(): void {
 		if (!this.hasLinted()) return;
-		if (this.deps.settings().autoLint) {
+		if (this.autoLint) {
 			this.schedule();
 		} else if (this.latestRun && !this.isStale) {
 			this.isStale = true;

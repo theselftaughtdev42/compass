@@ -122,6 +122,11 @@ export class LintView extends ItemView {
 			return;
 		}
 		if (!run) {
+			// With Lint automatically on, the first lint is on its way.
+			if (this.store.autoLint) {
+				panel.createDiv({ cls: 'compass-lint-empty', text: 'Linting…' });
+				return;
+			}
 			panel.createDiv({ cls: 'compass-lint-empty', text: 'Not run yet' });
 			this.addLintButton(panel, 'Run lint');
 			return;

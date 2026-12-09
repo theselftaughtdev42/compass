@@ -98,6 +98,44 @@ describe('LintStore', () => {
 	});
 
 	describe('with Lint automatically on', () => {
+		it('lints once the workspace layout is ready', async () => {
+			const { store, collect } = setup();
+			store.layoutReady();
+			await settle();
+			expect(collect).toHaveBeenCalledTimes(1);
+			expect(store.run).not.toBeNull();
+		});
+
+		it('lints after a setting changes, even before the first lint', async () => {
+			const { store, collect } = setup();
+			store.settingsChanged();
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(1);
+		});
+
+		it('lints once turned on', async () => {
+			const { store, settings, collect } = setup({ autoLint: false });
+			settings.autoLint = true;
+			store.settingsChanged();
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(1);
+		});
+
+		it('picks up a main note change made while the first lint is in flight', async () => {
+			const { store, vault, held, holdCollects, collect } = setup();
+			holdCollects(true);
+			store.layoutReady();
+			await settle();
+			vault.notes = [note('1-One'), note('2-Two')];
+			store.mainNoteChanged('Main/2-Two.md');
+			holdCollects(false);
+			held[0]?.();
+			await settle();
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(2);
+			expect(store.run?.notes).toHaveLength(2);
+		});
+
 		it('re-lints once after a burst of main note changes', async () => {
 			const { store, vault, collect } = setup();
 			await store.lint();
@@ -157,6 +195,13 @@ describe('LintStore', () => {
 	});
 
 	describe('with Lint automatically off', () => {
+		it("doesn't lint when the workspace layout is ready", async () => {
+			const { store, collect } = setup({ autoLint: false });
+			store.layoutReady();
+			await afterDebounce();
+			expect(collect).not.toHaveBeenCalled();
+		});
+
 		it('marks the run stale after a main note changes, without linting', async () => {
 			const { store, collect, changes } = setup({ autoLint: false });
 			await store.lint();

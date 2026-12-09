@@ -4,8 +4,8 @@ import { LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from './rules/lint
 export interface CompassSettings {
 	/** Vault-relative folder containing main notes (those with Folgezettel IDs). Empty = vault root. */
 	mainNotesFolder: string;
-	/** Re-lint while the lint panel is open, instead of flagging its results as out of date. */
-	autoRerunLint: boolean;
+	/** Lint once the workspace is ready and after main note and setting changes, instead of only when asked. */
+	autoLint: boolean;
 	/** How the optional title heading check runs (O1). */
 	titleHeading: TitleHeadingMode;
 	/** Count a main note's first heading only if it is a `#` heading (O1). */
@@ -16,7 +16,7 @@ export interface CompassSettings {
 
 export const DEFAULT_SETTINGS: CompassSettings = {
 	mainNotesFolder: '',
-	autoRerunLint: true,
+	autoLint: true,
 	titleHeading: 'off',
 	onlyCountH1Headings: true,
 	allowIdInHeading: false,

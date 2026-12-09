@@ -1,0 +1,17 @@
+# One lint panel, linting automatically
+
+Lint issues reach the user through a single side panel in the right sidebar, rather than file explorer markers, a modal or inline editor decorations. The panel shows the latest lint run from one plugin-level lint store, so opening it shows results straight away without linting.
+
+With the **Lint automatically** setting on (the default), the store lints once the workspace layout is ready, then re-lints, debounced, whenever a main note is created, deleted, renamed or re-indexed, or a setting changes, whether or not the panel is open. With it off, nothing lints until the user asks: the panel shows "Not run yet", then a stale banner once a main note changes, and a setting change re-lints only once there has been a lint. The lint commands and the panel's **Re-run** always lint fresh.
+
+## Considered options
+
+- **File explorer markers**: rejected for now. They depend on Obsidian's internal explorer DOM, don't work well on mobile, and have no room for several lint issues per note or for the fixes #6 will add.
+- **Modal**: rejected. It disappears when closed, so you can't work through the issues while editing notes.
+- **Manual by default**: rejected. A panel stuck on "Not run yet" hides the state of the vault behind a command. The concern behind it, the "keep startup light, avoid excessive vault scans" guidance, is met another way: the lint reads only the metadata cache in one linear pass, never file contents, and the first lint waits for the layout to be ready rather than running during `onload`.
+- **Linting when the panel opens**: rejected. It would keep lint state inside the panel, leaving nothing for other surfaces to read while it's closed.
+
+## Consequences
+
+- Every other lint feedback surface (markers, fixes, status bar) reads from the lint store, not a lint of its own.
+- The lint panel holds no lint state: it renders the store's run and re-renders when it changes.

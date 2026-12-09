@@ -12,12 +12,14 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		collect: (folder) => collectMainNotes(app, folder),
 		settings: () => ({
 			mainNotesFolder: plugin.settings.mainNotesFolder,
-			autoLint: plugin.settings.autoRerunLint,
+			autoLint: plugin.settings.autoLint,
 			options: lintOptionsFrom(plugin.settings),
 		}),
 	});
 	plugin.register(() => store.dispose());
 	watchMainNotes(plugin, store);
+	// Not during onload: wait for the layout, so startup stays light.
+	app.workspace.onLayoutReady(() => store.layoutReady());
 
 	plugin.registerView(LINT_VIEW_TYPE, (leaf) => new LintView(leaf, store, (file) => isMainNote(plugin, file)));
 
