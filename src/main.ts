@@ -1,5 +1,6 @@
 import { Plugin } from 'obsidian';
-import { registerLint, settingsChanged } from './commands/lint';
+import { registerLint } from './commands/lint';
+import type { LintStore } from './lint/lint-store';
 import {
 	CompassSettings,
 	CompassSettingTab,
@@ -11,12 +12,13 @@ import { lintOptionsFrom } from './settings-defaults';
 
 export default class CompassPlugin extends Plugin {
 	settings!: CompassSettings;
+	private lintStore!: LintStore;
 
 	async onload() {
 		await this.loadSettings();
 		this.addSettingTab(new CompassSettingTab(this.app, this));
+		this.lintStore = registerLint(this);
 		followMainNotesFolderRenames(this);
-		registerLint(this);
 	}
 
 	onunload() {}
@@ -35,9 +37,9 @@ export default class CompassPlugin extends Plugin {
 		Object.assign(this.settings, lintOptionsFrom(this.settings));
 	}
 
-	/** Saves settings and re-lints any open lint panel. */
+	/** Saves settings and lets the lint store re-lint. */
 	async saveSettings() {
 		await this.saveData(this.settings);
-		settingsChanged(this);
+		this.lintStore.settingsChanged();
 	}
 }

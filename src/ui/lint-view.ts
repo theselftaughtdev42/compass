@@ -1,13 +1,9 @@
-import { debounce, ItemView, Keymap, moment, setIcon, setTooltip, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
+import { debounce, ItemView, Keymap, moment, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
+import { LintRun, LintStore } from '../lint/lint-store';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
-import { LintIssue, MainNoteInput } from '../rules/lint';
-import { isMainNotePath } from '../utils/folder-path';
 
 export const LINT_VIEW_TYPE = 'compass-lint';
 export const LINT_ICON = 'list-checks';
-
-/** How long auto re-run waits after the last main note change. */
-const AUTO_RERUN_MS = 1000;
 
 /** A lint panel tab, named after the scope kind it shows. */
 export type LintTabId = LintScope['kind'];
@@ -17,64 +13,26 @@ const TABS: { id: LintTabId; label: string }[] = [
 	{ id: 'all', label: 'All notes' },
 ];
 
-/** One lint of the whole main notes folder, which both tabs show. */
-export interface LintRun {
-	notes: MainNoteInput[];
-	issues: LintIssue[];
-	/** The main notes folder the run linted. */
-	mainNotesFolder: string;
-	/** When the run started reading notes, in `Date.now()` milliseconds. */
-	startedAt: number;
-}
-
-/** What the lint panel needs from the plugin. */
-export interface LintViewHost {
-	/** Lints, showing the run in the panel with `tab` selected. */
-	lint(tab: LintTabId): void;
-	/** Lints into `view` alone, without selecting a tab. */
-	relint(view: LintView): void;
-	/** Whether the **Auto re-run lint** setting is on. */
-	autoRerun(): boolean;
-	isMainNote(file: TFile): boolean;
-}
-
 /**
- * The lint panel. Its **All notes** and **This note** tabs show the same lint run: every main
- * note's issues, and the active main note's. Once a main note changes, it flags the run as out
- * of date, or with auto re-run on, re-lints. Once a setting changes, it re-lints. **This note** follows the
- * active main note from the run's results, without linting. It never lints before the first run.
+ * The lint panel, a view of the lint store's run. Its **All notes** and **This note** tabs show the
+ * same run: every main note's issues, and the active main note's. **This note** follows the active
+ * main note from the run's results, without linting.
  */
 export class LintView extends ItemView {
-	private run: LintRun | null = null;
-	private ranAt = new Date();
-	private stale = false;
-	/** The main notes folder the last run couldn't find, shown in place of results. Null once a run finds it. */
-	private missingFolder: string | null = null;
-	/** When a change last made results out of date, so a run in flight when it happened stays out of date. */
-	private changedAt = 0;
 	/** The active file, which **This note** shows, following renames. Null without one. */
 	private notePath: string | null = null;
 	private selected: LintTabId = 'all';
+	/** The run {@link reports} were built from. */
+	private reportsRun: LintRun | null = null;
 	/** Reports built from the run, by scope: `all`, or the note's path. */
 	private readonly reports = new Map<string, LintReport>();
 	/** Paths of the notes the panel links to, so unrelated vault changes don't re-render it. */
 	private linkedPaths = new Set<string>();
-	/** Set once the panel closes, so a lint run still in flight doesn't update it. */
-	closed = false;
-	/** Set while an auto re-run waits out the debounce. */
-	private rerunPending = false;
-	private readonly rerun = debounce(
-		() => {
-			this.rerunPending = false;
-			this.host.relint(this);
-		},
-		AUTO_RERUN_MS,
-		true,
-	);
 
 	constructor(
 		leaf: WorkspaceLeaf,
-		private readonly host: LintViewHost,
+		private readonly store: LintStore,
+		private readonly isMainNote: (file: TFile) => boolean,
 	) {
 		super(leaf);
 	}
@@ -93,35 +51,23 @@ export class LintView extends ItemView {
 
 	async onOpen(): Promise<void> {
 		this.notePath = this.app.workspace.getActiveFile()?.path ?? null;
+		this.register(this.store.onChange(() => this.render()));
 		// Grey out, or bring back, entries for notes deleted, renamed or restored since the run.
 		const render = debounce(() => this.render(), 200, true);
 		const refresh = (...paths: string[]) => {
 			if (paths.some((path) => this.linkedPaths.has(path))) render();
 		};
-		this.registerEvent(
-			this.app.vault.on('create', (file) => {
-				this.checkStale(file, file.path);
-				refresh(file.path);
-			}),
-		);
-		this.registerEvent(
-			this.app.vault.on('delete', (file) => {
-				this.checkStale(file, file.path);
-				refresh(file.path);
-			}),
-		);
+		this.registerEvent(this.app.vault.on('create', (file) => refresh(file.path)));
+		this.registerEvent(this.app.vault.on('delete', (file) => refresh(file.path)));
 		this.registerEvent(
 			this.app.vault.on('rename', (file, oldPath) => {
 				const followed = this.notePath === oldPath;
 				if (followed) this.notePath = file.path;
-				this.checkStale(file, file.path, oldPath);
 				// **This note** shows the note's name, which isn't always a linked path.
 				if (followed && this.selected === 'note') render();
 				else refresh(file.path, oldPath);
 			}),
 		);
-		// Not vault `modify`: by `changed` the frontmatter the lint reads is already re-parsed.
-		this.registerEvent(this.app.metadataCache.on('changed', (file) => this.checkStale(file, file.path)));
 		this.registerEvent(
 			this.app.workspace.on('file-open', (file) => {
 				const path = file?.path ?? null;
@@ -133,29 +79,14 @@ export class LintView extends ItemView {
 		this.render();
 	}
 
-	async onClose(): Promise<void> {
-		this.closed = true;
-		this.cancelRerun();
-	}
-
-	/** Shows `run` in both tabs, selecting `select` if given. */
-	setRun(run: LintRun, select: LintTabId | null): void {
-		this.cancelRerun();
-		this.run = run;
-		this.ranAt = new Date();
-		this.stale = false;
-		this.missingFolder = null;
-		this.reports.clear();
-		if (select) this.selected = select;
-		this.render();
-		// A main note changed while the run was in flight, so the run may have missed it.
-		if (this.changedAt >= run.startedAt) this.outOfDate();
-	}
-
 	/** The report `tab` shows: null for **This note** without a note from the run. */
 	reportFor(tab: LintTabId): LintReport | null {
-		const run = this.run;
+		const run = this.store.run;
 		if (!run) return null;
+		if (run !== this.reportsRun) {
+			this.reports.clear();
+			this.reportsRun = run;
+		}
 		let scope: LintScope = ALL_NOTES;
 		if (tab === 'note') {
 			const path = this.notePath;
@@ -171,59 +102,6 @@ export class LintView extends ItemView {
 		return report;
 	}
 
-	/** Shows that a run couldn't find `folder`, the main notes folder, in place of results. */
-	setFolderMissing(folder: string): void {
-		this.cancelRerun();
-		this.missingFolder = folder;
-		this.stale = false;
-		this.render();
-	}
-
-	/**
-	 * Re-lints after a setting changed, once the panel has run, and refreshes whether **This note**'s
-	 * file is a main note.
-	 */
-	settingsChanged(): void {
-		this.changedAt = Date.now();
-		if (this.run || this.missingFolder !== null) this.scheduleRerun();
-		if (this.selected === 'note') this.render();
-	}
-
-	/** Shows the "may be out of date" banner with Re-run. Nothing before the first run. */
-	markStale(): void {
-		if (!this.run || this.stale) return;
-		this.stale = true;
-		this.render();
-	}
-
-	/** Flags the run as out of date if `file`, at any of `paths`, is a main note. */
-	private checkStale(file: TAbstractFile, ...paths: string[]): void {
-		if (!(file instanceof TFile) || !this.run) return;
-		const folder = this.run.mainNotesFolder;
-		if (paths.some((path) => isMainNotePath(path, folder))) this.outOfDate();
-	}
-
-	/** Re-lints with auto re-run on, else shows the "may be out of date" banner. Nothing before the first run. */
-	private outOfDate(): void {
-		this.changedAt = Date.now();
-		if (!this.run && this.missingFolder === null) return;
-		if (this.host.autoRerun()) this.scheduleRerun();
-		else this.markStale();
-	}
-
-	private scheduleRerun(): void {
-		this.rerunPending = true;
-		this.rerun();
-	}
-
-	/** Cancels a pending re-run. Returns whether one was pending. */
-	private cancelRerun(): boolean {
-		const pending = this.rerunPending;
-		this.rerun.cancel();
-		this.rerunPending = false;
-		return pending;
-	}
-
 	private render(): void {
 		const root = this.contentEl;
 		root.empty();
@@ -235,20 +113,21 @@ export class LintView extends ItemView {
 			cls: 'compass-lint-panel',
 			attr: { role: 'tabpanel', id: panelId(this.selected), 'aria-labelledby': tabButtonId(this.selected) },
 		});
-		if (this.missingFolder !== null) {
+		const { run, missingFolder, stale } = this.store;
+		if (missingFolder !== null) {
 			const message = panel.createDiv({ cls: 'compass-lint-empty' });
 			setIcon(message.createSpan({ cls: 'compass-lint-warning-icon' }), 'alert-triangle');
-			message.appendText(`Main notes folder not found: "${this.missingFolder}"`);
+			message.appendText(`Main notes folder not found: "${missingFolder}"`);
 			this.addLintButton(panel, 'Re-run');
 			return;
 		}
-		if (!this.run) {
+		if (!run) {
 			panel.createDiv({ cls: 'compass-lint-empty', text: 'Not run yet' });
 			this.addLintButton(panel, 'Run lint');
 			return;
 		}
 
-		if (this.stale) {
+		if (stale) {
 			const banner = panel.createDiv({ cls: 'compass-lint-stale' });
 			banner.createSpan({ text: 'Results may be out of date' });
 			this.addLintButton(banner, 'Re-run');
@@ -264,7 +143,7 @@ export class LintView extends ItemView {
 		if (report.scope.kind === 'note') header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
 		header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
 		if (report.elsewhereHint) header.createDiv({ cls: 'compass-lint-hint', text: report.elsewhereHint });
-		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(this.ranAt)}` });
+		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(new Date(run.ranAt))}` });
 		const { unsortable, sorted, idFirstHint } = report;
 		if (unsortable.length > 0) {
 			panel.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
@@ -291,16 +170,16 @@ export class LintView extends ItemView {
 		const path = this.notePath;
 		if (!path) return null;
 		const file = this.app.vault.getFileByPath(path);
-		return file && this.host.isMainNote(file)
+		return file && this.isMainNote(file)
 			? `${file.basename} wasn't in the last run`
 			: `${basenameOf(path)} isn't a main note`;
 	}
 
-	/** A button that lints and keeps the selected tab. */
+	/** A button that lints, keeping the selected tab. */
 	private addLintButton(parent: HTMLElement, text: string): void {
 		const button = parent.createEl('button', { cls: 'mod-cta', text });
 		// Not registerDomEvent: the button goes away on the next render, and its listener with it.
-		button.addEventListener('click', () => this.host.lint(this.selected));
+		button.addEventListener('click', () => void this.store.lint());
 	}
 
 	/** The tab bar: buttons in a tablist, with the arrow, Home and End keys moving between them. */
@@ -339,7 +218,7 @@ export class LintView extends ItemView {
 	}
 
 	/** Selects a tab, which never lints, keeping focus on it across the re-render. */
-	private selectTab(id: LintTabId): void {
+	selectTab(id: LintTabId): void {
 		this.selected = id;
 		this.render();
 		this.contentEl.querySelector<HTMLElement>(`#${tabButtonId(id)}`)?.focus();

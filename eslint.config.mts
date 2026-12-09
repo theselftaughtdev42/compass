@@ -43,6 +43,10 @@ export default defineConfig(
 	{
 		// Tests run in Node under vitest, never bundled into the plugin.
 		files: ['src/**/*.test.ts'],
-		rules: { 'obsidianmd/no-nodejs-modules': 'off' },
+		rules: {
+			'obsidianmd/no-nodejs-modules': 'off',
+			// Node has no `window`, so tests stand one in with the (fake) global timers.
+			'obsidianmd/prefer-window-timers': 'off',
+		},
 	},
 );
