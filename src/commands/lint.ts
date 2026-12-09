@@ -1,4 +1,4 @@
-import { TAbstractFile, TFile } from 'obsidian';
+import { TAbstractFile, TFile, WorkspaceLeaf, WorkspaceMobileDrawer, WorkspaceSidedock } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
@@ -37,11 +37,11 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		callback: () => void lintAndShow(plugin, store, 'all'),
 	});
 	plugin.addCommand({
-		id: 'open-lint-panel',
-		name: 'Open lint panel',
-		callback: () => void openLintPanel(plugin),
+		id: 'toggle-lint-panel',
+		name: 'Toggle lint panel',
+		callback: () => void toggleLintPanel(plugin),
 	});
-	plugin.addRibbonIcon(LINT_ICON, 'Open lint panel', () => void openLintPanel(plugin));
+	plugin.addRibbonIcon(LINT_ICON, 'Toggle lint panel', () => void toggleLintPanel(plugin));
 	return store;
 }
 
@@ -78,6 +78,27 @@ export function openLintPanel(plugin: CompassPlugin): Promise<LintView | null> {
 		opening = null;
 	});
 	return opening;
+}
+
+/**
+ * Closes the lint panel if it's showing; otherwise reveals it, opening it if needed.
+ * While the panel is opening, a toggle reuses that open rather than closing it.
+ */
+export function toggleLintPanel(plugin: CompassPlugin): Promise<LintView | null> {
+	if (opening) return opening;
+	const leaf = plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)[0];
+	if (leaf && isShowing(leaf)) {
+		leaf.detach();
+		return Promise.resolve(null);
+	}
+	return openLintPanel(plugin);
+}
+
+/** True when `leaf` is the front tab in its group and its sidebar, if any, is expanded. */
+function isShowing(leaf: WorkspaceLeaf): boolean {
+	const root = leaf.getRoot();
+	if ((root instanceof WorkspaceSidedock || root instanceof WorkspaceMobileDrawer) && root.collapsed) return false;
+	return leaf.view.containerEl.isShown();
 }
 
 async function revealPanel(plugin: CompassPlugin): Promise<LintView | null> {
