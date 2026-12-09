@@ -31,17 +31,17 @@ All main notes whose IDs share the same root.
 _Avoid_: Topic, tree
 
 **Branch**:
-A note that starts a new line of thought off an existing note by adding a segment to that note's ID (`3a` → `3a1`).
+A line of thought off an existing note. It starts with a note that adds a segment to that note's ID (`3a` → `3a1`) and includes the notes after it (`3a2`, `3a3`) and all their descendants.
 _Avoid_: Child, sub-note
 
 **Dotted branch**:
-An additional branch off the same parent. Each dot before the new segment counts one more additional branch (`3a.1` is the 2nd branch from `3a`, `3a..1` the 3rd). A dotted branch is only used once the branch with one fewer dot exists.
+An additional branch off the same parent. Each dot before the new segment counts one more additional branch (`3a.1` is the 2nd branch from `3a`, `3a..1` the 3rd). A dotted branch is only used once the first note of the branch with one fewer dot exists.
 
 **Parent**:
 The note a branch grows from.
 
 **Predecessor**:
-The note directly before a given note: its previous sibling if one exists, otherwise its parent. A bare root has no predecessor.
+The note directly before a given note, whether or not it exists: the note with its last segment one lower (`3c` → `3b`), or its parent if that segment is at its first value (`3a1` → `3a`). A bare root has no predecessor.
 _Avoid_: Previous note
 
 **Lineage**:
@@ -61,7 +61,7 @@ A way a main note breaks the note rules. Sequence problems (orphan, skipped bran
 _Avoid_: Error, violation, sequence problem
 
 **Skipped branch**:
-A dotted branch whose branch with one fewer dot doesn't exist (e.g. `3a.1` with no `3a1`).
+A dotted branch whose branch with one fewer dot has no first note (e.g. `3a.1` with no `3a1`, even if `3a2` exists).
 
 **Duplicate ID**:
 Two or more main notes sharing the same Folgezettel ID.
@@ -73,7 +73,7 @@ A previous link that points somewhere other than the note's predecessor, includi
 A main note whose filename carries no Folgezettel ID: it doesn't start with a digit.
 
 **Missing previous link**:
-A main note with a predecessor but no previous link. An unquoted `previous: [[3a-Title]]` is not a link. Excused: a standalone note, and a first note in a chain (`1a`, `2a`) whose topic head note doesn't exist.
+A main note with a predecessor but no previous link. An unquoted `previous: [[3a-Title]]` is not a link. Excused: a standalone note, and a note whose predecessor is a topic head note that doesn't exist (`3a` or `3.a` with no `3`).
 
 **Title mismatch**:
 A main note whose first heading differs from the title part of its filename. A note with a title but no heading is a title mismatch, and so is a heading that still includes the ID (`# 3a-Title`), unless **Allow ID in heading** is on. A note with no title (`3a`) passes only with no heading.

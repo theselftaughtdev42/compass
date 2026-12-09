@@ -60,7 +60,7 @@ export type LintIssue =
 			predecessorId: string;
 	  })
 	| (IssueBase<'skipped-branch'> & {
-			/** The branch with one fewer dot that doesn't exist. */
+			/** The missing first note of the branch with one fewer dot. */
 			requiredBranchId: string;
 	  })
 	| (IssueBase<'missing-previous-link'> & {

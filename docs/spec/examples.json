@@ -189,6 +189,19 @@
 			]
 		},
 		{
+			"rule": "N4",
+			"name": "flags a skipped branch when only later notes of the earlier branch exist",
+			"notes": [
+				{ "basename": "3a-A" },
+				{ "basename": "3a2-Two", "previous": "[[3a1-One]]" },
+				{ "basename": "3a.1-Dot", "previous": "[[3a-A]]" }
+			],
+			"issues": [
+				["3a2-Two", "orphan", { "predecessorId": "3a1" }],
+				["3a.1-Dot", "skipped-branch", { "requiredBranchId": "3a1" }]
+			]
+		},
+		{
 			"rule": "N6",
 			"name": "flags a missing previous link",
 			"notes": [

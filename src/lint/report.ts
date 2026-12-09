@@ -163,7 +163,7 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 		case 'orphan':
 			return [`predecessor ${issue.predecessorId} doesn't exist`];
 		case 'skipped-branch':
-			return [`branch ${issue.requiredBranchId} doesn't exist yet`];
+			return [`${issue.requiredBranchId}, the first note of the earlier branch, doesn't exist yet`];
 		case 'missing-previous-link':
 			return [
 				'should link to ',

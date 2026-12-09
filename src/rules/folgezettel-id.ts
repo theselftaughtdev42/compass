@@ -88,8 +88,8 @@ export function predecessorOf(id: FolgezettelId): FolgezettelId | null {
 }
 
 /**
- * For a dotted branch's first note (e.g. `3a.1`), the branch with one fewer
- * dot that must exist first (`3a1`). Null otherwise.
+ * For a dotted branch's first note (e.g. `3a.1`), the first note of the branch
+ * with one fewer dot, which must exist first (`3a1`). Null otherwise.
  */
 export function requiredEarlierBranchOf(id: FolgezettelId): FolgezettelId | null {
 	const last = id.segments[id.segments.length - 1];

@@ -58,7 +58,7 @@ describe('buildReport', () => {
 				['3b-B', 'Duplicate ID: ID also used by 3b-Other · N2'],
 				['3b-Other', 'Duplicate ID: ID also used by 3b-B · N2'],
 				['3c-C', 'Missing previous link: should link to 3b-B or 3b-Other · N6'],
-				['3c.1-Dotted', "Skipped branch: branch 3c1 doesn't exist yet · N4"],
+				['3c.1-Dotted', "Skipped branch: 3c1, the first note of the earlier branch, doesn't exist yet · N4"],
 				['3e-E', "Orphan: predecessor 3d doesn't exist · N3"],
 				['3f-F', 'Previous link mismatch: links to 3c-C, should link to 3e-E, or rename this note if its parent moved · N7'],
 				['3g-G', 'Title mismatch: heading "Gee" should be "G" · N8'],
