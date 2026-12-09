@@ -1,4 +1,4 @@
-import { debounce, ItemView, Keymap, moment, setTooltip, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
+import { debounce, ItemView, Keymap, moment, setIcon, setTooltip, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
 import { LintIssue, MainNoteInput } from '../rules/lint';
 import { isMainNotePath } from '../utils/folder-path';
@@ -29,9 +29,9 @@ export interface LintRun {
 
 /** What the lint panel needs from the plugin. */
 export interface LintViewHost {
-	/** Lints, showing the run in the panel with `tab` selected and its count notice. */
+	/** Lints, showing the run in the panel with `tab` selected. */
 	lint(tab: LintTabId): void;
-	/** Lints into `view` alone, without a notice or selecting a tab. */
+	/** Lints into `view` alone, without selecting a tab. */
 	relint(view: LintView): void;
 	/** Whether the **Auto re-run lint** setting is on. */
 	autoRerun(): boolean;
@@ -40,14 +40,16 @@ export interface LintViewHost {
 
 /**
  * The lint panel. Its **All notes** and **This note** tabs show the same lint run: every main
- * note's issues, and the active main note's. Once a main note or the main notes folder changes,
- * it flags the run as out of date, or with auto re-run on, re-lints. **This note** follows the
+ * note's issues, and the active main note's. Once a main note changes, it flags the run as out
+ * of date, or with auto re-run on, re-lints. Once a setting changes, it re-lints. **This note** follows the
  * active main note from the run's results, without linting. It never lints before the first run.
  */
 export class LintView extends ItemView {
 	private run: LintRun | null = null;
 	private ranAt = new Date();
 	private stale = false;
+	/** The main notes folder the last run couldn't find, shown in place of results. Null once a run finds it. */
+	private missingFolder: string | null = null;
 	/** When a change last made results out of date, so a run in flight when it happened stays out of date. */
 	private changedAt = 0;
 	/** The active file, which **This note** shows, following renames. Null without one. */
@@ -142,6 +144,7 @@ export class LintView extends ItemView {
 		this.run = run;
 		this.ranAt = new Date();
 		this.stale = false;
+		this.missingFolder = null;
 		this.reports.clear();
 		if (select) this.selected = select;
 		this.render();
@@ -168,37 +171,22 @@ export class LintView extends ItemView {
 		return report;
 	}
 
-	/** The count notice for `tab`, or for **This note** without a note from the run, why not. */
-	noticeFor(tab: LintTabId): string | null {
-		if (!this.run) return null;
-		return this.reportFor(tab)?.notice ?? this.noNoteText() ?? 'No active note';
+	/** Shows that a run couldn't find `folder`, the main notes folder, in place of results. */
+	setFolderMissing(folder: string): void {
+		this.cancelRerun();
+		this.missingFolder = folder;
+		this.stale = false;
+		this.render();
 	}
 
 	/**
-	 * Flags the run as out of date if it linted another main notes folder, and refreshes whether
-	 * **This note**'s file is a main note.
+	 * Re-lints after a setting changed, once the panel has run, and refreshes whether **This note**'s
+	 * file is a main note.
 	 */
-	mainNotesFolderChanged(mainNotesFolder: string): void {
-		if (!this.run) return;
-		if (mainNotesFolder !== this.run.mainNotesFolder) this.outOfDate();
+	settingsChanged(): void {
+		this.changedAt = Date.now();
+		if (this.run || this.missingFolder !== null) this.scheduleRerun();
 		if (this.selected === 'note') this.render();
-	}
-
-	/** Re-lints or flags the run as out of date after a setting changed what lint accepts. */
-	lintOptionsChanged(): void {
-		this.outOfDate();
-	}
-
-	/**
-	 * Once auto re-run is on, re-lints a run flagged as out of date. Once it is off, flags the run
-	 * as out of date if a re-run was still pending.
-	 */
-	autoRerunChanged(): void {
-		if (this.host.autoRerun()) {
-			if (this.stale) this.scheduleRerun();
-		} else if (this.cancelRerun()) {
-			this.markStale();
-		}
 	}
 
 	/** Shows the "may be out of date" banner with Re-run. Nothing before the first run. */
@@ -218,7 +206,7 @@ export class LintView extends ItemView {
 	/** Re-lints with auto re-run on, else shows the "may be out of date" banner. Nothing before the first run. */
 	private outOfDate(): void {
 		this.changedAt = Date.now();
-		if (!this.run) return;
+		if (!this.run && this.missingFolder === null) return;
 		if (this.host.autoRerun()) this.scheduleRerun();
 		else this.markStale();
 	}
@@ -247,6 +235,13 @@ export class LintView extends ItemView {
 			cls: 'compass-lint-panel',
 			attr: { role: 'tabpanel', id: panelId(this.selected), 'aria-labelledby': tabButtonId(this.selected) },
 		});
+		if (this.missingFolder !== null) {
+			const message = panel.createDiv({ cls: 'compass-lint-empty' });
+			setIcon(message.createSpan({ cls: 'compass-lint-warning-icon' }), 'alert-triangle');
+			message.appendText(`Main notes folder not found: "${this.missingFolder}"`);
+			this.addLintButton(panel, 'Re-run');
+			return;
+		}
 		if (!this.run) {
 			panel.createDiv({ cls: 'compass-lint-empty', text: 'Not run yet' });
 			this.addLintButton(panel, 'Run lint');

@@ -1,6 +1,6 @@
 /**
- * The lint panel's view model, built from lint issues. Pure, so the panel,
- * the notice and the lint scripts all read the same text.
+ * The lint panel's view model, built from lint issues. Pure, so the panel
+ * and the lint scripts read the same text.
  */
 
 import { compareIds, FolgezettelId } from '../rules/folgezettel-id';
@@ -54,8 +54,6 @@ export interface LintReport {
 	noteCount: number;
 	/** "N lint issues in M notes", or "No lint issues". */
 	summary: string;
-	/** The count notice: the summary, after the note's name in single-note scope. */
-	notice: string;
 	/** Shown with notes without a valid ID when notes with a valid ID also have issues. */
 	idFirstHint: string | null;
 	/** Single-note scope: other notes with ID issues that may cause this note's issues. */
@@ -122,7 +120,6 @@ export function buildReport(
 		issueCount: issues.length,
 		noteCount: byPath.size,
 		summary,
-		notice: scope.kind === 'all' ? summary : `${scopeName}: ${summary}`,
 		idFirstHint: unsortable.length > 0 && sorted.length > 0 ? ID_FIRST_HINT : null,
 		elsewhereHint: elsewhere > 0 ? elsewhereText(elsewhere) : null,
 	};

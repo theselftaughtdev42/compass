@@ -1,6 +1,6 @@
 # One lint panel, manual by default
 
-Lint issues reach the user through a single side panel in the right sidebar, plus a count notice, rather than file explorer markers, a modal or inline editor decorations. The first lint runs only when the user asks for it. After that, the **Auto re-run lint** setting re-lints while the panel is open. When that setting is off, the panel shows a stale banner once a main note changes.
+Lint issues reach the user through a single side panel in the right sidebar, rather than file explorer markers, a modal or inline editor decorations. The first lint runs only when the user asks for it. After that, the **Auto re-run lint** setting re-lints while the panel is open. When that setting is off, the panel shows a stale banner once a main note changes. Changing any setting re-lints an open panel that has run, whatever **Auto re-run lint** is set to.
 
 ## Considered options
 

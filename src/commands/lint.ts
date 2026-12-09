@@ -1,4 +1,4 @@
-import { Notice, TFile } from 'obsidian';
+import { TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintNotes } from '../rules/lint';
@@ -35,7 +35,7 @@ export function registerLint(plugin: CompassPlugin): void {
 	plugin.addRibbonIcon(LINT_ICON, 'Open lint panel', () => void openLintPanel(plugin));
 }
 
-/** Lints the main notes folder, shows the run in the lint panel on **All notes** and a count notice. */
+/** Lints the main notes folder, showing the run in the lint panel on **All notes**. */
 export function lintAllNotes(plugin: CompassPlugin): Promise<void> {
 	return lint(plugin, { select: 'all' });
 }
@@ -52,14 +52,13 @@ function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
 /** Counts lint runs, so a run that finishes after a newer one has started is dropped. */
 let latestRun = 0;
 
-/** Where a lint run goes: the tab to select with a count notice, or the panel an auto re-run is for. */
+/** Where a lint run goes: the tab a command selects, or the panel an auto re-run is for. */
 type LintTarget = { select: LintTabId } | { panel: LintView };
 
 /**
- * Lints the main notes folder and shows the run in both lint panel tabs. A command selects its
- * tab and shows that tab's count notice. An auto re-run passes its panel instead: the run goes
- * there without a notice, revealing the panel or changing tab. The result is dropped if a newer
- * run has started or the panel has closed.
+ * Lints the main notes folder and shows the run in both lint panel tabs. A command reveals the
+ * panel and selects its tab. An auto re-run passes its panel instead: the run goes there without
+ * revealing the panel or changing tab. A missing main notes folder shows in the panel. The result is dropped if a newer run has started or the panel has closed.
  */
 async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	const run = ++latestRun;
@@ -69,42 +68,22 @@ async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	const startedAt = Date.now();
 	const notes = await collectMainNotes(plugin.app, folder);
 	if (superseded()) return;
+	const view = panel ?? (await openLintPanel(plugin));
+	if (superseded()) return;
 	if (!notes) {
-		if (panel) panel.markStale();
-		else new Notice(`Main notes folder not found: "${folder}"`);
+		view?.setFolderMissing(folder);
 		return;
 	}
-	const view = panel ?? (await openLintPanel(plugin));
-	if (!view || superseded()) return;
+	if (!view) return;
 	const issues = lintNotes(notes, lintOptionsFrom(plugin.settings));
 	const lintRun = { notes, issues, mainNotesFolder: folder, startedAt };
-	if ('panel' in target) {
-		view.setRun(lintRun, null);
-		return;
-	}
-	view.setRun(lintRun, target.select);
-	const notice = view.noticeFor(target.select);
-	if (notice) new Notice(notice);
+	view.setRun(lintRun, 'select' in target ? target.select : null);
 }
 
-/** Flags lint panel results as out of date if they were linted against another main notes folder. */
-export function mainNotesFolderChanged(plugin: CompassPlugin): void {
+/** Re-lints each open lint panel that has run, after a setting changed. */
+export function settingsChanged(plugin: CompassPlugin): void {
 	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
-		if (leaf.view instanceof LintView) leaf.view.mainNotesFolderChanged(plugin.settings.mainNotesFolder);
-	}
-}
-
-/** Flags lint panel results as out of date, since a setting changed what lint accepts. */
-export function lintOptionsChanged(plugin: CompassPlugin): void {
-	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
-		if (leaf.view instanceof LintView) leaf.view.lintOptionsChanged();
-	}
-}
-
-/** Re-lints a lint panel with out-of-date results once auto re-run is on, or stops a pending re-run once it is off. */
-export function autoRerunLintChanged(plugin: CompassPlugin): void {
-	for (const leaf of plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)) {
-		if (leaf.view instanceof LintView) leaf.view.autoRerunChanged();
+		if (leaf.view instanceof LintView) leaf.view.settingsChanged();
 	}
 }
 
