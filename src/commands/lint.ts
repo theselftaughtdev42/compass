@@ -3,7 +3,8 @@ import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
-import { LINT_ICON, LINT_VIEW_TYPE, LintTabId, LintView } from '../ui/lint-view';
+import { LINT_VIEW_TYPE, LintTabId, LintView } from '../ui/lint-view';
+import { COMPASS_ICON } from '../utils/constants';
 
 /** Sets up the lint store, the lint panel and the lint commands. Returns the store. */
 export function registerLint(plugin: CompassPlugin): LintStore {
@@ -41,7 +42,7 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		name: 'Toggle lint panel',
 		callback: () => void toggleLintPanel(plugin),
 	});
-	plugin.addRibbonIcon(LINT_ICON, 'Toggle lint panel', () => void toggleLintPanel(plugin));
+	plugin.addRibbonIcon(COMPASS_ICON, 'Toggle lint panel', () => void toggleLintPanel(plugin));
 	return store;
 }
 
