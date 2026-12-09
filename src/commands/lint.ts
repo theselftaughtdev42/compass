@@ -2,6 +2,7 @@ import { Notice, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintNotes } from '../rules/lint';
+import { lintOptionsFrom } from '../settings-defaults';
 import { LINT_ICON, LINT_VIEW_TYPE, LintTabId, LintView } from '../ui/lint-view';
 
 export function registerLint(plugin: CompassPlugin): void {
@@ -75,7 +76,7 @@ async function lint(plugin: CompassPlugin, target: LintTarget): Promise<void> {
 	}
 	const view = panel ?? (await openLintPanel(plugin));
 	if (!view || superseded()) return;
-	const issues = lintNotes(notes, { allowIdInHeading: plugin.settings.allowIdInHeading });
+	const issues = lintNotes(notes, lintOptionsFrom(plugin.settings));
 	const lintRun = { notes, issues, mainNotesFolder: folder, startedAt };
 	if ('panel' in target) {
 		view.setRun(lintRun, null);

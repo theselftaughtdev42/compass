@@ -33,12 +33,12 @@ export function isInMainNotesFolder(file: TFile, mainNotesFolder: string): boole
 function toInput(app: App, file: TFile): MainNoteInput {
 	const cache = app.metadataCache.getFileCache(file);
 	const frontmatter = cache?.frontmatter as { previous?: unknown } | undefined;
-	const heading = cache?.headings?.[0]?.heading.trim();
+	const first = cache?.headings?.[0];
 	return {
 		path: file.path,
 		basename: file.basename,
 		previous: frontmatter?.previous,
-		heading: heading === undefined ? null : heading,
+		heading: first ? { text: first.heading.trim(), level: first.level } : null,
 	};
 }
 

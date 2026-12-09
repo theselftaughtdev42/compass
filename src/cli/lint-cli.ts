@@ -1,5 +1,5 @@
-import { CompassSettings, DEFAULT_SETTINGS } from '../settings-defaults';
-import { lintNotes, MainNoteInput } from '../rules/lint';
+import { DEFAULT_SETTINGS, lintOptionsFrom } from '../settings-defaults';
+import { LintOptions, lintNotes, MainNoteInput } from '../rules/lint';
 import { ALL_NOTES, buildReport, LintReport, NoteGroup } from '../lint/report';
 import { readProperties } from './frontmatter';
 import { firstHeading } from './heading';
@@ -56,7 +56,7 @@ export function runLintCli(
 	if (!paths) return usageError(`Main notes folder not found: "${folder}"`);
 
 	const notes = paths.map((path) => toInput(vault, path));
-	const issues = lintNotes(notes, { allowIdInHeading: settings.allowIdInHeading });
+	const issues = lintNotes(notes, settings.lintOptions);
 
 	let report: LintReport;
 	if (command === 'note') {
@@ -84,22 +84,25 @@ function normalizeFolder(folder: string): string {
 	return folder.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 }
 
-type LintSettings = Pick<CompassSettings, 'mainNotesFolder' | 'allowIdInHeading'>;
+interface LintSettings {
+	mainNotesFolder: string;
+	lintOptions: LintOptions;
+}
 
 /** The lint settings from the plugin's settings, each falling back to its default. */
 function readSettings(vault: VaultReader): LintSettings {
 	const settings: LintSettings = {
 		mainNotesFolder: DEFAULT_SETTINGS.mainNotesFolder,
-		allowIdInHeading: DEFAULT_SETTINGS.allowIdInHeading,
+		lintOptions: lintOptionsFrom(null),
 	};
 	const raw = vault.read(SETTINGS_PATH);
 	if (raw === null) return settings;
 	try {
-		const data = JSON.parse(raw) as Partial<Record<keyof LintSettings, unknown>> | null;
+		const data = JSON.parse(raw) as Record<string, unknown> | null;
 		if (typeof data?.mainNotesFolder === 'string') {
 			settings.mainNotesFolder = normalizeFolder(data.mainNotesFolder);
 		}
-		settings.allowIdInHeading = data?.allowIdInHeading === true;
+		settings.lintOptions = lintOptionsFrom(data);
 	} catch {
 		// Unreadable settings: Obsidian would fall back to defaults too.
 	}

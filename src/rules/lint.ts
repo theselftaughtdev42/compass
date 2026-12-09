@@ -1,6 +1,6 @@
 /**
  * Lint checks for main notes.
- * Source of truth: docs/spec/folgezettel-ids.md (note rules N1–N8).
+ * Source of truth: docs/spec/folgezettel-ids.md (note rules N1–N7, optional check O1).
  */
 
 import {
@@ -82,8 +82,10 @@ export type LintIssue =
 			targetPaths: string[];
 	  })
 	| (IssueBase<'title-mismatch'> & {
-			/** The note's first heading; null if it has none. */
+			/** The note's heading, as O1 counts it; null if it has none. */
 			heading: string | null;
+			/** The first heading, if it didn't count because it isn't a `#` heading; else null. */
+			lowerHeading: string | null;
 			/** The title part of the filename; null for a note with no title. */
 			title: string | null;
 	  });
@@ -105,17 +107,37 @@ export interface MainNoteInput {
 	basename: string;
 	/** Raw `previous` frontmatter value, e.g. `"[[3a.1a-Other title]]"`. */
 	previous: unknown;
-	/** Text of the note's first heading, of any level; null if it has none. */
-	heading: string | null;
+	/** The note's first heading, of any level; null if it has none. */
+	heading: NoteHeading | null;
 }
+
+export interface NoteHeading {
+	/** Heading text, trimmed. */
+	text: string;
+	/** 1 for `#`, 2 for `##` and so on. */
+	level: number;
+}
+
+/** How the optional title heading check (O1) runs. */
+export type TitleHeadingMode = 'off' | 'if-present' | 'required';
+
+export const TITLE_HEADING_MODES: readonly TitleHeadingMode[] = ['off', 'if-present', 'required'];
 
 /** Settings that change what lint accepts. */
 export interface LintOptions {
-	/** Also accept a heading that is the whole filename, ID included (N8). */
+	/** Off: O1 doesn't run. If present: a note with no heading passes. Required: it doesn't. */
+	titleHeading: TitleHeadingMode;
+	/** Count the first heading only if it is a `#` heading (O1). */
+	onlyCountH1Headings: boolean;
+	/** Also accept a heading that is the whole filename, ID included (O1). */
 	allowIdInHeading: boolean;
 }
 
-export const DEFAULT_LINT_OPTIONS: LintOptions = { allowIdInHeading: false };
+export const DEFAULT_LINT_OPTIONS: LintOptions = {
+	titleHeading: 'off',
+	onlyCountH1Headings: true,
+	allowIdInHeading: false,
+};
 
 type IdText =
 	| { status: 'ok'; id: FolgezettelId }
@@ -171,18 +193,30 @@ export function titleFromBasename(basename: string): string | null {
 }
 
 /**
- * Whether a note's first heading matches its filename (N8): the title, or no
+ * The note's heading as O1 counts it: its first heading, unless
+ * `onlyCountH1Headings` is on and that heading isn't a `#` heading.
+ */
+export function countedHeading(heading: NoteHeading | null, options: LintOptions): string | null {
+	if (heading === null || (options.onlyCountH1Headings && heading.level !== 1)) return null;
+	return heading.text;
+}
+
+/**
+ * Whether a note's heading matches its filename (O1): the title, or no
  * heading for a note with no title. With `allowIdInHeading`, the whole
- * filename is accepted too.
+ * filename is accepted too; with `titleHeading` at `if-present`, so is no
+ * heading. Always true with `titleHeading` off.
  */
 export function headingMatchesTitle(
-	heading: string | null,
+	heading: NoteHeading | null,
 	basename: string,
 	options: LintOptions,
 ): boolean {
+	if (options.titleHeading === 'off') return true;
+	const counted = countedHeading(heading, options);
 	const title = titleFromBasename(basename);
-	if (heading === null) return title === null;
-	return heading === title || (options.allowIdInHeading && heading === basename);
+	if (counted === null) return title === null || options.titleHeading === 'if-present';
+	return counted === title || (options.allowIdInHeading && counted === basename);
 }
 
 /** Lints every main note in `notes` against the others. */
@@ -266,9 +300,11 @@ export function lintNotes(
 		}
 
 		if (!headingMatchesTitle(note.heading, note.basename, options)) {
+			const heading = countedHeading(note.heading, options);
 			issues.push(
 				issue('title-mismatch', note.path, {
-					heading: note.heading,
+					heading,
+					lowerHeading: heading === null && note.heading ? note.heading.text : null,
 					title: titleFromBasename(note.basename),
 				}),
 			);

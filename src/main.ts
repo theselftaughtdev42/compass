@@ -7,6 +7,7 @@ import {
 	followMainNotesFolderRenames,
 	normalizeFolderPath,
 } from './settings';
+import { lintOptionsFrom } from './settings-defaults';
 
 export default class CompassPlugin extends Plugin {
 	settings!: CompassSettings;
@@ -31,7 +32,7 @@ export default class CompassPlugin extends Plugin {
 		this.settings.mainNotesFolder =
 			typeof folder === 'string' ? normalizeFolderPath(folder) : DEFAULT_SETTINGS.mainNotesFolder;
 		this.settings.autoRerunLint = this.settings.autoRerunLint !== false;
-		this.settings.allowIdInHeading = this.settings.allowIdInHeading === true;
+		Object.assign(this.settings, lintOptionsFrom(this.settings));
 	}
 
 	async saveSettings() {

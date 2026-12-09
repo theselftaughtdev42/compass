@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lintNotes, MainNoteInput, titleFromBasename } from '../rules/lint';
+import { DEFAULT_LINT_OPTIONS, LintOptions, lintNotes, MainNoteInput, titleFromBasename } from '../rules/lint';
 import { ALL_NOTES, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
 
 /** Builds a note whose heading is its title unless given. */
@@ -13,12 +13,14 @@ function note(
 		path: `Main/${basename}.md`,
 		basename,
 		previous: Array.isArray(previous) ? previous.map(link) : previous && link(previous),
-		heading,
+		heading: heading === null ? null : { text: heading, level: 1 },
 	};
 }
 
+const TITLE_HEADING_ON: LintOptions = { ...DEFAULT_LINT_OPTIONS, titleHeading: 'required' };
+
 function report(notes: MainNoteInput[], scope: LintScope = ALL_NOTES): LintReport {
-	return buildReport(notes, lintNotes(notes), scope);
+	return buildReport(notes, lintNotes(notes, TITLE_HEADING_ON), scope);
 }
 
 const text = (parts: DetailPart[]) => parts.map((p) => (typeof p === 'string' ? p : p.name)).join('');
@@ -61,7 +63,7 @@ describe('buildReport', () => {
 				['3c.1-Dotted', "Skipped branch: 3c1, the first note of the earlier branch, doesn't exist yet · N4"],
 				['3e-E', "Orphan: predecessor 3d doesn't exist · N3"],
 				['3f-F', 'Previous link mismatch: links to 3c-C, should link to 3e-E, or rename this note if its parent moved · N7'],
-				['3g-G', 'Title mismatch: heading "Gee" should be "G" · N8'],
+				['3g-G', 'Title mismatch: heading "Gee" should be "G" · O1'],
 				['4-Root', 'Previous link mismatch: links to 3-Topic, but a bare root has no predecessor · N7'],
 			],
 		});
@@ -281,6 +283,12 @@ describe('detailParts', () => {
 		const r = report([note('3-T'), note('3a-A', '3-T', null), note('3b', '3a-A', 'B')]);
 		expect(partsOf(r, '3a-A')).toEqual([['no heading, should be "A"']]);
 		expect(partsOf(r, '3b')).toEqual([['heading "B", but the filename has no title']]);
+	});
+
+	it('words a first heading that is not a # heading', () => {
+		const sub: MainNoteInput = { ...note('3-T'), heading: { text: 'Section', level: 2 } };
+		const r = report([sub]);
+		expect(partsOf(r, '3-T')).toEqual([['first heading "Section" isn\'t a # heading, should be "# T"']]);
 	});
 });
 

@@ -186,6 +186,9 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 			];
 		}
 		case 'title-mismatch':
+			if (issue.lowerHeading !== null) {
+				return [`first heading "${issue.lowerHeading}" isn't a # heading, should be "# ${issue.title ?? ''}"`];
+			}
 			if (issue.heading === null) return [`no heading, should be "${issue.title ?? ''}"`];
 			if (issue.title === null) return [`heading "${issue.heading}", but the filename has no title`];
 			return [`heading "${issue.heading}" should be "${issue.title}"`];

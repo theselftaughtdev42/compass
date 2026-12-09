@@ -134,8 +134,9 @@
 	],
 	"lint": [
 		{
-			"rule": "N1–N8",
+			"rule": "N1–N7, O1",
 			"name": "passes a well-formed sequence",
+			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "3-Head" },
 				{ "basename": "3a-A", "previous": "[[3-Head]]" },
@@ -374,8 +375,9 @@
 			"issues": []
 		},
 		{
-			"rule": "N2, N8",
+			"rule": "N2, O1",
 			"name": "still lints a standalone note's ID and title",
+			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "0a-One" },
 				{ "basename": "0a-Two", "heading": "Other" }
@@ -383,43 +385,70 @@
 			"issues": [
 				["0a-One", "duplicate-id", { "sharedWith": ["0a-Two"] }],
 				["0a-Two", "duplicate-id", { "sharedWith": ["0a-One"] }],
-				["0a-Two", "title-mismatch", { "heading": "Other", "title": "Two" }]
+				["0a-Two", "title-mismatch", { "heading": "Other", "lowerHeading": null, "title": "Two" }]
 			]
 		},
 		{
-			"rule": "N8",
+			"rule": "O1",
+			"name": "does not check headings when off",
+			"notes": [
+				{ "basename": "3-Head", "heading": "Header" },
+				{ "basename": "3a-A", "previous": "[[3-Head]]", "heading": null },
+				{ "basename": "3b", "previous": "[[3a-A]]", "heading": "B" }
+			],
+			"issues": []
+		},
+		{
+			"rule": "O1",
 			"name": "flags a heading that differs from the title",
+			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "3-Head", "heading": "Header" }
 			],
 			"issues": [
-				["3-Head", "title-mismatch", { "heading": "Header", "title": "Head" }]
+				["3-Head", "title-mismatch", { "heading": "Header", "lowerHeading": null, "title": "Head" }]
 			]
 		},
 		{
-			"rule": "N8",
-			"name": "flags a note with a title but no heading",
+			"rule": "O1",
+			"name": "flags a note with a title but no heading when required",
+			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "3-Head", "heading": null }
 			],
 			"issues": [
-				["3-Head", "title-mismatch", { "heading": null, "title": "Head" }]
+				["3-Head", "title-mismatch", { "heading": null, "lowerHeading": null, "title": "Head" }]
 			]
 		},
 		{
-			"rule": "N8",
+			"rule": "O1",
+			"name": "accepts no heading but still checks a heading that is there, if present",
+			"options": { "titleHeading": "if-present" },
+			"notes": [
+				{ "basename": "3-Head", "heading": null },
+				{ "basename": "3a-A", "previous": "[[3-Head]]", "heading": "Other" },
+				{ "basename": "3b", "previous": "[[3a-A]]", "heading": "B" }
+			],
+			"issues": [
+				["3a-A", "title-mismatch", { "heading": "Other", "lowerHeading": null, "title": "A" }],
+				["3b", "title-mismatch", { "heading": "B", "lowerHeading": null, "title": null }]
+			]
+		},
+		{
+			"rule": "O1",
 			"name": "flags a heading that includes the ID",
+			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "3-Head", "heading": "3-Head" }
 			],
 			"issues": [
-				["3-Head", "title-mismatch", { "heading": "3-Head", "title": "Head" }]
+				["3-Head", "title-mismatch", { "heading": "3-Head", "lowerHeading": null, "title": "Head" }]
 			]
 		},
 		{
-			"rule": "N8",
+			"rule": "O1",
 			"name": "accepts a heading that includes the ID when allowed",
-			"allowIdInHeading": true,
+			"options": { "titleHeading": "required", "allowIdInHeading": true },
 			"notes": [
 				{ "basename": "3-Head", "heading": "3-Head" },
 				{ "basename": "3a-A", "previous": "[[3-Head]]", "heading": "A" },
@@ -428,23 +457,60 @@
 			"issues": []
 		},
 		{
-			"rule": "N8",
+			"rule": "O1",
 			"name": "accepts a note with no title and no heading",
+			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "3", "heading": null },
 				{ "basename": "3a", "previous": "[[3]]", "heading": "A" }
 			],
 			"issues": [
-				["3a", "title-mismatch", { "heading": "A", "title": null }]
+				["3a", "title-mismatch", { "heading": "A", "lowerHeading": null, "title": null }]
 			]
 		},
 		{
-			"rule": "N1, N8",
+			"rule": "N1, O1",
 			"name": "treats an empty title as no title",
+			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "3-", "heading": null }
 			],
 			"issues": []
+		},
+		{
+			"rule": "O1",
+			"name": "only counts a first heading that is a # heading",
+			"options": { "titleHeading": "required" },
+			"notes": [
+				{ "basename": "3-Head", "heading": "Section", "headingLevel": 2 },
+				{ "basename": "3a-A", "previous": "[[3-Head]]", "heading": "A", "headingLevel": 2 },
+				{ "basename": "3b", "previous": "[[3a-A]]", "heading": "Section", "headingLevel": 3 }
+			],
+			"issues": [
+				["3-Head", "title-mismatch", { "heading": null, "lowerHeading": "Section", "title": "Head" }],
+				["3a-A", "title-mismatch", { "heading": null, "lowerHeading": "A", "title": "A" }]
+			]
+		},
+		{
+			"rule": "O1",
+			"name": "accepts a note whose only headings are lower than # if present",
+			"options": { "titleHeading": "if-present" },
+			"notes": [
+				{ "basename": "3-Head", "heading": "Section", "headingLevel": 2 }
+			],
+			"issues": []
+		},
+		{
+			"rule": "O1",
+			"name": "counts the first heading of any level when only counting # headings is off",
+			"options": { "titleHeading": "required", "onlyCountH1Headings": false },
+			"notes": [
+				{ "basename": "3-Head", "heading": "Head", "headingLevel": 2 },
+				{ "basename": "3a-A", "previous": "[[3-Head]]", "heading": "Section", "headingLevel": 3 }
+			],
+			"issues": [
+				["3a-A", "title-mismatch", { "heading": "Section", "lowerHeading": null, "title": "A" }]
+			]
 		},
 		{
 			"rule": "N1, N3, N7",
@@ -463,8 +529,9 @@
 			]
 		},
 		{
-			"rule": "N8",
+			"rule": "O1",
 			"name": "does not check a note with a missing or malformed ID",
+			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "Unfinished", "heading": null },
 				{ "basename": "3A-Upper", "heading": "Other" }
