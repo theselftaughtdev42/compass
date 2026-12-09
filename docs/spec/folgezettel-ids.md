@@ -16,8 +16,8 @@ letter-part  = dots , letters , [ number-part ] ;
 number-part  = dots , number , [ letter-part ] ;
 
 root         = "0" | number ;
-number       = nonzero-digit , { digit } ;
-letters      = { "z" } , lower ;
+number       = nonzero-digit , { digit } ;     (* at most 15 digits *)
+letters      = { "z" } , lower ;               (* at most 15 letters *)
 dots         = { "." } ;
 
 nonzero-digit = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
@@ -25,7 +25,7 @@ digit         = "0" | nonzero-digit ;
 lower         = "a" | "b" | … | "z" ;
 ```
 
-`letter-part` and `number-part` call each other, which is how the grammar enforces alternation.
+`letter-part` and `number-part` call each other, which is how the grammar enforces alternation, across dots too: `3a.b` and `3.1` are invalid. The 15-character limits (R1, R2) are in the comments, as EBNF can't express them.
 
 ### R1. Root
 
@@ -42,7 +42,7 @@ After the root, segments alternate letter → number → letter …, starting wi
 
 ### R3. Dots
 
-Any segment after the root MAY be preceded by one or more dots. Dots MUST NOT appear before the root or at the end of an ID.
+Any segment after the root MAY be preceded by one or more dots, with no upper limit (`3a...1`). Dots MUST NOT appear before the root or at the end of an ID.
 
 ### R4. Canonical form
 
@@ -67,7 +67,9 @@ Moving a note out of its chain, including into chain 0, counts as deleting it fr
 
 ### R6. Next note
 
-Incrementing the last segment gives the next note in the sequence: `3a` → `3b`, `3a1` → `3a2`, `3z` → `3za`, `3zz` → `3zza`.
+Incrementing the last segment after the root gives the next note in the sequence: `3a` → `3b`, `3a1` → `3a2`, `3z` → `3za`, `3zz` → `3zza`.
+
+A bare root has no next note: `4` names another chain, not the note after `3` (R10).
 
 A segment at the largest value its length limit allows (R2) has no next note. For letters that is 390: `3zzzzzzzzzzzzzzz` (15 letters) has no next note, because the next value, `3zzzzzzzzzzzzzzza`, has 16 letters and is invalid. For numbers it is 15 nines: `3a999999999999999` has no next note.
 
@@ -96,7 +98,7 @@ Later notes in a dotted branch (`3a.2`) have no such requirement; R10 covers the
 ### R10. Predecessor
 
 - If the last segment is not its first value, decrement it, keeping its dots: `3a.2` → `3a.1`.
-- Otherwise remove it along with its dots to get the parent: `3a..1` → `3a`.
+- Otherwise remove it along with its dots to get the parent: `3a..1` → `3a`, `3.a` → `3`.
 - A bare root has no predecessor.
 
 The **lineage** is the run of predecessors back to the root:
@@ -131,7 +133,7 @@ Every note in chain 0 is a **standalone note**: it has no wider context yet, so 
 
 Compass applies these rules to Markdown files. The `.md` extension is not part of the ID or the title, and Obsidian's file explorer sorts without it.
 
-A main note's filename (without `.md`) is `<id>-<title>`, or just `<id>` for a note with no title. The ID is the text before the first `-`; the title MAY contain more dashes (`3a-Title - with dash`).
+A main note's filename (without `.md`) is `<id>-<title>`, or just `<id>` for a note with no title. An empty title (`3a-`) counts as no title. The ID is the text before the first `-`; the title MAY contain more dashes (`3a-Title - with dash`).
 
 - If that text is a valid ID (R1–R4), the note has that ID.
 - Otherwise, if the filename starts with a digit, it is trying to carry an ID: *malformed ID* (`3A-Title`, `3A`, `03`, `3a.`).
@@ -139,7 +141,7 @@ A main note's filename (without `.md`) is `<id>-<title>`, or just `<id>` for a n
 
 ### N2. Unique IDs
 
-No two main notes MAY share an ID (R4). Every note that shares one is a *duplicate ID*.
+Two main notes MUST NOT share an ID (R4). Every note that shares one is a *duplicate ID*.
 
 ### N3. Predecessor exists
 
@@ -153,9 +155,11 @@ A note that breaks R9 is a *skipped branch*: `3a.1` with no `3a1`. A standalone 
 
 A note's previous link is its `previous` property. Lint reads the link target from:
 
-- a wikilink, ignoring any alias, heading, folder and `.md`: `[[Main Notes/3a-Title.md|alias]]` → `3a-Title`;
+- a wikilink: `[[3a-Title]]`;
 - plain text: `3a-Title`;
 - a list of either, as Obsidian's list property writes.
+
+Either form ignores any alias, heading, folder and `.md`: `[[Main Notes/3a-Title.md|alias]]` and `Main Notes/3a-Title.md` both give `3a-Title`.
 
 A wikilink MUST be quoted: `previous: "[[3a-Title]]"`. Unquoted, YAML parses `previous: [[3a-Title]]` as a list holding a list, which Obsidian doesn't read as a link, so it counts as no link. Obsidian quotes links it writes itself.
 
