@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LINT_OPTIONS, LintOptions, lintNotes, MainNoteInput, titleFromBasename } from '../rules/lint';
+import { lintNotes, MainNoteInput } from '../rules/lint';
+import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from '../rules/title-heading';
 import { ALL_NOTES, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
 
 /** Builds a note whose heading is its title unless given. */

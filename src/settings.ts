@@ -1,6 +1,6 @@
 import { App, normalizePath, PluginSettingTab, Setting, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
-import type { LintOptions, TitleHeadingMode } from './rules/lint';
+import type { LintOptions, TitleHeadingMode } from './rules/title-heading';
 import { FolderSuggest } from './ui/folder-suggest';
 import { renamedFolderPath } from './utils/folder-path';
 

@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, lintOptionsFrom } from '../settings-defaults';
-import { LintOptions, lintNotes, MainNoteInput } from '../rules/lint';
+import { lintNotes, MainNoteInput } from '../rules/lint';
+import { LintOptions } from '../rules/title-heading';
 import { ALL_NOTES, buildReport, LintReport, NoteGroup } from '../lint/report';
 import { readProperties } from './frontmatter';
 import { firstHeading } from './heading';

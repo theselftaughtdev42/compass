@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_LINT_OPTIONS, MainNoteInput } from '../rules/lint';
+import { MainNoteInput } from '../rules/lint';
+import { DEFAULT_LINT_OPTIONS } from '../rules/title-heading';
 import { AUTO_LINT_MS, LintSettings, LintStore } from './lint-store';
 
 function note(basename: string): MainNoteInput {
