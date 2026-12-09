@@ -1,5 +1,5 @@
 /**
- * The lint panel's view model, built from lint issues. Pure, so the panel
+ * The Compass panel's view model, built from lint issues. Pure, so the panel
  * and the lint scripts read the same text.
  */
 

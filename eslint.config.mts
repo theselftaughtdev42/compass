@@ -1,6 +1,7 @@
 import obsidianmd from 'eslint-plugin-obsidianmd';
 import globals from 'globals';
 import { globalIgnores, defineConfig } from 'eslint/config';
+import { DEFAULT_BRANDS } from 'eslint-plugin-obsidianmd/dist/lib/rules/ui/brands.js';
 
 export default defineConfig(
 	globalIgnores([
@@ -29,6 +30,12 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		rules: {
+			// Keep the plugin's own name capitalized in UI text, e.g. "Toggle Compass panel".
+			'obsidianmd/ui/sentence-case': ['warn', { enforceCamelCaseLower: true, brands: [...DEFAULT_BRANDS, 'Compass'] }],
+		},
+	},
 	{
 		// Node command-line tools (npm run lint:notes / lint:note), never bundled into the plugin.
 		files: ['src/cli/**/*.ts'],

@@ -3,9 +3,9 @@ import { LintRun, LintStore } from '../lint/lint-store';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
 import { COMPASS_ICON } from '../utils/constants';
 
-export const LINT_VIEW_TYPE = 'compass-lint';
+export const COMPASS_VIEW_TYPE = 'compass';
 
-/** A lint panel tab, named after the scope kind it shows. */
+/** A Compass panel tab, named after the scope kind it shows. */
 export type LintTabId = LintScope['kind'];
 
 const TABS: { id: LintTabId; label: string }[] = [
@@ -14,11 +14,11 @@ const TABS: { id: LintTabId; label: string }[] = [
 ];
 
 /**
- * The lint panel, a view of the lint store's run. Its **All notes** and **This note** tabs show the
+ * The Compass panel, a view of the lint store's run. Its **All notes** and **This note** tabs show the
  * same run: every main note's issues, and the active main note's. **This note** follows the active
  * main note from the run's results, without linting.
  */
-export class LintView extends ItemView {
+export class CompassView extends ItemView {
 	/** The active file, which **This note** shows, following renames. Null without one. */
 	private notePath: string | null = null;
 	private selected: LintTabId = 'all';
@@ -38,11 +38,11 @@ export class LintView extends ItemView {
 	}
 
 	getViewType(): string {
-		return LINT_VIEW_TYPE;
+		return COMPASS_VIEW_TYPE;
 	}
 
 	getDisplayText(): string {
-		return 'Lint';
+		return 'Compass';
 	}
 
 	getIcon(): string {

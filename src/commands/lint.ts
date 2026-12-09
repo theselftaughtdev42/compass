@@ -3,10 +3,10 @@ import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
-import { LINT_VIEW_TYPE, LintTabId, LintView } from '../ui/lint-view';
+import { COMPASS_VIEW_TYPE, LintTabId, CompassView } from '../ui/compass-view';
 import { COMPASS_ICON } from '../utils/constants';
 
-/** Sets up the lint store, the lint panel and the lint commands. Returns the store. */
+/** Sets up the lint store, the Compass panel and the lint commands. Returns the store. */
 export function registerLint(plugin: CompassPlugin): LintStore {
 	const { app } = plugin;
 	const store = new LintStore({
@@ -25,7 +25,7 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		store.layoutReady();
 	});
 
-	plugin.registerView(LINT_VIEW_TYPE, (leaf) => new LintView(leaf, store, (file) => isMainNote(plugin, file)));
+	plugin.registerView(COMPASS_VIEW_TYPE, (leaf) => new CompassView(leaf, store, (file) => isMainNote(plugin, file)));
 
 	plugin.addCommand({
 		id: 'lint-note',
@@ -38,11 +38,11 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		callback: () => void lintAndShow(plugin, store, 'all'),
 	});
 	plugin.addCommand({
-		id: 'toggle-lint-panel',
-		name: 'Toggle lint panel',
-		callback: () => void toggleLintPanel(plugin),
+		id: 'toggle-panel',
+		name: 'Toggle panel',
+		callback: () => void toggleCompassPanel(plugin),
 	});
-	plugin.addRibbonIcon(COMPASS_ICON, 'Toggle lint panel', () => void toggleLintPanel(plugin));
+	plugin.addRibbonIcon(COMPASS_ICON, 'Toggle Compass panel', () => void toggleCompassPanel(plugin));
 	return store;
 }
 
@@ -59,10 +59,10 @@ function watchMainNotes(plugin: CompassPlugin, store: LintStore): void {
 	plugin.registerEvent(metadataCache.on('changed', (file) => changed(file, file.path)));
 }
 
-/** Lints fresh, then reveals the lint panel on `tab`. */
+/** Lints fresh, then reveals the Compass panel on `tab`. */
 async function lintAndShow(plugin: CompassPlugin, store: LintStore, tab: LintTabId): Promise<void> {
 	await store.lint();
-	const view = await openLintPanel(plugin);
+	const view = await openCompassPanel(plugin);
 	view?.selectTab(tab);
 }
 
@@ -71,10 +71,10 @@ function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
 }
 
 /** Set while the panel is opening, so a second call reuses it instead of opening another. */
-let opening: Promise<LintView | null> | null = null;
+let opening: Promise<CompassView | null> | null = null;
 
-/** Reveals the lint panel, opening it in the right sidebar if there isn't one. */
-export function openLintPanel(plugin: CompassPlugin): Promise<LintView | null> {
+/** Reveals the Compass panel, opening it in the right sidebar if there isn't one. */
+export function openCompassPanel(plugin: CompassPlugin): Promise<CompassView | null> {
 	opening ??= revealPanel(plugin).finally(() => {
 		opening = null;
 	});
@@ -82,17 +82,17 @@ export function openLintPanel(plugin: CompassPlugin): Promise<LintView | null> {
 }
 
 /**
- * Closes the lint panel if it's showing; otherwise reveals it, opening it if needed.
+ * Closes the Compass panel if it's showing; otherwise reveals it, opening it if needed.
  * While the panel is opening, a toggle reuses that open rather than closing it.
  */
-export function toggleLintPanel(plugin: CompassPlugin): Promise<LintView | null> {
+export function toggleCompassPanel(plugin: CompassPlugin): Promise<CompassView | null> {
 	if (opening) return opening;
-	const leaf = plugin.app.workspace.getLeavesOfType(LINT_VIEW_TYPE)[0];
+	const leaf = plugin.app.workspace.getLeavesOfType(COMPASS_VIEW_TYPE)[0];
 	if (leaf && isShowing(leaf)) {
 		leaf.detach();
 		return Promise.resolve(null);
 	}
-	return openLintPanel(plugin);
+	return openCompassPanel(plugin);
 }
 
 /** True when `leaf` is the front tab in its group and its sidebar, if any, is expanded. */
@@ -102,14 +102,14 @@ function isShowing(leaf: WorkspaceLeaf): boolean {
 	return leaf.view.containerEl.isShown();
 }
 
-async function revealPanel(plugin: CompassPlugin): Promise<LintView | null> {
+async function revealPanel(plugin: CompassPlugin): Promise<CompassView | null> {
 	const { workspace } = plugin.app;
-	let leaf = workspace.getLeavesOfType(LINT_VIEW_TYPE)[0] ?? null;
+	let leaf = workspace.getLeavesOfType(COMPASS_VIEW_TYPE)[0] ?? null;
 	if (!leaf) {
 		leaf = workspace.getRightLeaf(false);
 		if (!leaf) return null;
-		await leaf.setViewState({ type: LINT_VIEW_TYPE, active: true });
+		await leaf.setViewState({ type: COMPASS_VIEW_TYPE, active: true });
 	}
 	await workspace.revealLeaf(leaf);
-	return leaf.view instanceof LintView ? leaf.view : null;
+	return leaf.view instanceof CompassView ? leaf.view : null;
 }
