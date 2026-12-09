@@ -351,7 +351,9 @@ export class LintView extends ItemView {
 			this.addNoteLink(groupEl.createDiv({ cls: 'compass-lint-note' }), group);
 			for (const issue of group.issues) {
 				const line = groupEl.createDiv({ cls: 'compass-lint-issue' });
-				const text = line.createSpan({ cls: 'compass-lint-text', text: `${issue.name}: ` });
+				const text = line.createSpan({ cls: 'compass-lint-text' });
+				text.createSpan({ cls: 'compass-lint-name', text: `${issue.name}:` });
+				text.appendText(' ');
 				for (const part of issue.detailParts) {
 					if (typeof part === 'string') text.appendText(part);
 					else this.addNoteLink(text, part);

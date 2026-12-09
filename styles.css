@@ -43,8 +43,22 @@
 	padding-left: var(--size-4-3);
 }
 
+/* A marker in its own column, so wrapped text sits under the text, not at the row's start. */
+.compass-lint-issue::before {
+	content: '•';
+	color: var(--text-faint);
+}
+
+.compass-lint-issue + .compass-lint-issue {
+	margin-top: var(--size-4-1);
+}
+
 .compass-lint-text {
 	flex: 1;
+}
+
+.compass-lint-name {
+	font-weight: var(--font-semibold);
 }
 
 .compass-lint-rule {
