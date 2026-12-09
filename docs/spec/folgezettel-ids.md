@@ -2,7 +2,7 @@
 
 Status: draft. Working name until the notation has a proper one.
 
-This is the source of truth for the syntax and sequence rules of Folgezettel IDs (R1–R11) and for the note rules that lint checks main notes against (N1–N8). Terms follow `GLOSSARY.md`. Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. A lint example's note has its title as its heading unless it gives one (`null` for no heading). If you change a rule, update both files.
+This is the source of truth for the syntax and sequence rules of Folgezettel IDs (R1–R11) and for the note rules that lint checks main notes against (N1–N7) and the optional checks a user can turn on (O1). Terms follow `GLOSSARY.md`. Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. A lint example's note has its title as its `#` heading unless it gives one (`null` for no heading, `headingLevel` for a lower heading), and uses the default settings unless it gives `options`. If you change a rule, update both files.
 
 The key words MUST, MUST NOT and MAY are used as in RFC 2119.
 
@@ -127,7 +127,7 @@ The IDs of notes within a branch are also in this order under a numeric-aware al
 
 These rules apply to main notes. Each one that a note breaks is a lint issue, named as in `GLOSSARY.md`. One note can have several issues. A note with a missing or malformed ID gets no other issues, because the other rules need its ID.
 
-Every note in chain 0 is a **standalone note**: it has no wider context yet, so it has no place in a sequence. N3, N4, N6 and N7 don't apply to it, whatever its ID or previous link. N1, N2 and N8 still do.
+Every note in chain 0 is a **standalone note**: it has no wider context yet, so it has no place in a sequence. N3, N4, N6 and N7 don't apply to it, whatever its ID or previous link. N1, N2 and any optional check that is on still do.
 
 ### N1. Filename
 
@@ -188,19 +188,34 @@ A standalone note is exempt: any previous link it has is not checked until the n
 
 When a note's only previous link points to an existing main note, the link may be right and the note's own ID stale: a renumbering moved its parent but not the note. Relinking would then attach the note to the wrong parent, so the mismatch also suggests renaming the note, and a fix MUST NOT rewrite such a link automatically.
 
-### N8. Title matches heading
-
-The filename is the source of truth for the title. A note's first heading, of any level, MUST be the title part of its filename (N1), or it is a *title mismatch*:
-
-- `3a-Some title` needs the heading `Some title`. A heading that differs, or no heading at all, is a mismatch.
-- A heading that still includes the ID (`3a-Some title`) is a mismatch, unless the **Allow ID in heading** setting is on, which also accepts the whole filename as the heading.
-- A note with no title (`3a`) MUST have no heading, or with that setting on, the heading `3a`.
-
-The heading is compared exactly, after trimming surrounding spaces.
-
 ### Report order
 
 Lint lists issues on notes without a valid ID (N1) first. Such a note is missing from the sequence, so it can cause orphans, skipped branches and previous link mismatches in the notes that follow it: `3A-Title` meant as `3a` makes `3b` and `3a1` orphans, and their links to it mismatches. Fixing the ID first often clears those knock-on issues. The other notes follow in sort order (R11).
+
+## 6. Optional checks
+
+These checks are personal preferences, not part of the Folgezettel ID rules. Each is off unless the user turns it on in **Settings → Compass → Optional lint checks**, and its rule ID starts with `O`. Like the note rules, they skip a note with a missing or malformed ID, and apply to standalone notes.
+
+### O1. Title matches heading
+
+The filename is the source of truth for the title. With this check on, a note's heading MUST be the title part of its filename (N1), or it is a *title mismatch*. The **Title heading** setting picks the mode:
+
+- **Off** (default): the check doesn't run.
+- **If present**: a note with no heading passes. A heading that is there MUST match.
+- **Required**: a note with a title MUST have a matching heading.
+
+Which heading counts:
+
+- With **Only count # headings** on (default), the note's heading is its first heading, and only if that is a `#` heading. A note whose first heading is `##` or lower has no heading, even if a `#` heading follows.
+- With it off, the first heading of any level counts.
+
+Obsidian's inline title is not written to the file, so a note that relies on it has no heading.
+
+- `3a-Some title` needs the heading `Some title`. A heading that differs is a mismatch, and so is no heading in **Required** mode.
+- A heading that still includes the ID (`3a-Some title`) is a mismatch, unless the **Allow ID in heading** setting is on, which also accepts the whole filename as the heading.
+- A note with no title (`3a`) MUST have no heading, or with that setting on, the heading `3a`, in either mode.
+
+The heading is compared exactly, after trimming surrounding spaces.
 
 ## Origin
 

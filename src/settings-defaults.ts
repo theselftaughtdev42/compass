@@ -1,15 +1,35 @@
 /** Settings shape and defaults, kept free of `obsidian` imports so the CLI can use them. */
+import { LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from './rules/lint';
+
 export interface CompassSettings {
 	/** Vault-relative folder containing main notes (those with Folgezettel IDs). Empty = vault root. */
 	mainNotesFolder: string;
 	/** Re-lint while the lint panel is open, instead of flagging its results as out of date. */
 	autoRerunLint: boolean;
-	/** Accept a main note heading that includes the note's ID, e.g. `# 3a-Title` (N8). */
+	/** How the optional title heading check runs (O1). */
+	titleHeading: TitleHeadingMode;
+	/** Count a main note's first heading only if it is a `#` heading (O1). */
+	onlyCountH1Headings: boolean;
+	/** Accept a main note heading that includes the note's ID, e.g. `# 3a-Title` (O1). */
 	allowIdInHeading: boolean;
 }
 
 export const DEFAULT_SETTINGS: CompassSettings = {
 	mainNotesFolder: '',
 	autoRerunLint: true,
+	titleHeading: 'off',
+	onlyCountH1Headings: true,
 	allowIdInHeading: false,
 };
+
+/** The lint options in saved settings, each falling back to its default if missing or invalid. */
+export function lintOptionsFrom(data: Partial<Record<keyof LintOptions, unknown>> | null | undefined): LintOptions {
+	const mode = data?.titleHeading;
+	return {
+		titleHeading: TITLE_HEADING_MODES.includes(mode as TitleHeadingMode)
+			? (mode as TitleHeadingMode)
+			: DEFAULT_SETTINGS.titleHeading,
+		onlyCountH1Headings: data?.onlyCountH1Headings !== false,
+		allowIdInHeading: data?.allowIdInHeading === true,
+	};
+}

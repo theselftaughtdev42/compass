@@ -20,8 +20,8 @@ function memoryVault(files: Record<string, string>): VaultReader {
 /** A note linking to `target`, with `heading` as its first heading. */
 const link = (target: string, heading: string) =>
 	`---\nprevious: "[[${target}]]"\n---\n# ${heading}\n`;
-const settings = (folder: string, allowIdInHeading?: boolean) =>
-	JSON.stringify({ mainNotesFolder: folder, allowIdInHeading });
+const settings = (folder: string, options: Record<string, unknown> = {}) =>
+	JSON.stringify({ mainNotesFolder: folder, ...options });
 
 const vault = memoryVault({
 	'.obsidian/plugins/compass/data.json': settings('Main'),
@@ -77,19 +77,44 @@ describe('lint:notes', () => {
 		]);
 	});
 
-	it('checks the first heading against the title', () => {
-		const v = memoryVault({ '3-Topic.md': '# 3-Topic', '3a-A.md': link('3-Topic', 'Other') });
+	it('does not check headings by default', () => {
+		const v = memoryVault({ '3-Topic.md': '# 3-Topic', '3a-A.md': '---\nprevious: "[[3-Topic]]"\n---\n' });
+		expect(runLintCli('notes', ['vault'], open(v)).stdout).toEqual(['No lint issues']);
+	});
+
+	it('checks the first heading against the title when the settings turn it on', () => {
+		const v = memoryVault({
+			'.obsidian/plugins/compass/data.json': settings('', { titleHeading: 'required' }),
+			'3-Topic.md': '# 3-Topic',
+			'3a-A.md': link('3-Topic', 'Other'),
+			'3b-B.md': '---\nprevious: "[[3a-A]]"\n---\n## B\n',
+		});
 		expect(runLintCli('notes', ['vault'], open(v)).stdout).toEqual([
 			'"3-Topic.md": Title mismatch',
 			'"3a-A.md": Title mismatch',
-			'2 lint issues in 2 notes',
+			'"3b-B.md": Title mismatch',
+			'3 lint issues in 3 notes',
 		]);
 	});
 
-	it('accepts a heading with the ID when the settings allow it', () => {
+	it('reads every title heading setting', () => {
 		const v = memoryVault({
-			'.obsidian/plugins/compass/data.json': settings('', true),
+			'.obsidian/plugins/compass/data.json': settings('', {
+				titleHeading: 'if-present',
+				onlyCountH1Headings: false,
+				allowIdInHeading: true,
+			}),
 			'3-Topic.md': '# 3-Topic',
+			'3a-A.md': '---\nprevious: "[[3-Topic]]"\n---\n',
+			'3b-B.md': '---\nprevious: "[[3a-A]]"\n---\n## B\n',
+		});
+		expect(runLintCli('notes', ['vault'], open(v)).stdout).toEqual(['No lint issues']);
+	});
+
+	it('falls back to the default for an unknown title heading mode', () => {
+		const v = memoryVault({
+			'.obsidian/plugins/compass/data.json': settings('', { titleHeading: 'always' }),
+			'3-Topic.md': '# Other',
 		});
 		expect(runLintCli('notes', ['vault'], open(v)).stdout).toEqual(['No lint issues']);
 	});

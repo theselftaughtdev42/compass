@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import examples from '../../docs/spec/examples.json';
 import {
+	DEFAULT_LINT_OPTIONS,
 	idFromBasename,
 	LINT_ISSUE_NAMES,
 	LintIssueKind,
@@ -15,14 +16,20 @@ import { LINT_RULE_IDS, LINT_RULE_SUMMARIES, LintRuleId } from './rule-ids';
 
 /**
  * Builds a note; `previous` is the raw property value, as in examples.json.
- * Its heading is its title unless given (null for no heading).
+ * Its heading is its title unless given (null for no heading), at `level` (default 1).
  */
-function note(basename: string, previous?: unknown, heading?: string | null): MainNoteInput {
+function note(
+	basename: string,
+	previous?: unknown,
+	heading?: string | null,
+	level = 1,
+): MainNoteInput {
+	const text = heading === undefined ? titleFromBasename(basename) : heading;
 	return {
 		path: `Main Notes/${basename}.md`,
 		basename,
 		previous,
-		heading: heading === undefined ? titleFromBasename(basename) : heading,
+		heading: text === null ? null : { text, level },
 	};
 }
 
@@ -63,17 +70,14 @@ describe('lintNotes', () => {
 	interface LintExample {
 		rule: string;
 		name: string;
-		notes: { basename: string; previous?: unknown; heading?: string | null }[];
-		allowIdInHeading?: boolean;
+		notes: { basename: string; previous?: unknown; heading?: string | null; headingLevel?: number }[];
+		options?: Partial<LintOptions>;
 		issues: unknown[];
 	}
-	it.each(examples.lint as LintExample[])(
-		'$rule: $name',
-		({ notes, allowIdInHeading = false, issues }) => {
-			const inputs = notes.map((n) => note(n.basename, n.previous, n.heading));
-			expect(lint(inputs, { allowIdInHeading })).toEqual(issues);
-		},
-	);
+	it.each(examples.lint as LintExample[])('$rule: $name', ({ notes, options, issues }) => {
+		const inputs = notes.map((n) => note(n.basename, n.previous, n.heading, n.headingLevel));
+		expect(lint(inputs, { ...DEFAULT_LINT_OPTIONS, ...options })).toEqual(issues);
+	});
 });
 
 describe('rule IDs', () => {

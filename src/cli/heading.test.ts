@@ -12,7 +12,16 @@ describe('firstHeading', () => {
 		['```\n# In code\n```\n# Outside', 'Outside'],
 		['~~~~\n# In code\n~~~\n# Still code\n~~~~\n# Outside', 'Outside'],
 	])('%j → %s', (markdown, heading) => {
-		expect(firstHeading(markdown)).toBe(heading);
+		expect(firstHeading(markdown)?.text).toBe(heading);
+	});
+
+	it.each([
+		['# One', 1],
+		['## Two', 2],
+		['###### Six', 6],
+		['Intro\n\n## Later\n# Top', 2],
+	])('%j is level %i', (markdown, level) => {
+		expect(firstHeading(markdown)?.level).toBe(level);
 	});
 
 	it.each([[''], ['#tag'], ['#'], ['    # Indented code'], ['---\n# In properties\n---\n']])(
