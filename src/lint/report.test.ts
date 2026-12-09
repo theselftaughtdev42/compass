@@ -193,7 +193,7 @@ describe('buildReport', () => {
 				'3b-Other',
 				1,
 				1,
-				'1 lint issue in 1 note',
+				'1 lint issue',
 			]);
 		});
 
@@ -298,5 +298,9 @@ describe('countText', () => {
 		[3, 2, '3 lint issues in 2 notes'],
 	])('%i issues in %i notes → %s', (issues, notes, text) => {
 		expect(countText(issues, notes)).toBe(text);
+	});
+
+	it('leaves out the note count when not given', () => {
+		expect([countText(0), countText(1), countText(2)]).toEqual(['No lint issues', '1 lint issue', '2 lint issues']);
 	});
 });
