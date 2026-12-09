@@ -17,9 +17,12 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		}),
 	});
 	plugin.register(() => store.dispose());
-	watchMainNotes(plugin, store);
-	// Not during onload: wait for the layout, so startup stays light.
-	app.workspace.onLayoutReady(() => store.layoutReady());
+	// Not during onload: wait for the layout, so startup stays light and skips the `create` event
+	// Obsidian fires for every file as it loads the vault.
+	app.workspace.onLayoutReady(() => {
+		watchMainNotes(plugin, store);
+		store.layoutReady();
+	});
 
 	plugin.registerView(LINT_VIEW_TYPE, (leaf) => new LintView(leaf, store, (file) => isMainNote(plugin, file)));
 

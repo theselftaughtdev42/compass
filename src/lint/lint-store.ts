@@ -45,11 +45,12 @@ export class LintStore {
 	/** Counts changes that make results out of date, so a lint in flight when one happens is followed up. */
 	private changes = 0;
 	private timer: number | null = null;
+	private disposed = false;
 	private readonly listeners = new Set<() => void>();
 
 	constructor(private readonly deps: LintStoreDeps) {}
 
-	/** The latest run, or null before the first. */
+	/** The latest run, or null before the first and while the main notes folder is missing. */
 	get run(): LintRun | null {
 		return this.latestRun;
 	}
@@ -88,6 +89,8 @@ export class LintStore {
 			this.latestRun = { notes, issues, mainNotesFolder: folder, ranAt: Date.now() };
 			this.missing = null;
 		} else {
+			// Wipe the run, so nothing reports issues for a folder that isn't there.
+			this.latestRun = null;
 			this.missing = folder;
 		}
 		this.isStale = false;
@@ -116,8 +119,10 @@ export class LintStore {
 		this.emit();
 	}
 
-	/** Cancels any pending re-lint and stops all listeners. */
+	/** Cancels any pending re-lint, drops any lint in flight and stops all listeners. */
 	dispose(): void {
+		this.disposed = true;
+		this.started++;
 		this.cancel();
 		this.listeners.clear();
 	}
@@ -137,9 +142,12 @@ export class LintStore {
 		}
 	}
 
-	/** Lints once changes have stopped for {@link AUTO_LINT_MS}. */
+	/** Lints once changes have stopped for {@link AUTO_LINT_MS}, dropping any lint in flight. */
 	private schedule(): void {
+		if (this.disposed) return;
 		this.cancel();
+		// The lint in flight is out of date and the re-lint replaces it.
+		this.started++;
 		this.timer = window.setTimeout(() => {
 			this.timer = null;
 			void this.lint();

@@ -90,6 +90,15 @@ describe('LintStore', () => {
 		expect(store.run).not.toBeNull();
 	});
 
+	it('wipes the run once a lint finds the main notes folder missing', async () => {
+		const { store, vault } = setup();
+		await store.lint();
+		vault.folderExists = false;
+		await store.lint();
+		expect(store.run).toBeNull();
+		expect(store.stale).toBe(false);
+	});
+
 	it("doesn't lint on a change before the first lint", async () => {
 		const { store, collect } = setup();
 		store.mainNoteChanged('Main/1-One.md');
@@ -294,6 +303,24 @@ describe('LintStore', () => {
 		expect(store.stale).toBe(true);
 	});
 
+	it('drops a lint in flight when a setting change schedules a re-lint, with Lint automatically off', async () => {
+		const { store, vault, held, holdCollects, collect } = setup({ autoLint: false });
+		await store.lint();
+		holdCollects(true);
+		const inFlight = store.lint();
+		await settle();
+		vault.notes = [note('1-One'), note('2-Two')];
+		store.settingsChanged();
+		holdCollects(false);
+		held[0]?.();
+		await inFlight;
+		expect(store.stale).toBe(false);
+		expect(store.run?.notes).toHaveLength(1);
+		await afterDebounce();
+		expect(collect).toHaveBeenCalledTimes(3);
+		expect(store.run?.notes).toHaveLength(2);
+	});
+
 	it('stops telling a listener once it unsubscribes', async () => {
 		const { store } = setup();
 		const listener = vi.fn();
@@ -310,5 +337,19 @@ describe('LintStore', () => {
 		store.dispose();
 		await afterDebounce();
 		expect(collect).toHaveBeenCalledTimes(1);
+	});
+
+	it("drops the first lint when disposed while it's in flight, so a change it missed doesn't re-lint", async () => {
+		const { store, held, holdCollects, collect, changes } = setup();
+		holdCollects(true);
+		const inFlight = store.lint();
+		await settle();
+		store.mainNoteChanged('Main/1-One.md');
+		store.dispose();
+		held[0]?.();
+		await inFlight;
+		await afterDebounce();
+		expect(collect).toHaveBeenCalledTimes(1);
+		expect(changes).not.toHaveBeenCalled();
 	});
 });

@@ -15,3 +15,4 @@ With the **Lint automatically** setting on (the default), the store lints once t
 
 - Every other lint feedback surface (markers, fixes, status bar) reads from the lint store, not a lint of its own.
 - The lint panel holds no lint state: it renders the store's run and re-renders when it changes.
+- A lint that finds the main notes folder missing wipes the store's run, so no surface reports lint issues for a folder that isn't there.
