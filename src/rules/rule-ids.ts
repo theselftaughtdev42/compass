@@ -24,7 +24,7 @@ export const LINT_RULE_SUMMARIES: Record<LintRuleId, string> = {
 	N1: "A main note's filename starts with a valid Folgezettel ID.",
 	N2: 'No two main notes share an ID.',
 	N3: "A note's predecessor exists, unless the predecessor is a bare root or the note is standalone.",
-	N4: 'A dotted branch only exists once the branch with one fewer dot exists, except in chain 0.',
+	N4: 'A dotted branch only exists once the first note of the branch with one fewer dot exists, except in chain 0.',
 	N6: 'Every note with a predecessor, outside chain 0, has a previous link.',
 	N7: "A note's previous link points to its predecessor, except in chain 0.",
 	N8: "A note's first heading is the title part of its filename.",

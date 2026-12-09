@@ -75,6 +75,8 @@ A segment at the largest value its length limit allows (R2) has no next note. Fo
 
 Appending a segment of the next type with its first value branches off a note: `3a` → `3a1`, `3a1` → `3a1a`.
 
+A branch is the whole line of thought: its first note, the notes after it and all their descendants. The `3a1` branch holds `3a1`, `3a2`, `3a2a` and so on.
+
 ### R8. Dotted branch
 
 Dots only ever mean "nth branch". A segment with *n* dots starts the (*n* + 1)th branch from the same parent:
@@ -87,7 +89,7 @@ Dots only ever mean "nth branch". A segment with *n* dots starts the (*n* + 1)th
 
 ### R9. Branch order
 
-The first note of a dotted branch (last segment has *n* > 0 dots and its first value) MUST only exist once the branch with *n* − 1 dots exists: `3a.1` requires `3a1`, and `3a..1` requires `3a.1`. Breaking this is a *skipped branch*.
+The first note of a dotted branch (last segment has *n* > 0 dots and its first value) MUST only exist once the first note of the branch with *n* − 1 dots exists: `3a.1` requires `3a1`, and `3a..1` requires `3a.1`. Other notes in that branch don't count: `3a.1` with `3a2` but no `3a1` still breaks it. Breaking this is a *skipped branch*.
 
 Later notes in a dotted branch (`3a.2`) have no such requirement; R10 covers them.
 
