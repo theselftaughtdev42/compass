@@ -15,11 +15,16 @@
 	margin-bottom: var(--size-4-2);
 }
 
+/* Section headings: clear but quiet, like the sidebar's own headings. */
 .compass-lint-section {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 	font-weight: var(--font-semibold);
-	padding-bottom: var(--size-4-1);
-	border-bottom: 1px solid var(--background-modifier-border);
-	margin: var(--size-4-4) 0 var(--size-4-2);
+	margin: var(--size-4-4) 0 var(--size-4-1);
+}
+
+.compass-lint-section + .compass-lint-hint {
+	margin-top: 0;
 }
 
 .compass-lint-hint {
@@ -28,43 +33,38 @@
 	margin-bottom: var(--size-4-2);
 }
 
-.compass-lint-group {
-	margin-bottom: var(--size-4-3);
+/* Long note names truncate in a group header, as in the file explorer. */
+.compass-lint-note .tree-item-inner {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.compass-lint-note {
-	font-weight: var(--font-semibold);
-}
-
-.compass-lint-issue {
-	display: flex;
-	align-items: baseline;
-	gap: var(--size-4-2);
-	padding-left: var(--size-4-3);
-}
-
-/* A marker in its own column, so wrapped text sits under the text, not at the row's start. */
-.compass-lint-issue::before {
-	content: '•';
-	color: var(--text-faint);
-}
-
-.compass-lint-issue + .compass-lint-issue {
-	margin-top: var(--size-4-1);
+/* Lint issue rows wrap rather than truncate, so the detail reads in a narrow sidebar. */
+.compass-lint-issue > .tree-item-self {
+	align-items: flex-start;
+	cursor: default;
 }
 
 .compass-lint-text {
 	flex: 1;
+	min-width: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
-.compass-lint-name {
-	font-weight: var(--font-semibold);
+.compass-lint-detail {
+	color: var(--text-muted);
 }
 
-.compass-lint-rule {
-	color: var(--text-faint);
+.compass-lint-rule.tree-item-flair {
+	color: var(--text-muted);
+	background-color: var(--background-modifier-hover);
 	font-family: var(--font-monospace);
 	font-size: var(--font-ui-smaller);
+	border-radius: var(--radius-s);
+	padding: 0 var(--size-4-1);
 }
 
 .compass-lint-missing {

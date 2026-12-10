@@ -232,22 +232,53 @@ export class CompassView extends ItemView {
 		this.contentEl.querySelector<HTMLElement>(`#${tabButtonId(id)}`)?.focus();
 	}
 
+	/**
+	 * Note groups as native tree items, like the file explorer's folders, so themes style them.
+	 * Each starts expanded; collapsing isn't saved, so the next render expands it again.
+	 */
 	private renderGroups(parent: HTMLElement, groups: NoteGroup[]): void {
 		for (const group of groups) {
-			const groupEl = parent.createDiv({ cls: 'compass-lint-group' });
-			this.addNoteLink(groupEl.createDiv({ cls: 'compass-lint-note' }), group);
+			const groupEl = parent.createDiv({ cls: 'tree-item compass-lint-group' });
+			const self = groupEl.createDiv({
+				cls: 'tree-item-self is-clickable mod-collapsible compass-lint-note',
+				attr: { role: 'button', tabindex: '0', 'aria-expanded': 'true' },
+			});
+			const chevron = self.createDiv({ cls: 'tree-item-icon collapse-icon' });
+			setIcon(chevron, 'right-triangle');
+			this.addNoteLink(self.createDiv({ cls: 'tree-item-inner' }), group);
+			addFlair(self, String(group.issues.length));
+			const children = groupEl.createDiv({ cls: 'tree-item-children' });
 			for (const issue of group.issues) {
-				const line = groupEl.createDiv({ cls: 'compass-lint-issue' });
-				const text = line.createSpan({ cls: 'compass-lint-text' });
-				text.createSpan({ cls: 'compass-lint-name', text: `${issue.name}:` });
+				const row = children.createDiv({ cls: 'tree-item compass-lint-issue' }).createDiv({ cls: 'tree-item-self' });
+				const text = row.createDiv({ cls: 'tree-item-inner compass-lint-text' });
+				text.createSpan({ cls: 'compass-lint-name', text: issue.name });
 				text.appendText(' ');
+				const detail = text.createSpan({ cls: 'compass-lint-detail' });
 				for (const part of issue.detailParts) {
-					if (typeof part === 'string') text.appendText(part);
-					else this.addNoteLink(text, part);
+					if (typeof part === 'string') detail.appendText(part);
+					else this.addNoteLink(detail, part);
 				}
-				const badge = line.createSpan({ cls: 'compass-lint-rule', text: issue.rule });
-				setTooltip(badge, issue.ruleSummary);
+				setTooltip(addFlair(row, issue.rule, 'compass-lint-rule'), issue.ruleSummary);
 			}
+
+			const toggle = () => {
+				const collapsed = !groupEl.hasClass('is-collapsed');
+				groupEl.toggleClass('is-collapsed', collapsed);
+				chevron.toggleClass('is-collapsed', collapsed);
+				children.toggle(!collapsed);
+				self.setAttr('aria-expanded', String(!collapsed));
+			};
+			// Not registerDomEvent: the row goes away on the next render, and its listeners with it.
+			self.addEventListener('click', (evt) => {
+				// The note link opens the note rather than collapsing its group.
+				if ((evt.target as HTMLElement).closest('a')) return;
+				toggle();
+			});
+			self.addEventListener('keydown', (evt) => {
+				if (evt.target !== self || (evt.key !== 'Enter' && evt.key !== ' ')) return;
+				evt.preventDefault();
+				toggle();
+			});
 		}
 	}
 
@@ -267,6 +298,13 @@ export class CompassView extends ItemView {
 			if (file) void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(file);
 		});
 	}
+}
+
+/** Text in a tree item's flair slot, at the right of its row. Returns the flair. */
+function addFlair(self: HTMLElement, text: string, cls?: string): HTMLElement {
+	const flair = self.createDiv({ cls: 'tree-item-flair-outer' }).createSpan({ cls: 'tree-item-flair', text });
+	if (cls) flair.addClass(cls);
+	return flair;
 }
 
 function tabButtonId(id: LintTabId): string {
