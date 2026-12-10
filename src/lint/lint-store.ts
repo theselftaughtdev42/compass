@@ -34,8 +34,7 @@ export interface LintStoreDeps {
 /**
  * Holds the latest lint run, which every lint surface shows. With **Lint automatically** on, it
  * lints once the workspace layout is ready, then re-lints after main note and setting changes.
- * With it off, it lints only when asked: a main note change marks the run stale, and a setting
- * change re-lints only once there has been a lint.
+ * With it off, it lints only when asked: a main note or setting change marks the run stale.
  */
 export class LintStore {
 	private latestRun: LintRun | null = null;
@@ -66,7 +65,7 @@ export class LintStore {
 		return this.deps.settings().autoLint;
 	}
 
-	/** Whether a main note changed since the run, with **Lint automatically** off. */
+	/** Whether a main note or setting changed since the run, with **Lint automatically** off. */
 	get stale(): boolean {
 		return this.isStale;
 	}
@@ -114,13 +113,28 @@ export class LintStore {
 	}
 
 	/**
-	 * Re-lints after a setting changed: with **Lint automatically** on, or once there has been a lint.
-	 * Pass `relint: false` for a setting the lint doesn't read; listeners are still told.
+	 * Re-lints after a setting changed with **Lint automatically** on, else marks the run stale.
+	 * Pass `affectsResults: false` for a setting the lint doesn't read; listeners are still told.
 	 */
-	settingsChanged({ relint = true }: { relint?: boolean } = {}): void {
-		if (relint) {
+	settingsChanged({ affectsResults = true }: { affectsResults?: boolean } = {}): void {
+		if (affectsResults) {
 			this.changes++;
-			if (this.autoLint || this.hasLinted()) this.schedule();
+			if (this.autoLint) this.schedule();
+			else this.markStale();
+		}
+		this.emit();
+	}
+
+	/**
+	 * Lints after **Lint automatically** is turned on. Turning it off cancels any queued re-lint and
+	 * marks the run that re-lint would have replaced stale; a current run stays current.
+	 */
+	autoLintChanged(): void {
+		if (this.autoLint) {
+			this.schedule();
+		} else if (this.timer !== null) {
+			this.cancel();
+			this.markStale();
 		}
 		this.emit();
 	}
@@ -140,12 +154,15 @@ export class LintStore {
 	/** Re-lints with **Lint automatically** on, else marks the run stale. Nothing before the first lint. */
 	private outOfDate(): void {
 		if (!this.hasLinted()) return;
-		if (this.autoLint) {
-			this.schedule();
-		} else if (this.latestRun && !this.isStale) {
-			this.isStale = true;
-			this.emit();
-		}
+		if (this.autoLint) this.schedule();
+		else if (this.markStale()) this.emit();
+	}
+
+	/** Marks the run stale, if there is one. Returns whether that changed anything. */
+	private markStale(): boolean {
+		if (!this.latestRun || this.isStale) return false;
+		this.isStale = true;
+		return true;
 	}
 
 	/** Lints once changes have stopped for {@link AUTO_LINT_MS}, dropping any lint in flight. */
