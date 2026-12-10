@@ -141,6 +141,7 @@ describe('buildReport', () => {
 			scopeName: 'All notes',
 			unsortable: [],
 			sorted: [],
+			issues: [],
 			issueCount: 0,
 			noteCount: 0,
 			summary: 'No lint issues',
@@ -196,6 +197,11 @@ describe('buildReport', () => {
 				1,
 				'1 lint issue',
 			]);
+		});
+
+		it("lists the note's issues without its group", () => {
+			const r = report(notes, scope('3b-B'));
+			expect(r.issues).toEqual(r.sorted[0]?.issues);
 		});
 
 		it('says "No lint issues" for a clean note in a folder with issues', () => {

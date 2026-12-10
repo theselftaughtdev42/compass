@@ -50,6 +50,8 @@ export interface LintReport {
 	unsortable: NoteGroup[];
 	/** Notes with a valid ID, in Dotted Folgezettel order (R11). */
 	sorted: NoteGroup[];
+	/** Every lint issue, in the order the groups list them: for a single-note scope, the note's. */
+	issues: ReportIssue[];
 	issueCount: number;
 	noteCount: number;
 	/** "N lint issues in M notes" (single-note scope: "N lint issues"), or "No lint issues". */
@@ -112,11 +114,13 @@ export function buildReport(
 					(path) => path !== scope.path && !hasValidId(nameOf(path)),
 				).length
 			: 0;
+	const sortedGroups = sorted.map((s) => s.group);
 	return {
 		scope,
 		scopeName,
 		unsortable,
-		sorted: sorted.map((s) => s.group),
+		sorted: sortedGroups,
+		issues: [...unsortable, ...sortedGroups].flatMap((group) => group.issues),
 		issueCount: issues.length,
 		noteCount: byPath.size,
 		summary,

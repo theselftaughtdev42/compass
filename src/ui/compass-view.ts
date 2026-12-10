@@ -1,7 +1,8 @@
-import { debounce, ItemView, Keymap, moment, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
+import { debounce, ItemView, Keymap, moment, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { LintTabId, panelState } from '../lint/panel-state';
-import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
+import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
+import { renderGroups, renderIssues } from './lint-tree';
 import { COMPASS_ICON } from '../utils/constants';
 
 export const COMPASS_VIEW_TYPE = 'compass';
@@ -142,18 +143,30 @@ export class CompassView extends ItemView {
 		const report = this.reportFor(view.run);
 
 		const header = panel.createDiv({ cls: 'compass-lint-header' });
-		if (report.scope.kind === 'note') header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
+		const { scope } = report;
+		if (scope.kind === 'note') {
+			this.addNoteLink(header.createDiv({ cls: 'compass-lint-scope' }), { path: scope.path, name: report.scopeName });
+		}
 		header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
 		if (report.elsewhereHint) header.createDiv({ cls: 'compass-lint-hint', text: report.elsewhereHint });
 		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
+
+		const addNoteLink = (parent: HTMLElement, note: NoteRef) => this.addNoteLink(parent, note);
+		// **This note** has one group, named in the header already: list its issues without a group header.
+		if (scope.kind === 'note') {
+			if (report.issues.length > 0) {
+				renderIssues(panel.createDiv({ cls: 'compass-lint-issues' }), report.issues, addNoteLink);
+			}
+			return;
+		}
 		const { unsortable, sorted, idFirstHint } = report;
 		if (unsortable.length > 0) {
 			panel.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
 			if (idFirstHint) panel.createDiv({ cls: 'compass-lint-hint', text: idFirstHint });
-			this.renderGroups(panel, unsortable);
+			renderGroups(panel, unsortable, addNoteLink);
 			if (sorted.length > 0) panel.createDiv({ cls: 'compass-lint-section', text: 'Notes with a valid ID' });
 		}
-		this.renderGroups(panel, sorted);
+		renderGroups(panel, sorted, addNoteLink);
 	}
 
 	/** Whether the active file is a main note from the run. */
@@ -230,25 +243,6 @@ export class CompassView extends ItemView {
 		this.selected = id;
 		this.render();
 		this.contentEl.querySelector<HTMLElement>(`#${tabButtonId(id)}`)?.focus();
-	}
-
-	private renderGroups(parent: HTMLElement, groups: NoteGroup[]): void {
-		for (const group of groups) {
-			const groupEl = parent.createDiv({ cls: 'compass-lint-group' });
-			this.addNoteLink(groupEl.createDiv({ cls: 'compass-lint-note' }), group);
-			for (const issue of group.issues) {
-				const line = groupEl.createDiv({ cls: 'compass-lint-issue' });
-				const text = line.createSpan({ cls: 'compass-lint-text' });
-				text.createSpan({ cls: 'compass-lint-name', text: `${issue.name}:` });
-				text.appendText(' ');
-				for (const part of issue.detailParts) {
-					if (typeof part === 'string') text.appendText(part);
-					else this.addNoteLink(text, part);
-				}
-				const badge = line.createSpan({ cls: 'compass-lint-rule', text: issue.rule });
-				setTooltip(badge, issue.ruleSummary);
-			}
-		}
 	}
 
 	/** The note's name, which opens it; greyed out and inert if the note no longer exists. */
