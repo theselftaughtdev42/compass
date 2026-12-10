@@ -1,7 +1,7 @@
-import { App, normalizePath, Platform, PluginSettingTab, Setting, SettingGroup, TFolder } from 'obsidian';
+import { App, normalizePath, Platform, PluginSettingTab, SettingDefinitionItem, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
-import type { LintOptions, TitleHeadingMode } from './rules/title-heading';
-import { FolderSuggest } from './ui/folder-suggest';
+import { TITLE_HEADING_MODES, type TitleHeadingMode } from './rules/title-heading';
+import type { CompassSettings } from './settings-defaults';
 import { renamedFolderPath } from './utils/folder-path';
 
 export { DEFAULT_SETTINGS } from './settings-defaults';
@@ -34,117 +34,89 @@ export class CompassSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
-	display(): void {
-		const { containerEl } = this;
-		containerEl.empty();
-		this.displayCoreSettings(containerEl);
-		this.displayOptionalChecks(containerEl);
-	}
-
-	private displayCoreSettings(containerEl: HTMLElement): void {
-		/** Shown only while **Lint automatically** is on; hiding it keeps its value. Never on mobile, which has no status bar. */
-		let statusBarSetting: Setting | null = null;
-		const group = new SettingGroup(containerEl)
-			.addSetting((setting) => {
-				setting
-					.setName('Main notes folder')
-					.setDesc('Folder that holds your main notes. Leave empty to use the vault root.')
-					.addText((text) => {
-						text
-							.setPlaceholder('main')
-							.setValue(this.plugin.settings.mainNotesFolder)
-							.onChange(async (value) => {
-								this.plugin.settings.mainNotesFolder = normalizeFolderPath(value);
-								await this.plugin.saveSettings();
-							});
-						new FolderSuggest(this.app, text.inputEl);
-					});
-			})
-			.addSetting((setting) => {
-				setting
-					.setName('Lint automatically')
-					.setDesc('Lint main notes when Obsidian starts, and again when a main note or setting changes. Turn off to lint only when you ask.')
-					.addToggle((toggle) =>
-						toggle.setValue(this.plugin.settings.autoLint).onChange(async (value) => {
-							await this.plugin.setAutoLint(value);
-							statusBarSetting?.settingEl.toggle(value);
-						}),
-					);
-			});
-
-		if (Platform.isMobile) return;
-		group.addSetting((setting) => {
-			statusBarSetting = setting;
-			setting
-				.setName('Show in status bar')
-				.setDesc("Show the vault's lint issue count in the status bar. Select it to open the Compass panel.")
-				.addToggle((toggle) =>
-					toggle.setValue(this.plugin.settings.showInStatusBar).onChange(async (value) => {
-						this.plugin.settings.showInStatusBar = value;
-						await this.plugin.saveSettings({ affectsResults: false });
-					}),
-				);
-			setting.settingEl.toggle(this.plugin.settings.autoLint);
-		});
-	}
-
-	/** Optional lint checks: off unless the user turns them on, separate from the Dotted Folgezettel ID rules. */
-	private displayOptionalChecks(containerEl: HTMLElement): void {
+	getSettingDefinitions(): SettingDefinitionItem<keyof CompassSettings>[] {
 		const settings = this.plugin.settings;
-		/** Title heading's sub-settings, shown only while it isn't off. */
-		const titleHeadingSettings: Setting[] = [];
-		const showTitleHeadingSettings = () => {
-			for (const setting of titleHeadingSettings) setting.settingEl.toggle(settings.titleHeading !== 'off');
-		};
-		new SettingGroup(containerEl)
-			.setHeading('Optional lint checks')
-			.addSetting((setting) => {
-				setting
-					.setName('Title heading')
-					.setDesc(
-						"Check that a main note's heading matches the title in its filename (O1). If present: skip notes with no heading. Required: every titled note needs one.",
-					)
-					.addDropdown((dropdown) =>
-						dropdown
-							.addOptions(TITLE_HEADING_LABELS)
-							.setValue(settings.titleHeading)
-							.onChange(async (value) => {
-								await this.saveLintOption('titleHeading', value as TitleHeadingMode);
-								showTitleHeadingSettings();
-							}),
-					);
-			})
-			.addSetting((setting) => {
-				titleHeadingSettings.push(setting);
-				setting
-					.setName('Only count # headings')
-					.setDesc('Ignore a first heading of ## or lower. Turn off to count a first heading of any level.')
-					.addToggle((toggle) =>
-						toggle
-							.setValue(settings.onlyCountH1Headings)
-							.onChange((value) => this.saveLintOption('onlyCountH1Headings', value)),
-					);
-			})
-			.addSetting((setting) => {
-				titleHeadingSettings.push(setting);
-				setting
-					.setName('Allow ID in heading')
-					.setDesc("Don't flag a heading that includes the note's ID.")
-					.addToggle((toggle) =>
-						toggle
-							.setValue(settings.allowIdInHeading)
-							.onChange((value) => this.saveLintOption('allowIdInHeading', value)),
-					);
-			});
-		showTitleHeadingSettings();
+		return [
+			{
+				type: 'group',
+				items: [
+					{
+						name: 'Main notes folder',
+						desc: 'Folder that holds your main notes. Leave empty to use the vault root.',
+						control: { type: 'folder', key: 'mainNotesFolder', placeholder: 'main' },
+					},
+					{
+						name: 'Lint automatically',
+						desc: 'Lint main notes when Obsidian starts, and again when a main note or setting changes. Turn off to lint only when you ask.',
+						control: { type: 'toggle', key: 'autoLint' },
+					},
+					// Left out on mobile, which has no status bar, so settings search can't find it there either.
+					...(Platform.isMobile
+						? []
+						: [
+								{
+									name: 'Show in status bar',
+									desc: "Show the vault's lint issue count in the status bar. Select it to open the Compass panel.",
+									control: { type: 'toggle', key: 'showInStatusBar' },
+									// Hiding it keeps its value.
+									visible: () => settings.autoLint,
+								} satisfies SettingDefinitionItem<keyof CompassSettings>,
+							]),
+				],
+			},
+			{
+				// Optional lint checks: off unless the user turns them on, separate from the Dotted Folgezettel ID rules.
+				type: 'group',
+				heading: 'Optional lint checks',
+				items: [
+					{
+						name: 'Title heading',
+						desc: "Check that a main note's heading matches the title in its filename (O1). If present: skip notes with no heading. Required: every titled note needs one.",
+						control: { type: 'dropdown', key: 'titleHeading', options: TITLE_HEADING_LABELS },
+					},
+					{
+						name: 'Only count # headings',
+						desc: 'Ignore a first heading of ## or lower. Turn off to count a first heading of any level.',
+						control: { type: 'toggle', key: 'onlyCountH1Headings' },
+						visible: () => settings.titleHeading !== 'off',
+					},
+					{
+						name: 'Allow ID in heading',
+						desc: "Don't flag a heading that includes the note's ID.",
+						control: { type: 'toggle', key: 'allowIdInHeading' },
+						visible: () => settings.titleHeading !== 'off',
+					},
+				],
+			},
+		];
 	}
 
-	/** Saves one lint option. */
-	private async saveLintOption<K extends keyof LintOptions>(key: K, value: LintOptions[K]): Promise<void> {
-		const options: LintOptions = this.plugin.settings;
-		options[key] = value;
-		await this.plugin.saveSettings();
+	/** Saves a changed control's value through the save path its setting needs. Ignores a value of the wrong type. */
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		if (!isSettingKey(key)) return;
+		const parsed = CONTROL_VALUE_PARSERS[key](value);
+		if (parsed === undefined) return;
+		await this.plugin.setSetting(key, parsed);
+		this.refreshDomState();
 	}
+}
+
+type ControlValueParsers = { [K in keyof CompassSettings]: (value: unknown) => CompassSettings[K] | undefined };
+
+const asBoolean = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
+
+/** Turns a control's value into its setting's value, or `undefined` if it is the wrong type. One per setting. */
+const CONTROL_VALUE_PARSERS: ControlValueParsers = {
+	mainNotesFolder: (value) => (typeof value === 'string' ? normalizeFolderPath(value) : undefined),
+	autoLint: asBoolean,
+	showInStatusBar: asBoolean,
+	titleHeading: (value) => (TITLE_HEADING_MODES.includes(value as TitleHeadingMode) ? (value as TitleHeadingMode) : undefined),
+	onlyCountH1Headings: asBoolean,
+	allowIdInHeading: asBoolean,
+};
+
+function isSettingKey(key: string): key is keyof CompassSettings {
+	return Object.prototype.hasOwnProperty.call(CONTROL_VALUE_PARSERS, key);
 }
 
 const TITLE_HEADING_LABELS: Record<TitleHeadingMode, string> = {
