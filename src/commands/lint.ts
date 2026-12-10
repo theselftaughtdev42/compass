@@ -1,9 +1,10 @@
 import { TAbstractFile, TFile, WorkspaceLeaf, WorkspaceMobileDrawer, WorkspaceSidedock } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
+import { LintTabId } from '../lint/panel-state';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
-import { COMPASS_VIEW_TYPE, LintTabId, CompassView } from '../ui/compass-view';
+import { COMPASS_VIEW_TYPE, CompassView } from '../ui/compass-view';
 import { COMPASS_ICON } from '../utils/constants';
 
 /** Sets up the lint store, the Compass panel and the lint commands. Returns the store. */

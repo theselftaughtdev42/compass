@@ -1,12 +1,10 @@
 import { debounce, ItemView, Keymap, moment, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
+import { LintTabId, panelState } from '../lint/panel-state';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
 import { COMPASS_ICON } from '../utils/constants';
 
 export const COMPASS_VIEW_TYPE = 'compass';
-
-/** A Compass panel tab, named after the scope kind it shows. */
-export type LintTabId = LintScope['kind'];
 
 const TABS: { id: LintTabId; label: string }[] = [
 	{ id: 'note', label: 'This note' },
@@ -113,32 +111,36 @@ export class CompassView extends ItemView {
 			cls: 'compass-lint-panel',
 			attr: { role: 'tabpanel', id: panelId(this.selected), 'aria-labelledby': tabButtonId(this.selected) },
 		});
-		const { run, missingFolder, stale } = this.store;
-		if (missingFolder !== null) {
-			const message = panel.createDiv({ cls: 'compass-lint-empty' });
-			setIcon(message.createSpan({ cls: 'compass-lint-warning-icon' }), 'alert-triangle');
-			message.appendText(`Main notes folder not found: "${missingFolder}"`);
-			this.addLintButton(panel, 'Re-run');
-			return;
-		}
-		if (!run) {
-			// With Lint automatically on, the first lint is on its way.
-			if (this.store.autoLint) {
-				panel.createDiv({ cls: 'compass-lint-empty', text: 'Linting…' });
+		const { view, showStale } = panelState({
+			store: this.store,
+			autoLint: this.store.autoLint,
+			tab: this.selected,
+			mainNoteActive: this.mainNoteActive(),
+		});
+		switch (view.kind) {
+			case 'missing-folder': {
+				const message = panel.createDiv({ cls: 'compass-lint-empty' });
+				setIcon(message.createSpan({ cls: 'compass-lint-warning-icon' }), 'alert-triangle');
+				message.appendText(`Main notes folder not found: "${view.folder}"`);
+				this.addLintButton(panel, 'Re-run');
 				return;
 			}
-			panel.createDiv({ cls: 'compass-lint-empty', text: 'Not run yet' });
-			this.addLintButton(panel, 'Run lint');
-			return;
+			case 'linting':
+				panel.createDiv({ cls: 'compass-lint-empty', text: 'Linting…' });
+				return;
+			case 'not-run':
+				panel.createDiv({ cls: 'compass-lint-empty', text: 'Not run yet' });
+				this.addLintButton(panel, 'Run lint');
+				return;
 		}
 
-		if (stale) {
+		if (showStale) {
 			const banner = panel.createDiv({ cls: 'compass-lint-stale' });
 			banner.createSpan({ text: 'Results may be out of date' });
 			this.addLintButton(banner, 'Re-run');
 		}
 
-		const report = this.reportFor(this.selected);
+		const report = view.kind === 'results' ? this.reportFor(this.selected) : null;
 		if (!report) {
 			this.renderNoNote(panel);
 			return;
@@ -148,7 +150,7 @@ export class CompassView extends ItemView {
 		if (report.scope.kind === 'note') header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
 		header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
 		if (report.elsewhereHint) header.createDiv({ cls: 'compass-lint-hint', text: report.elsewhereHint });
-		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(new Date(run.ranAt))}` });
+		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
 		const { unsortable, sorted, idFirstHint } = report;
 		if (unsortable.length > 0) {
 			panel.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
@@ -157,6 +159,12 @@ export class CompassView extends ItemView {
 			if (sorted.length > 0) panel.createDiv({ cls: 'compass-lint-section', text: 'Notes with a valid ID' });
 		}
 		this.renderGroups(panel, sorted);
+	}
+
+	/** Whether the active file is a main note from the run. */
+	private mainNoteActive(): boolean {
+		const path = this.notePath;
+		return path !== null && (this.store.run?.notes.some((note) => note.path === path) ?? false);
 	}
 
 	/** **This note** without a note from the run: none active yet, or one the run didn't lint. */
