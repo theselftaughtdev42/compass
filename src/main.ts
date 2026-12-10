@@ -34,6 +34,7 @@ export default class CompassPlugin extends Plugin {
 		this.settings.mainNotesFolder =
 			typeof folder === 'string' ? normalizeFolderPath(folder) : DEFAULT_SETTINGS.mainNotesFolder;
 		this.settings.autoLint = this.settings.autoLint !== false;
+		this.settings.showInStatusBar = this.settings.showInStatusBar !== false;
 		Object.assign(this.settings, lintOptionsFrom(this.settings));
 	}
 

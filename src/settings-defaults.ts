@@ -6,6 +6,8 @@ export interface CompassSettings {
 	mainNotesFolder: string;
 	/** Lint once the workspace is ready and after main note and setting changes, instead of only when asked. */
 	autoLint: boolean;
+	/** Show the vault's lint issue count in the status bar, on desktop while **Lint automatically** is on. */
+	showInStatusBar: boolean;
 	/** How the optional title heading check runs (O1). */
 	titleHeading: TitleHeadingMode;
 	/** Count a main note's first heading only if it is a `#` heading (O1). */
@@ -17,6 +19,7 @@ export interface CompassSettings {
 export const DEFAULT_SETTINGS: CompassSettings = {
 	mainNotesFolder: '',
 	autoLint: true,
+	showInStatusBar: true,
 	titleHeading: 'off',
 	onlyCountH1Headings: true,
 	allowIdInHeading: false,

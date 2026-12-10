@@ -1,4 +1,4 @@
-import { App, normalizePath, PluginSettingTab, SettingGroup, TFolder } from 'obsidian';
+import { App, normalizePath, Platform, PluginSettingTab, SettingGroup, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
 import type { LintOptions, TitleHeadingMode } from './rules/title-heading';
 import { FolderSuggest } from './ui/folder-suggest';
@@ -42,7 +42,7 @@ export class CompassSettingTab extends PluginSettingTab {
 	}
 
 	private displayCoreSettings(containerEl: HTMLElement): void {
-		new SettingGroup(containerEl)
+		const group = new SettingGroup(containerEl)
 			.addSetting((setting) => {
 				setting
 					.setName('Main notes folder')
@@ -66,9 +66,24 @@ export class CompassSettingTab extends PluginSettingTab {
 						toggle.setValue(this.plugin.settings.autoLint).onChange(async (value) => {
 							this.plugin.settings.autoLint = value;
 							await this.plugin.saveSettings();
+							this.display();
 						}),
 					);
 			});
+
+		// Mobile has no status bar. Turning **Lint automatically** off hides this but keeps its value.
+		if (Platform.isMobile || !this.plugin.settings.autoLint) return;
+		group.addSetting((setting) => {
+			setting
+				.setName('Show in status bar')
+				.setDesc("Show the vault's lint issue count in the status bar. Select it to open the Compass panel.")
+				.addToggle((toggle) =>
+					toggle.setValue(this.plugin.settings.showInStatusBar).onChange(async (value) => {
+						this.plugin.settings.showInStatusBar = value;
+						await this.plugin.saveSettings();
+					}),
+				);
+		});
 	}
 
 	/** Optional lint checks: off unless the user turns them on, separate from the Dotted Folgezettel ID rules. */
