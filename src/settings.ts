@@ -1,6 +1,6 @@
 import { App, normalizePath, Platform, PluginSettingTab, SettingDefinitionItem, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
-import type { LintOptions, TitleHeadingMode } from './rules/title-heading';
+import { type LintOptions, TITLE_HEADING_MODES, type TitleHeadingMode } from './rules/title-heading';
 import { renamedFolderPath } from './utils/folder-path';
 
 export { DEFAULT_SETTINGS } from './settings-defaults';
@@ -50,13 +50,18 @@ export class CompassSettingTab extends PluginSettingTab {
 						desc: 'Lint main notes when Obsidian starts, and again when a main note or setting changes. Turn off to lint only when you ask.',
 						control: { type: 'toggle', key: 'autoLint' },
 					},
-					{
-						name: 'Show in status bar',
-						desc: "Show the vault's lint issue count in the status bar. Select it to open the Compass panel.",
-						control: { type: 'toggle', key: 'showInStatusBar' },
-						// Hiding it keeps its value. Never on mobile, which has no status bar.
-						visible: () => !Platform.isMobile && settings.autoLint,
-					},
+					// Left out on mobile, which has no status bar, so settings search can't find it there either.
+					...(Platform.isMobile
+						? []
+						: [
+								{
+									name: 'Show in status bar',
+									desc: "Show the vault's lint issue count in the status bar. Select it to open the Compass panel.",
+									control: { type: 'toggle', key: 'showInStatusBar' },
+									// Hiding it keeps its value.
+									visible: () => settings.autoLint,
+								} satisfies SettingDefinitionItem<keyof CompassSettings>,
+							]),
 				],
 			},
 			{
@@ -86,27 +91,37 @@ export class CompassSettingTab extends PluginSettingTab {
 		];
 	}
 
+	/** Saves a changed control's value through the save path its setting needs. Ignores a value of the wrong type. */
 	async setControlValue(key: string, value: unknown): Promise<void> {
-		const settings = this.plugin.settings;
-		switch (key as keyof CompassSettings) {
+		const settingKey = key as keyof CompassSettings;
+		switch (settingKey) {
 			case 'mainNotesFolder':
-				settings.mainNotesFolder = normalizeFolderPath(value as string);
+				if (typeof value !== 'string') return;
+				this.plugin.settings.mainNotesFolder = normalizeFolderPath(value);
 				await this.plugin.saveSettings();
 				break;
 			case 'autoLint':
-				await this.plugin.setAutoLint(value as boolean);
+				if (typeof value !== 'boolean') return;
+				await this.plugin.setAutoLint(value);
 				break;
 			case 'showInStatusBar':
-				settings.showInStatusBar = value as boolean;
+				if (typeof value !== 'boolean') return;
+				this.plugin.settings.showInStatusBar = value;
 				await this.plugin.saveSettings({ affectsResults: false });
 				break;
 			case 'titleHeading':
-				await this.saveLintOption('titleHeading', value as TitleHeadingMode);
+				if (!isTitleHeadingMode(value)) return;
+				await this.saveLintOption('titleHeading', value);
 				break;
 			case 'onlyCountH1Headings':
 			case 'allowIdInHeading':
-				await this.saveLintOption(key as 'onlyCountH1Headings' | 'allowIdInHeading', value as boolean);
+				if (typeof value !== 'boolean') return;
+				await this.saveLintOption(settingKey, value);
 				break;
+			default: {
+				const unhandled: never = settingKey;
+				throw new Error(`Compass: no save path for setting "${String(unhandled)}"`);
+			}
 		}
 		this.refreshDomState();
 	}
@@ -117,6 +132,10 @@ export class CompassSettingTab extends PluginSettingTab {
 		options[key] = value;
 		await this.plugin.saveSettings();
 	}
+}
+
+function isTitleHeadingMode(value: unknown): value is TitleHeadingMode {
+	return TITLE_HEADING_MODES.includes(value as TitleHeadingMode);
 }
 
 const TITLE_HEADING_LABELS: Record<TitleHeadingMode, string> = {
