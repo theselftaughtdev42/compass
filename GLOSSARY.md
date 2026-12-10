@@ -17,7 +17,7 @@ A main note in chain 0. It has no wider context yet, so it has no place in a seq
 ## Dotted Folgezettel IDs
 
 **Dotted Folgezettel**:
-The ID notation Compass checks: a flavour of Folgezettel in which dots mark additional branches off the same parent (`3a.1`), so a note can branch more than once without renumbering.
+The ID notation Compass checks: a flavour of Folgezettel in which dots mark additional branches off the same parent (`3a.1`), so a note can start more than one separate branch.
 _Avoid_: Folgezettel, dot-notation Folgezettel
 
 **Dotted Folgezettel ID**:

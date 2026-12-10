@@ -2,7 +2,7 @@
 
 Status: draft.
 
-Dotted Folgezettel is a flavour of classic Folgezettel. Classic IDs alternate numbers and letters (`3a1b`) and can only grow one branch off each note; Dotted Folgezettel adds dots so a note can have more branches (`3a1` is the first branch off `3a`, `3a.1` the second) without renumbering.
+Dotted Folgezettel is a flavour of classic Folgezettel. Classic IDs alternate numbers and letters (`3a1b`): adding a segment starts a branch (`3a` → `3a1`) and incrementing it continues that branch (`3a2`). A second, separate line of thought off `3a` has nowhere of its own to go. Dotted Folgezettel adds dots to give it one (`3a.1`), so each branch keeps its own sequence.
 
 This is the source of truth for the syntax and sequence rules of Dotted Folgezettel IDs (R1–R11) and for the note rules that lint checks main notes against (N1–N7) and the optional checks a user can turn on (O1). Terms follow `GLOSSARY.md`. Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. A lint example's note has its title as its `#` heading unless it gives one (`null` for no heading, `headingLevel` for a lower heading), and uses the default settings unless it gives `options`. If you change a rule, update both files.
 
