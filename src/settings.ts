@@ -1,4 +1,4 @@
-import { App, normalizePath, PluginSettingTab, SettingGroup, TFolder } from 'obsidian';
+import { App, normalizePath, Platform, PluginSettingTab, Setting, SettingGroup, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
 import type { LintOptions, TitleHeadingMode } from './rules/title-heading';
 import { FolderSuggest } from './ui/folder-suggest';
@@ -42,7 +42,9 @@ export class CompassSettingTab extends PluginSettingTab {
 	}
 
 	private displayCoreSettings(containerEl: HTMLElement): void {
-		new SettingGroup(containerEl)
+		/** Shown only while **Lint automatically** is on; hiding it keeps its value. Never on mobile, which has no status bar. */
+		let statusBarSetting: Setting | null = null;
+		const group = new SettingGroup(containerEl)
 			.addSetting((setting) => {
 				setting
 					.setName('Main notes folder')
@@ -66,35 +68,55 @@ export class CompassSettingTab extends PluginSettingTab {
 						toggle.setValue(this.plugin.settings.autoLint).onChange(async (value) => {
 							this.plugin.settings.autoLint = value;
 							await this.plugin.saveSettings();
+							statusBarSetting?.settingEl.toggle(value);
 						}),
 					);
 			});
+
+		if (Platform.isMobile) return;
+		group.addSetting((setting) => {
+			statusBarSetting = setting;
+			setting
+				.setName('Show in status bar')
+				.setDesc("Show the vault's lint issue count in the status bar. Select it to open the Compass panel.")
+				.addToggle((toggle) =>
+					toggle.setValue(this.plugin.settings.showInStatusBar).onChange(async (value) => {
+						this.plugin.settings.showInStatusBar = value;
+						await this.plugin.saveSettings({ relint: false });
+					}),
+				);
+			setting.settingEl.toggle(this.plugin.settings.autoLint);
+		});
 	}
 
 	/** Optional lint checks: off unless the user turns them on, separate from the Dotted Folgezettel ID rules. */
 	private displayOptionalChecks(containerEl: HTMLElement): void {
 		const settings = this.plugin.settings;
-		const group = new SettingGroup(containerEl).setHeading('Optional lint checks').addSetting((setting) => {
-			setting
-				.setName('Title heading')
-				.setDesc(
-					"Check that a main note's heading matches the title in its filename (O1). If present: skip notes with no heading. Required: every titled note needs one.",
-				)
-				.addDropdown((dropdown) =>
-					dropdown
-						.addOptions(TITLE_HEADING_LABELS)
-						.setValue(settings.titleHeading)
-						.onChange(async (value) => {
-							await this.saveLintOption('titleHeading', value as TitleHeadingMode);
-							this.display();
-						}),
-				);
-		});
-
-		if (settings.titleHeading === 'off') return;
-
-		group
+		/** Title heading's sub-settings, shown only while it isn't off. */
+		const titleHeadingSettings: Setting[] = [];
+		const showTitleHeadingSettings = () => {
+			for (const setting of titleHeadingSettings) setting.settingEl.toggle(settings.titleHeading !== 'off');
+		};
+		new SettingGroup(containerEl)
+			.setHeading('Optional lint checks')
 			.addSetting((setting) => {
+				setting
+					.setName('Title heading')
+					.setDesc(
+						"Check that a main note's heading matches the title in its filename (O1). If present: skip notes with no heading. Required: every titled note needs one.",
+					)
+					.addDropdown((dropdown) =>
+						dropdown
+							.addOptions(TITLE_HEADING_LABELS)
+							.setValue(settings.titleHeading)
+							.onChange(async (value) => {
+								await this.saveLintOption('titleHeading', value as TitleHeadingMode);
+								showTitleHeadingSettings();
+							}),
+					);
+			})
+			.addSetting((setting) => {
+				titleHeadingSettings.push(setting);
 				setting
 					.setName('Only count # headings')
 					.setDesc('Ignore a first heading of ## or lower. Turn off to count a first heading of any level.')
@@ -105,6 +127,7 @@ export class CompassSettingTab extends PluginSettingTab {
 					);
 			})
 			.addSetting((setting) => {
+				titleHeadingSettings.push(setting);
 				setting
 					.setName('Allow ID in heading')
 					.setDesc("Don't flag a heading that includes the note's ID.")
@@ -114,6 +137,7 @@ export class CompassSettingTab extends PluginSettingTab {
 							.onChange((value) => this.saveLintOption('allowIdInHeading', value)),
 					);
 			});
+		showTitleHeadingSettings();
 	}
 
 	/** Saves one lint option. */

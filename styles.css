@@ -200,3 +200,19 @@
 	background-color: var(--text-warning);
 	box-shadow: 0 0 0 var(--size-2-1) var(--background-secondary);
 }
+
+/* The status bar item: the Compass icon and the vault's lint issue count. */
+.compass-status-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+}
+
+.compass-status-bar-icon {
+	display: flex;
+	--icon-size: var(--icon-xs);
+}
+
+.compass-status-bar.compass-hidden {
+	display: none;
+}

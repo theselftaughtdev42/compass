@@ -113,10 +113,15 @@ export class LintStore {
 		this.outOfDate();
 	}
 
-	/** Re-lints after a setting changed: with **Lint automatically** on, or once there has been a lint. */
-	settingsChanged(): void {
-		this.changes++;
-		if (this.autoLint || this.hasLinted()) this.schedule();
+	/**
+	 * Re-lints after a setting changed: with **Lint automatically** on, or once there has been a lint.
+	 * Pass `relint: false` for a setting the lint doesn't read; listeners are still told.
+	 */
+	settingsChanged({ relint = true }: { relint?: boolean } = {}): void {
+		if (relint) {
+			this.changes++;
+			if (this.autoLint || this.hasLinted()) this.schedule();
+		}
 		this.emit();
 	}
 

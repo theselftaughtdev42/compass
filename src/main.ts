@@ -34,12 +34,13 @@ export default class CompassPlugin extends Plugin {
 		this.settings.mainNotesFolder =
 			typeof folder === 'string' ? normalizeFolderPath(folder) : DEFAULT_SETTINGS.mainNotesFolder;
 		this.settings.autoLint = this.settings.autoLint !== false;
+		this.settings.showInStatusBar = this.settings.showInStatusBar !== false;
 		Object.assign(this.settings, lintOptionsFrom(this.settings));
 	}
 
-	/** Saves settings and lets the lint store re-lint. */
-	async saveSettings() {
+	/** Saves settings and lets the lint store re-lint; pass `relint: false` for a setting the lint doesn't read. */
+	async saveSettings({ relint = true }: { relint?: boolean } = {}) {
 		await this.saveData(this.settings);
-		this.lintStore.settingsChanged();
+		this.lintStore.settingsChanged({ relint });
 	}
 }

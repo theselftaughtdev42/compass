@@ -1,10 +1,11 @@
-import { TAbstractFile, TFile, WorkspaceLeaf, WorkspaceMobileDrawer, WorkspaceSidedock } from 'obsidian';
+import { Platform, TAbstractFile, TFile, WorkspaceLeaf, WorkspaceMobileDrawer, WorkspaceSidedock } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { LintTabId } from '../lint/panel-state';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
 import { COMPASS_VIEW_TYPE, CompassView } from '../ui/compass-view';
+import { addStatusBarItem } from '../ui/status-bar';
 import { COMPASS_ICON } from '../utils/constants';
 
 /** Sets up the lint store, the Compass panel and the lint commands. Returns the store. */
@@ -44,6 +45,7 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		callback: () => void toggleCompassPanel(plugin),
 	});
 	plugin.addRibbonIcon(COMPASS_ICON, 'Toggle Compass panel', () => void toggleCompassPanel(plugin));
+	if (!Platform.isMobile) addStatusBarItem(plugin, store, () => showPanelTab(plugin, 'all'));
 	return store;
 }
 
@@ -63,6 +65,11 @@ function watchMainNotes(plugin: CompassPlugin, store: LintStore): void {
 /** Lints fresh, then reveals the Compass panel on `tab`. */
 async function lintAndShow(plugin: CompassPlugin, store: LintStore, tab: LintTabId): Promise<void> {
 	await store.lint();
+	await showPanelTab(plugin, tab);
+}
+
+/** Reveals the Compass panel on `tab`, without linting. */
+async function showPanelTab(plugin: CompassPlugin, tab: LintTabId): Promise<void> {
 	const view = await openCompassPanel(plugin);
 	view?.selectTab(tab);
 }
