@@ -1,6 +1,6 @@
 /**
  * The optional title heading check (O1) and the lint options that set it up.
- * Source of truth: docs/spec/folgezettel-ids.md (optional check O1).
+ * Source of truth: docs/spec/dotted-folgezettel-ids.md (optional check O1).
  */
 
 export interface NoteHeading {

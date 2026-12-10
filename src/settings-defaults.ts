@@ -2,7 +2,7 @@
 import { LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from './rules/title-heading';
 
 export interface CompassSettings {
-	/** Vault-relative folder containing main notes (those with Folgezettel IDs). Empty = vault root. */
+	/** Vault-relative folder containing main notes (those with Dotted Folgezettel IDs). Empty = vault root. */
 	mainNotesFolder: string;
 	/** Lint once the workspace is ready and after main note and setting changes, instead of only when asked. */
 	autoLint: boolean;

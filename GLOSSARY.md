@@ -1,11 +1,11 @@
 # Compass
 
-Compass helps keep a Folgezettel Zettelkasten in Obsidian in order: every main note has a place in a sequence, and that sequence follows fixed rules.
+Compass helps keep a Dotted Folgezettel Zettelkasten in Obsidian in order: every main note has a place in a sequence, and that sequence follows fixed rules.
 
 ## Notes
 
 **Main note**:
-A fully formed note in the main notes folder. Every main note must carry a Folgezettel ID; notes outside the folder are never main notes, whatever their filename.
+A fully formed note in the main notes folder. Every main note must carry a Dotted Folgezettel ID; notes outside the folder are never main notes, whatever their filename.
 _Avoid_: Zettel, permanent note
 
 **Topic head note**:
@@ -14,17 +14,21 @@ An optional main note whose ID is a bare root (e.g. `3`). It introduces a chain.
 **Standalone note**:
 A main note in chain 0. It has no wider context yet, so it has no place in a sequence: it never needs a predecessor or a previous link, and any it has are left unchecked. Its ID and previous link start to count once it moves into a chain.
 
-## Folgezettel IDs
+## Dotted Folgezettel IDs
 
-**Folgezettel ID**:
+**Dotted Folgezettel**:
+The ID notation Compass checks: a flavour of Folgezettel in which dots mark additional branches off the same parent (`3a.1`), so a note can branch more than once without renumbering.
+_Avoid_: Folgezettel, dot-notation Folgezettel
+
+**Dotted Folgezettel ID**:
 The identifier that fixes a main note's position in the sequence, e.g. `3a.1b`.
-_Avoid_: Zettel ID, note number, ID number
+_Avoid_: Folgezettel ID, Zettel ID, note number, ID number
 
 **Segment**:
-One run of letters or digits inside a Folgezettel ID. After the root, segments alternate between letters and numbers. A letter segment may hold several letters (`za` is one segment).
+One run of letters or digits inside a Dotted Folgezettel ID. After the root, segments alternate between letters and numbers. A letter segment may hold several letters (`za` is one segment).
 
 **Root**:
-The first segment of a Folgezettel ID, always a number. It names the chain.
+The first segment of a Dotted Folgezettel ID, always a number. It names the chain.
 
 **Chain**:
 All main notes whose IDs share the same root.
@@ -76,13 +80,13 @@ _Avoid_: Error, violation, sequence problem
 A dotted branch whose branch with one fewer dot has no first note (e.g. `3a.1` with no `3a1`, even if `3a2` exists).
 
 **Duplicate ID**:
-Two or more main notes sharing the same Folgezettel ID.
+Two or more main notes sharing the same Dotted Folgezettel ID.
 
 **Previous link mismatch**:
 A previous link that points somewhere other than the note's predecessor, including a note that has a previous link but no predecessor. A standalone note's previous link is never a mismatch.
 
 **Missing ID**:
-A main note whose filename carries no Folgezettel ID: it doesn't start with a digit.
+A main note whose filename carries no Dotted Folgezettel ID: it doesn't start with a digit.
 
 **Missing previous link**:
 A main note with a predecessor but no previous link. An unquoted `previous: [[3a-Title]]` is not a link. Excused: a standalone note, and a note whose predecessor is a topic head note that doesn't exist (`3a` or `3.a` with no `3`).
@@ -91,7 +95,7 @@ A main note with a predecessor but no previous link. An unquoted `previous: [[3a
 A main note whose heading differs from the title part of its filename. Only checked when the optional **Title heading** check (O1) is on. Its heading is its first heading, and with **Only count # headings** on only if that is a `#` heading. A note with a title but no heading is a title mismatch when **Title heading** is **Required**, but not when it is **If present**. A heading that still includes the ID (`# 3a-Title`) is a title mismatch unless **Allow ID in heading** is on. A note with no title (`3a`) passes only with no heading.
 
 **Malformed ID**:
-A Folgezettel ID that breaks the ID syntax rules (e.g. two letter segments in a row, uppercase letters). Any filename starting with a digit is taken to carry an ID, so `3A` and `03-Title` are malformed, not missing.
+A Dotted Folgezettel ID that breaks the ID syntax rules (e.g. two letter segments in a row, uppercase letters). Any filename starting with a digit is taken to carry an ID, so `3A` and `03-Title` are malformed, not missing.
 _Avoid_: Invalid ID, bad ID
 
 **Orphan**:

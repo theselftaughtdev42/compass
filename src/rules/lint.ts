@@ -1,17 +1,17 @@
 /**
  * Lint checks for main notes.
- * Source of truth: docs/spec/folgezettel-ids.md (note rules N1–N7, optional check O1).
+ * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N1–N7, optional check O1).
  */
 
 import {
-	FolgezettelId,
+	DottedFolgezettelId,
 	formatId,
 	isBareRoot,
 	isStandalone,
 	parseId,
 	predecessorOf,
 	requiredEarlierBranchOf,
-} from './folgezettel-id';
+} from './dotted-folgezettel-id';
 import { LINT_RULE_IDS, LintRuleId } from './rule-ids';
 import {
 	countedHeading,
@@ -120,7 +120,7 @@ export interface MainNoteInput {
 }
 
 type IdText =
-	| { status: 'ok'; id: FolgezettelId }
+	| { status: 'ok'; id: DottedFolgezettelId }
 	| { status: 'missing' }
 	| { status: 'malformed' };
 
@@ -171,7 +171,7 @@ export function lintNotes(
 	options: LintOptions = DEFAULT_LINT_OPTIONS,
 ): LintIssue[] {
 	const issues: LintIssue[] = [];
-	const parsed: { note: MainNoteInput; id: FolgezettelId; key: string }[] = [];
+	const parsed: { note: MainNoteInput; id: DottedFolgezettelId; key: string }[] = [];
 	const byId = new Map<string, MainNoteInput[]>();
 	const byBasename = new Map<string, string[]>();
 

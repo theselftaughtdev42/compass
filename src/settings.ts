@@ -65,13 +65,13 @@ export class CompassSettingTab extends PluginSettingTab {
 		this.displayOptionalChecks(containerEl);
 	}
 
-	/** Optional lint checks: off unless the user turns them on, separate from the Folgezettel ID rules. */
+	/** Optional lint checks: off unless the user turns them on, separate from the Dotted Folgezettel ID rules. */
 	private displayOptionalChecks(containerEl: HTMLElement): void {
 		const settings = this.plugin.settings;
 		new Setting(containerEl)
 			.setName('Optional lint checks')
 			.setDesc(
-				"These checks are off unless you turn them on. They're personal preferences, separate from the Folgezettel ID rules (N1–N7).",
+				"These checks are off unless you turn them on. They're personal preferences, separate from the Dotted Folgezettel ID rules (N1–N7).",
 			)
 			.setHeading();
 

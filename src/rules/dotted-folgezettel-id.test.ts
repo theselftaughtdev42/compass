@@ -2,20 +2,20 @@ import { describe, expect, it } from 'vitest';
 import examples from '../../docs/spec/examples.json';
 import {
 	compareIds,
-	FolgezettelId,
+	DottedFolgezettelId,
 	formatId,
 	lettersToValue,
 	parseId,
 	predecessorOf,
 	requiredEarlierBranchOf,
 	valueToLetters,
-} from './folgezettel-id';
+} from './dotted-folgezettel-id';
 
-// Rule numbers refer to docs/spec/folgezettel-ids.md.
+// Rule numbers refer to docs/spec/dotted-folgezettel-ids.md.
 
 type Pair = [string, string | null];
 
-function id(text: string): FolgezettelId {
+function id(text: string): DottedFolgezettelId {
 	const parsed = parseId(text);
 	if (!parsed) throw new Error(`Expected valid ID: ${text}`);
 	return parsed;
