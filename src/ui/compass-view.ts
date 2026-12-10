@@ -1,7 +1,8 @@
-import { debounce, ItemView, Keymap, moment, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
+import { debounce, ItemView, Keymap, moment, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { LintTabId, panelState } from '../lint/panel-state';
-import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef, ReportIssue } from '../lint/report';
+import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
+import { renderGroups, renderIssues } from './lint-tree';
 import { COMPASS_ICON } from '../utils/constants';
 
 export const COMPASS_VIEW_TYPE = 'compass';
@@ -142,24 +143,30 @@ export class CompassView extends ItemView {
 		const report = this.reportFor(view.run);
 
 		const header = panel.createDiv({ cls: 'compass-lint-header' });
-		if (report.scope.kind === 'note') header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
+		const { scope } = report;
+		if (scope.kind === 'note') {
+			this.addNoteLink(header.createDiv({ cls: 'compass-lint-scope' }), { path: scope.path, name: report.scopeName });
+		}
 		header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
 		if (report.elsewhereHint) header.createDiv({ cls: 'compass-lint-hint', text: report.elsewhereHint });
 		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
-		const { unsortable, sorted, idFirstHint } = report;
+
+		const addNoteLink = (parent: HTMLElement, note: NoteRef) => this.addNoteLink(parent, note);
 		// **This note** has one group, named in the header already: list its issues without a group header.
-		if (report.scope.kind === 'note') {
-			const issues = [...unsortable, ...sorted].flatMap((group) => group.issues);
-			if (issues.length > 0) this.renderIssues(panel.createDiv({ cls: 'compass-lint-issues' }), issues);
+		if (scope.kind === 'note') {
+			if (report.issues.length > 0) {
+				renderIssues(panel.createDiv({ cls: 'compass-lint-issues' }), report.issues, addNoteLink);
+			}
 			return;
 		}
+		const { unsortable, sorted, idFirstHint } = report;
 		if (unsortable.length > 0) {
 			panel.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
 			if (idFirstHint) panel.createDiv({ cls: 'compass-lint-hint', text: idFirstHint });
-			this.renderGroups(panel, unsortable);
+			renderGroups(panel, unsortable, addNoteLink);
 			if (sorted.length > 0) panel.createDiv({ cls: 'compass-lint-section', text: 'Notes with a valid ID' });
 		}
-		this.renderGroups(panel, sorted);
+		renderGroups(panel, sorted, addNoteLink);
 	}
 
 	/** Whether the active file is a main note from the run. */
@@ -238,61 +245,6 @@ export class CompassView extends ItemView {
 		this.contentEl.querySelector<HTMLElement>(`#${tabButtonId(id)}`)?.focus();
 	}
 
-	/**
-	 * Note groups as native tree items, like the file explorer's folders, so themes style them.
-	 * Each starts expanded; collapsing isn't saved, so the next render expands it again.
-	 */
-	private renderGroups(parent: HTMLElement, groups: NoteGroup[]): void {
-		for (const group of groups) {
-			const groupEl = parent.createDiv({ cls: 'tree-item compass-lint-group' });
-			const self = groupEl.createDiv({
-				cls: 'tree-item-self is-clickable mod-collapsible compass-lint-note',
-				attr: { role: 'button', tabindex: '0', 'aria-expanded': 'true' },
-			});
-			const chevron = self.createDiv({ cls: 'tree-item-icon collapse-icon' });
-			setIcon(chevron, 'right-triangle');
-			this.addNoteLink(self.createDiv({ cls: 'tree-item-inner' }), group);
-			addFlair(self, String(group.issues.length));
-			const children = groupEl.createDiv({ cls: 'tree-item-children' });
-			this.renderIssues(children, group.issues);
-
-			const toggle = () => {
-				const collapsed = !groupEl.hasClass('is-collapsed');
-				groupEl.toggleClass('is-collapsed', collapsed);
-				chevron.toggleClass('is-collapsed', collapsed);
-				children.toggle(!collapsed);
-				self.setAttr('aria-expanded', String(!collapsed));
-			};
-			// Not registerDomEvent: the row goes away on the next render, and its listeners with it.
-			self.addEventListener('click', (evt) => {
-				// The note link opens the note rather than collapsing its group.
-				if ((evt.target as HTMLElement).closest('a')) return;
-				toggle();
-			});
-			self.addEventListener('keydown', (evt) => {
-				if (evt.target !== self || (evt.key !== 'Enter' && evt.key !== ' ')) return;
-				evt.preventDefault();
-				toggle();
-			});
-		}
-	}
-
-	/** One tree item row per lint issue: its name, its muted detail, and its rule badge in the flair slot. */
-	private renderIssues(parent: HTMLElement, issues: ReportIssue[]): void {
-		for (const issue of issues) {
-			const row = parent.createDiv({ cls: 'tree-item compass-lint-issue' }).createDiv({ cls: 'tree-item-self' });
-			const text = row.createDiv({ cls: 'tree-item-inner compass-lint-text' });
-			text.createSpan({ cls: 'compass-lint-name', text: issue.name });
-			text.appendText(' ');
-			const detail = text.createSpan({ cls: 'compass-lint-detail' });
-			for (const part of issue.detailParts) {
-				if (typeof part === 'string') detail.appendText(part);
-				else this.addNoteLink(detail, part);
-			}
-			setTooltip(addFlair(row, issue.rule, 'compass-lint-rule'), issue.ruleSummary);
-		}
-	}
-
 	/** The note's name, which opens it; greyed out and inert if the note no longer exists. */
 	private addNoteLink(parent: HTMLElement, note: NoteRef): void {
 		this.linkedPaths.add(note.path);
@@ -309,13 +261,6 @@ export class CompassView extends ItemView {
 			if (file) void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(file);
 		});
 	}
-}
-
-/** Text in a tree item's flair slot, at the right of its row. Returns the flair. */
-function addFlair(self: HTMLElement, text: string, cls?: string): HTMLElement {
-	const flair = self.createDiv({ cls: 'tree-item-flair-outer' }).createSpan({ cls: 'tree-item-flair', text });
-	if (cls) flair.addClass(cls);
-	return flair;
 }
 
 function tabButtonId(id: LintTabId): string {
