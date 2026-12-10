@@ -77,21 +77,15 @@ export class CompassView extends ItemView {
 		this.render();
 	}
 
-	/** The report `tab` shows: null for **This note** without a note from the run. */
-	reportFor(tab: LintTabId): LintReport | null {
-		const run = this.store.run;
-		if (!run) return null;
+	/** The report the selected tab shows from `run`. The panel state has already checked that **This note** has a main note from the run. */
+	private reportFor(run: LintRun): LintReport {
 		if (run !== this.reportsRun) {
 			this.reports.clear();
 			this.reportsRun = run;
 		}
-		let scope: LintScope = ALL_NOTES;
-		if (tab === 'note') {
-			const path = this.notePath;
-			if (!path || !run.notes.some((note) => note.path === path)) return null;
-			scope = { kind: 'note', path };
-		}
-		const key = scope.kind === 'note' ? scope.path : 'all';
+		const path = this.selected === 'note' ? this.notePath : null;
+		const scope: LintScope = path ? { kind: 'note', path } : ALL_NOTES;
+		const key = path ?? 'all';
 		let report = this.reports.get(key);
 		if (!report) {
 			report = buildReport(run.notes, run.issues, scope);
@@ -140,11 +134,12 @@ export class CompassView extends ItemView {
 			this.addLintButton(banner, 'Re-run');
 		}
 
-		const report = view.kind === 'results' ? this.reportFor(this.selected) : null;
-		if (!report) {
+		if (view.kind === 'no-active-note') {
 			this.renderNoNote(panel);
 			return;
 		}
+
+		const report = this.reportFor(view.run);
 
 		const header = panel.createDiv({ cls: 'compass-lint-header' });
 		if (report.scope.kind === 'note') header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
