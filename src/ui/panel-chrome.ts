@@ -9,18 +9,21 @@ const TABS: { id: LintTabId; label: string }[] = [
 export interface ToolbarOptions {
 	selected: LintTabId;
 	onSelect: (id: LintTabId) => void;
-	/** Whether the **Re-run lint** icon shows, from the panel state. */
-	showRerun: boolean;
-	/** Whether the run is stale, which marks the re-run icon with a dot. */
-	stale: boolean;
-	onRerun: () => void;
+	/** The **Re-run lint** icon, present only when the panel state shows it. */
+	rerun?: RerunOptions;
+}
+
+export interface RerunOptions {
+	/** Whether to mark the icon with a dot, shown alongside the stale notice. */
+	showStaleDot: boolean;
+	onClick: () => void;
 }
 
 /**
  * The panel's toolbar, a native `nav-header`: the tabs as a tablist on the left, with the arrow,
  * Home and End keys moving between them, and the **Re-run lint** icon on the right.
  */
-export function renderToolbar(parent: HTMLElement, { selected, onSelect, showRerun, stale, onRerun }: ToolbarOptions): void {
+export function renderToolbar(parent: HTMLElement, { selected, onSelect, rerun }: ToolbarOptions): void {
 	const bar = parent.createDiv({ cls: 'nav-header compass-lint-toolbar' });
 	const tablist = bar.createDiv({ cls: 'compass-lint-tabs', attr: { role: 'tablist' } });
 	TABS.forEach(({ id, label }, index) => {
@@ -54,15 +57,15 @@ export function renderToolbar(parent: HTMLElement, { selected, onSelect, showRer
 		});
 	});
 
-	if (!showRerun) return;
-	const rerun = bar.createEl('button', {
+	if (!rerun) return;
+	const rerunEl = bar.createEl('button', {
 		cls: 'clickable-icon nav-action-button compass-lint-rerun',
 		attr: { 'aria-label': 'Re-run lint' },
 	});
-	setIcon(rerun, 'refresh-cw');
-	rerun.toggleClass('is-stale', stale);
-	setTooltip(rerun, 'Re-run lint');
-	rerun.addEventListener('click', onRerun);
+	setIcon(rerunEl, 'refresh-cw');
+	rerunEl.toggleClass('is-stale', rerun.showStaleDot);
+	setTooltip(rerunEl, 'Re-run lint');
+	rerunEl.addEventListener('click', rerun.onClick);
 }
 
 export interface EmptyStateOptions {
@@ -77,9 +80,9 @@ export function renderEmptyState(parent: HTMLElement, { icon, text, button }: Em
 	setIcon(state.createDiv({ cls: 'compass-lint-empty-icon' }), icon);
 	state.createDiv({ cls: 'compass-lint-empty-text', text });
 	if (!button) return;
-	const el = state.createEl('button', { cls: 'mod-cta', text: button.text });
+	const buttonEl = state.createEl('button', { cls: 'mod-cta', text: button.text });
 	// Not registerDomEvent: the button goes away on the next render, and its listener with it.
-	el.addEventListener('click', button.onClick);
+	buttonEl.addEventListener('click', button.onClick);
 }
 
 export function tabButtonId(id: LintTabId): string {

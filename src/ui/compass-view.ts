@@ -102,19 +102,17 @@ export class CompassView extends ItemView {
 			tab: this.selected,
 			mainNoteActive: this.mainNoteActive(),
 		});
+		const lint = () => void this.store.lint();
 		renderToolbar(root, {
 			selected: this.selected,
 			onSelect: (id) => this.selectTab(id),
-			showRerun,
-			stale: showStale,
-			onRerun: () => void this.store.lint(),
+			rerun: showRerun ? { showStaleDot: showStale, onClick: lint } : undefined,
 		});
 
 		const panel = root.createDiv({
 			cls: 'compass-lint-panel',
 			attr: { role: 'tabpanel', id: panelId(this.selected), 'aria-labelledby': tabButtonId(this.selected) },
 		});
-		const lint = () => void this.store.lint();
 		switch (view.kind) {
 			case 'missing-folder':
 				renderEmptyState(panel, {
@@ -151,9 +149,9 @@ export class CompassView extends ItemView {
 			this.addNoteLink(header.createDiv({ cls: 'compass-lint-scope' }), { path: scope.path, name: report.scopeName });
 		}
 		if (!clean) header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
-		const secondary = header.createDiv({ cls: 'compass-lint-meta' });
-		if (report.elsewhereHint) secondary.createDiv({ text: report.elsewhereHint });
-		secondary.createDiv({ text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
+		const meta = header.createDiv({ cls: 'compass-lint-meta' });
+		if (report.elsewhereHint) meta.createDiv({ text: report.elsewhereHint });
+		meta.createDiv({ text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
 
 		if (clean) {
 			renderEmptyState(panel, { icon: 'circle-check', text: report.summary });
