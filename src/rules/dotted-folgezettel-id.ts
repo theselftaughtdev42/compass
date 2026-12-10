@@ -1,6 +1,6 @@
 /**
- * Folgezettel ID syntax and sequence rules.
- * Source of truth: docs/spec/folgezettel-ids.md (rule numbers R1–R11).
+ * Dotted Folgezettel ID syntax and sequence rules.
+ * Source of truth: docs/spec/dotted-folgezettel-ids.md (rule numbers R1–R11).
  */
 
 export type SegmentKind = 'number' | 'letter';
@@ -13,7 +13,7 @@ export interface Segment {
 	dots: number;
 }
 
-export interface FolgezettelId {
+export interface DottedFolgezettelId {
 	/** Chain number; `0` is the catch-all chain. */
 	root: number;
 	/** Segments after the root, alternating letter → number → letter. */
@@ -25,7 +25,7 @@ const ROOT_PATTERN = /^(0|[1-9]\d{0,14})/;
 const SEGMENT_PATTERN = /^(\.*)(z{0,14}[a-z]|[1-9]\d{0,14})/;
 
 /** Parses an ID such as `3a.1b`. Returns null if it breaks the syntax rules. */
-export function parseId(text: string): FolgezettelId | null {
+export function parseId(text: string): DottedFolgezettelId | null {
 	const rootMatch = ROOT_PATTERN.exec(text);
 	if (!rootMatch) return null;
 	const root = Number(rootMatch[0]);
@@ -51,7 +51,7 @@ export function parseId(text: string): FolgezettelId | null {
 	return { root, segments };
 }
 
-export function formatId(id: FolgezettelId): string {
+export function formatId(id: DottedFolgezettelId): string {
 	return (
 		String(id.root) +
 		id.segments
@@ -64,12 +64,12 @@ export function formatId(id: FolgezettelId): string {
 	);
 }
 
-export function isBareRoot(id: FolgezettelId): boolean {
+export function isBareRoot(id: DottedFolgezettelId): boolean {
 	return id.segments.length === 0;
 }
 
 /** A note in chain 0, which has no wider context yet and no place in a sequence. */
-export function isStandalone(id: FolgezettelId): boolean {
+export function isStandalone(id: DottedFolgezettelId): boolean {
 	return id.root === 0;
 }
 
@@ -77,7 +77,7 @@ export function isStandalone(id: FolgezettelId): boolean {
  * The note directly before this one: previous sibling if the last segment
  * isn't its first value, otherwise the parent. A bare root has none.
  */
-export function predecessorOf(id: FolgezettelId): FolgezettelId | null {
+export function predecessorOf(id: DottedFolgezettelId): DottedFolgezettelId | null {
 	const last = id.segments[id.segments.length - 1];
 	if (!last) return null;
 	const head = id.segments.slice(0, -1);
@@ -91,7 +91,7 @@ export function predecessorOf(id: FolgezettelId): FolgezettelId | null {
  * For a dotted branch's first note (e.g. `3a.1`), the first note of the branch
  * with one fewer dot, which must exist first (`3a1`). Null otherwise.
  */
-export function requiredEarlierBranchOf(id: FolgezettelId): FolgezettelId | null {
+export function requiredEarlierBranchOf(id: DottedFolgezettelId): DottedFolgezettelId | null {
 	const last = id.segments[id.segments.length - 1];
 	if (!last || last.dots === 0 || last.value !== 1) return null;
 	return {
@@ -101,7 +101,7 @@ export function requiredEarlierBranchOf(id: FolgezettelId): FolgezettelId | null
 }
 
 /** Depth-first order, dotted branches after undotted ones, letters by value. */
-export function compareIds(a: FolgezettelId, b: FolgezettelId): number {
+export function compareIds(a: DottedFolgezettelId, b: DottedFolgezettelId): number {
 	if (a.root !== b.root) return a.root - b.root;
 	const length = Math.min(a.segments.length, b.segments.length);
 	for (let i = 0; i < length; i++) {

@@ -3,7 +3,7 @@
 	"name": "Compass",
 	"version": "0.0.1",
 	"minAppVersion": "1.7.2",
-	"description": "Keep a dot-notation Folgezettel Zettelkasten in order: lint each main note's ID (like 3a.1b), its place in the sequence and its previous link.",
+	"description": "Keep a Dotted Folgezettel Zettelkasten in order: lint each main note's ID (like 3a.1b), its place in the sequence and its previous link.",
 	"author": "Tim MacKay",
 	"isDesktopOnly": false
 }

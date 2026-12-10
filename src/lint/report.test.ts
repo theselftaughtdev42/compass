@@ -54,8 +54,8 @@ describe('buildReport', () => {
 		]);
 		expect(lines(r)).toEqual({
 			unsortable: [
-				['3A-Bad', "Malformed ID: 3A isn't a valid Folgezettel ID · N1"],
-				['Loose', "Missing ID: filename doesn't start with a Folgezettel ID · N1"],
+				['3A-Bad', "Malformed ID: 3A isn't a valid Dotted Folgezettel ID · N1"],
+				['Loose', "Missing ID: filename doesn't start with a Dotted Folgezettel ID · N1"],
 			],
 			sorted: [
 				['3b-B', 'Duplicate ID: ID also used by 3b-Other · N2'],
@@ -107,7 +107,7 @@ describe('buildReport', () => {
 		]);
 	});
 
-	it('orders notes by Folgezettel ID (R11)', () => {
+	it('orders notes by Dotted Folgezettel ID (R11)', () => {
 		const ids = ['10', '3za', '9a', '3a.1', '3z', '3a1', '3a..1', '3a2', '3a'];
 		// Every note is a duplicate, so each one has an issue.
 		const notes = ids.flatMap((id) => [note(`${id}-X`), note(`${id}-Y`)]);
@@ -124,7 +124,7 @@ describe('buildReport', () => {
 	it('gives each issue its rule summary and an empty actions list', () => {
 		const [issue] = report([note('Loose')]).unsortable[0]?.issues ?? [];
 		expect(issue).toMatchObject({
-			ruleSummary: "A main note's filename starts with a valid Folgezettel ID.",
+			ruleSummary: "A main note's filename starts with a valid Dotted Folgezettel ID.",
 			actions: [],
 		});
 	});

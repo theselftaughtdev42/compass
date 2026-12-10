@@ -3,7 +3,7 @@
  * and the lint scripts read the same text.
  */
 
-import { compareIds, FolgezettelId } from '../rules/folgezettel-id';
+import { compareIds, DottedFolgezettelId } from '../rules/dotted-folgezettel-id';
 import { idFromBasename, LINT_ISSUE_NAMES, LintIssue, LintIssueKind, MainNoteInput } from '../rules/lint';
 import { LINT_RULE_SUMMARIES, LintRuleId } from '../rules/rule-ids';
 
@@ -48,7 +48,7 @@ export interface LintReport {
 	scopeName: string;
 	/** Notes with a missing or malformed ID, which can't be placed in the sequence. */
 	unsortable: NoteGroup[];
-	/** Notes with a valid ID, in Folgezettel order (R11). */
+	/** Notes with a valid ID, in Dotted Folgezettel order (R11). */
 	sorted: NoteGroup[];
 	issueCount: number;
 	noteCount: number;
@@ -89,7 +89,7 @@ export function buildReport(
 	for (const issue of issues) byPath.set(issue.path, [...(byPath.get(issue.path) ?? []), issue]);
 
 	const unsortable: NoteGroup[] = [];
-	const sorted: { group: NoteGroup; id: FolgezettelId }[] = [];
+	const sorted: { group: NoteGroup; id: DottedFolgezettelId }[] = [];
 	for (const [path, noteIssues] of byPath) {
 		const name = nameOf(path);
 		const group: NoteGroup = {
@@ -153,9 +153,9 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 	const refs = (paths: string[]): NoteRef[] => paths.map((path) => ({ path, name: nameOf(path) }));
 	switch (issue.kind) {
 		case 'missing-id':
-			return ["filename doesn't start with a Folgezettel ID"];
+			return ["filename doesn't start with a Dotted Folgezettel ID"];
 		case 'malformed-id':
-			return [`${idCandidate(nameOf(issue.path))} isn't a valid Folgezettel ID`];
+			return [`${idCandidate(nameOf(issue.path))} isn't a valid Dotted Folgezettel ID`];
 		case 'duplicate-id':
 			return ['ID also used by ', ...list(refs(issue.sharedWith), 'and')];
 		case 'orphan':

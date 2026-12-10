@@ -1,6 +1,6 @@
 /**
  * Spec rule IDs for each lint issue kind.
- * Source of truth: docs/spec/folgezettel-ids.md (note rules N1–N7, optional check O1).
+ * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N1–N7, optional check O1).
  */
 
 import type { LintIssueKind } from './lint';
@@ -21,7 +21,7 @@ export const LINT_RULE_IDS: Record<LintIssueKind, LintRuleId> = {
 
 /** One-line summary of each rule, for the rule ID badge tooltip. */
 export const LINT_RULE_SUMMARIES: Record<LintRuleId, string> = {
-	N1: "A main note's filename starts with a valid Folgezettel ID.",
+	N1: "A main note's filename starts with a valid Dotted Folgezettel ID.",
 	N2: 'No two main notes share an ID.',
 	N3: "A note's predecessor exists, unless the predecessor is a bare root or the note is standalone.",
 	N4: 'A dotted branch only exists once the first note of the branch with one fewer dot exists, except in chain 0.',

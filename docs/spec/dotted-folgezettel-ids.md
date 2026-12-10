@@ -1,8 +1,10 @@
-# Folgezettel ID notation
+# Dotted Folgezettel ID notation
 
-Status: draft. Working name until the notation has a proper one.
+Status: draft.
 
-This is the source of truth for the syntax and sequence rules of Folgezettel IDs (R1–R11) and for the note rules that lint checks main notes against (N1–N7) and the optional checks a user can turn on (O1). Terms follow `GLOSSARY.md`. Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. A lint example's note has its title as its `#` heading unless it gives one (`null` for no heading, `headingLevel` for a lower heading), and uses the default settings unless it gives `options`. If you change a rule, update both files.
+Dotted Folgezettel is a flavour of classic Folgezettel. Classic IDs alternate numbers and letters (`3a1b`): adding a segment starts a branch (`3a` → `3a1`) and incrementing it continues that branch (`3a2`). A second, separate line of thought off `3a` has nowhere of its own to go. Dotted Folgezettel adds dots to give it one (`3a.1`), so each branch keeps its own sequence.
+
+This is the source of truth for the syntax and sequence rules of Dotted Folgezettel IDs (R1–R11) and for the note rules that lint checks main notes against (N1–N7) and the optional checks a user can turn on (O1). Terms follow `GLOSSARY.md`. Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. A lint example's note has its title as its `#` heading unless it gives one (`null` for no heading, `headingLevel` for a lower heading), and uses the default settings unless it gives `options`. If you change a rule, update both files.
 
 The key words MUST, MUST NOT and MAY are used as in RFC 2119.
 
@@ -194,7 +196,7 @@ Lint lists issues on notes without a valid ID (N1) first. Such a note is missing
 
 ## 6. Optional checks
 
-These checks are personal preferences, not part of the Folgezettel ID rules. Each is off unless the user turns it on in **Settings → Compass → Optional lint checks**, and its rule ID starts with `O`. Like the note rules, they skip a note with a missing or malformed ID, and apply to standalone notes.
+These checks are personal preferences, not part of the Dotted Folgezettel ID rules. Each is off unless the user turns it on in **Settings → Compass → Optional lint checks**, and its rule ID starts with `O`. Like the note rules, they skip a note with a missing or malformed ID, and apply to standalone notes.
 
 ### O1. Title matches heading
 

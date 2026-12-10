@@ -50,7 +50,7 @@ function lint(
 	});
 }
 
-// Rule numbers refer to docs/spec/folgezettel-ids.md.
+// Rule numbers refer to docs/spec/dotted-folgezettel-ids.md.
 
 describe('N1 filename', () => {
 	it.each(examples.filenames)('%s → %s', (basename, status) => {
@@ -79,7 +79,7 @@ describe('lintNotes', () => {
 });
 
 describe('rule IDs', () => {
-	const spec = readFileSync(new URL('../../docs/spec/folgezettel-ids.md', import.meta.url), 'utf8');
+	const spec = readFileSync(new URL('../../docs/spec/dotted-folgezettel-ids.md', import.meta.url), 'utf8');
 	const section = (rule: LintRuleId) =>
 		spec.split(/^### /m).find((s) => s.startsWith(`${rule}. `)) ?? '';
 
