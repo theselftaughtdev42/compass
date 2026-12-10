@@ -68,7 +68,7 @@ The plugin's one holder of lint state: the latest lint run, a missing main notes
 
 **Stale**:
 Said of a lint run when a main note has changed since it ran and **Lint automatically** is off.
-_Avoid_: Out of date, dirty
+_Avoid_: Dirty
 
 ## Lint issues
 
