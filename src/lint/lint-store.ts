@@ -114,17 +114,27 @@ export class LintStore {
 
 	/**
 	 * Re-lints after a setting changed with **Lint automatically** on, else marks the run stale.
-	 * Pass `relint: false` for a setting the lint doesn't read; listeners are still told.
+	 * Pass `affectsResults: false` for a setting the lint doesn't read; listeners are still told.
 	 */
-	settingsChanged({ relint = true }: { relint?: boolean } = {}): void {
-		if (relint) this.changes++;
+	settingsChanged({ affectsResults = true }: { affectsResults?: boolean } = {}): void {
+		if (affectsResults) {
+			this.changes++;
+			if (this.autoLint) this.schedule();
+			else this.markStale();
+		}
+		this.emit();
+	}
+
+	/**
+	 * Lints after **Lint automatically** is turned on. Turning it off cancels any queued re-lint and
+	 * marks the run that re-lint would have replaced stale; a current run stays current.
+	 */
+	autoLintChanged(): void {
 		if (this.autoLint) {
-			if (relint) this.schedule();
-		} else {
-			// A re-lint queued while **Lint automatically** was on won't come, so the run it would have replaced is out of date.
-			const queued = this.timer !== null;
+			this.schedule();
+		} else if (this.timer !== null) {
 			this.cancel();
-			if ((relint || queued) && this.latestRun) this.isStale = true;
+			this.markStale();
 		}
 		this.emit();
 	}
@@ -144,12 +154,15 @@ export class LintStore {
 	/** Re-lints with **Lint automatically** on, else marks the run stale. Nothing before the first lint. */
 	private outOfDate(): void {
 		if (!this.hasLinted()) return;
-		if (this.autoLint) {
-			this.schedule();
-		} else if (this.latestRun && !this.isStale) {
-			this.isStale = true;
-			this.emit();
-		}
+		if (this.autoLint) this.schedule();
+		else if (this.markStale()) this.emit();
+	}
+
+	/** Marks the run stale, if there is one. Returns whether that changed anything. */
+	private markStale(): boolean {
+		if (!this.latestRun || this.isStale) return false;
+		this.isStale = true;
+		return true;
 	}
 
 	/** Lints once changes have stopped for {@link AUTO_LINT_MS}, dropping any lint in flight. */

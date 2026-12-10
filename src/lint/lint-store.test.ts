@@ -125,16 +125,16 @@ describe('LintStore', () => {
 
 		it("tells listeners but doesn't lint after a setting the lint doesn't read changes", async () => {
 			const { store, collect, changes } = setup();
-			store.settingsChanged({ relint: false });
+			store.settingsChanged({ affectsResults: false });
 			await afterDebounce();
 			expect(collect).not.toHaveBeenCalled();
 			expect(changes).toHaveBeenCalledTimes(1);
 		});
 
-		it('lints once turned on', async () => {
+		it('lints once Lint automatically is turned on', async () => {
 			const { store, settings, collect } = setup({ autoLint: false });
 			settings.autoLint = true;
-			store.settingsChanged();
+			store.autoLintChanged();
 			await afterDebounce();
 			expect(collect).toHaveBeenCalledTimes(1);
 		});
@@ -265,22 +265,23 @@ describe('LintStore', () => {
 			expect(store.missingFolder).toBe('Main');
 			expect(store.stale).toBe(false);
 		});
-		it('keeps a current run current once turned off', async () => {
+
+		it('keeps a current run current once Lint automatically is turned off', async () => {
 			const { store, settings, collect } = setup();
 			await store.lint();
 			settings.autoLint = false;
-			store.settingsChanged({ relint: false });
+			store.autoLintChanged();
 			await afterDebounce();
 			expect(collect).toHaveBeenCalledTimes(1);
 			expect(store.stale).toBe(false);
 		});
 
-		it('cancels a queued re-lint once turned off, and marks the run stale', async () => {
+		it('cancels a queued re-lint and marks the run stale once Lint automatically is turned off', async () => {
 			const { store, settings, collect } = setup();
 			await store.lint();
 			store.mainNoteChanged('Main/1-One.md');
 			settings.autoLint = false;
-			store.settingsChanged({ relint: false });
+			store.autoLintChanged();
 			await afterDebounce();
 			expect(collect).toHaveBeenCalledTimes(1);
 			expect(store.stale).toBe(true);

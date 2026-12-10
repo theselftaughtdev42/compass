@@ -66,9 +66,7 @@ export class CompassSettingTab extends PluginSettingTab {
 					.setDesc('Lint main notes when Obsidian starts, and again when a main note or setting changes. Turn off to lint only when you ask.')
 					.addToggle((toggle) =>
 						toggle.setValue(this.plugin.settings.autoLint).onChange(async (value) => {
-							this.plugin.settings.autoLint = value;
-							// Turning it off changes no result, so it leaves a current run current.
-							await this.plugin.saveSettings({ relint: value });
+							await this.plugin.setAutoLint(value);
 							statusBarSetting?.settingEl.toggle(value);
 						}),
 					);
@@ -83,7 +81,7 @@ export class CompassSettingTab extends PluginSettingTab {
 				.addToggle((toggle) =>
 					toggle.setValue(this.plugin.settings.showInStatusBar).onChange(async (value) => {
 						this.plugin.settings.showInStatusBar = value;
-						await this.plugin.saveSettings({ relint: false });
+						await this.plugin.saveSettings({ affectsResults: false });
 					}),
 				);
 			setting.settingEl.toggle(this.plugin.settings.autoLint);
