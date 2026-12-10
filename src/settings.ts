@@ -37,13 +37,12 @@ export class CompassSettingTab extends PluginSettingTab {
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
-		this.displayGeneral(containerEl);
+		this.displayCoreSettings(containerEl);
 		this.displayOptionalChecks(containerEl);
 	}
 
-	private displayGeneral(containerEl: HTMLElement): void {
+	private displayCoreSettings(containerEl: HTMLElement): void {
 		new SettingGroup(containerEl)
-			.setHeading('General')
 			.addSetting((setting) => {
 				setting
 					.setName('Main notes folder')
