@@ -1,11 +1,11 @@
-import { Platform, setIcon, TAbstractFile, TFile, WorkspaceLeaf, WorkspaceMobileDrawer, WorkspaceSidedock } from 'obsidian';
+import { Platform, TAbstractFile, TFile, WorkspaceLeaf, WorkspaceMobileDrawer, WorkspaceSidedock } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { LintTabId } from '../lint/panel-state';
-import { statusBarLabel, statusBarState } from '../lint/status-bar-state';
 import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
 import { COMPASS_VIEW_TYPE, CompassView } from '../ui/compass-view';
+import { addStatusBarItem } from '../ui/status-bar';
 import { COMPASS_ICON } from '../utils/constants';
 
 /** Sets up the lint store, the Compass panel and the lint commands. Returns the store. */
@@ -45,30 +45,8 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		callback: () => void toggleCompassPanel(plugin),
 	});
 	plugin.addRibbonIcon(COMPASS_ICON, 'Toggle Compass panel', () => void toggleCompassPanel(plugin));
-	if (!Platform.isMobile) addStatusBarItem(plugin, store);
+	if (!Platform.isMobile) addStatusBarItem(plugin, store, () => showPanelTab(plugin, 'all'));
 	return store;
-}
-
-/** Shows the vault's lint issue count in the status bar; selecting it reveals the panel on **All notes**. */
-function addStatusBarItem(plugin: CompassPlugin, store: LintStore): void {
-	const item = plugin.addStatusBarItem();
-	item.addClass('mod-clickable', 'compass-status-bar');
-	setIcon(item.createSpan({ cls: 'compass-status-bar-icon' }), COMPASS_ICON);
-	const label = item.createSpan();
-	const render = () => {
-		const state = statusBarState({
-			store,
-			autoLint: plugin.settings.autoLint,
-			showInStatusBar: plugin.settings.showInStatusBar,
-		});
-		item.toggleClass('compass-hidden', state.kind === 'hidden');
-		if (state.kind !== 'hidden') label.setText(statusBarLabel(state));
-	};
-	plugin.register(store.onChange(render));
-	plugin.registerDomEvent(item, 'click', () => {
-		void openCompassPanel(plugin).then((view) => view?.selectTab('all'));
-	});
-	render();
 }
 
 /** Tells the store about every file created, deleted, renamed or re-indexed; it picks out main notes. */
@@ -87,6 +65,11 @@ function watchMainNotes(plugin: CompassPlugin, store: LintStore): void {
 /** Lints fresh, then reveals the Compass panel on `tab`. */
 async function lintAndShow(plugin: CompassPlugin, store: LintStore, tab: LintTabId): Promise<void> {
 	await store.lint();
+	await showPanelTab(plugin, tab);
+}
+
+/** Reveals the Compass panel on `tab`, without linting. */
+async function showPanelTab(plugin: CompassPlugin, tab: LintTabId): Promise<void> {
 	const view = await openCompassPanel(plugin);
 	view?.selectTab(tab);
 }

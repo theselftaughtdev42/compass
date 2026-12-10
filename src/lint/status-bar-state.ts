@@ -9,12 +9,12 @@ import { LintRun } from './lint-store';
 export interface StatusBarStoreState {
 	run: LintRun | null;
 	missingFolder: string | null;
+	/** The **Lint automatically** setting, as the store reads it. */
+	autoLint: boolean;
 }
 
 export interface StatusBarStateInput {
 	store: StatusBarStoreState;
-	/** The **Lint automatically** setting. */
-	autoLint: boolean;
 	/** The **Show in status bar** setting. */
 	showInStatusBar: boolean;
 }
@@ -25,8 +25,8 @@ export type StatusBarState =
 	| { kind: 'missing-folder' }
 	| { kind: 'issues'; count: number };
 
-export function statusBarState({ store, autoLint, showInStatusBar }: StatusBarStateInput): StatusBarState {
-	if (!autoLint || !showInStatusBar) return { kind: 'hidden' };
+export function statusBarState({ store, showInStatusBar }: StatusBarStateInput): StatusBarState {
+	if (!store.autoLint || !showInStatusBar) return { kind: 'hidden' };
 	if (store.missingFolder !== null) return { kind: 'missing-folder' };
 	if (!store.run) return { kind: 'hidden' };
 	return { kind: 'issues', count: store.run.issues.length };

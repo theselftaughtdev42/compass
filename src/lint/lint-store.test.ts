@@ -123,6 +123,14 @@ describe('LintStore', () => {
 			expect(collect).toHaveBeenCalledTimes(1);
 		});
 
+		it("tells listeners but doesn't lint after a setting the lint doesn't read changes", async () => {
+			const { store, collect, changes } = setup();
+			store.settingsChanged({ relint: false });
+			await afterDebounce();
+			expect(collect).not.toHaveBeenCalled();
+			expect(changes).toHaveBeenCalledTimes(1);
+		});
+
 		it('lints once turned on', async () => {
 			const { store, settings, collect } = setup({ autoLint: false });
 			settings.autoLint = true;

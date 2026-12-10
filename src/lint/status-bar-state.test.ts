@@ -10,10 +10,9 @@ function runWith(count: number): LintRun {
 /** The status bar state with a clean run and both settings on, unless given. */
 function state(input: Partial<Omit<StatusBarStateInput, 'store'>> & { store?: Partial<StatusBarStateInput['store']> } = {}) {
 	return statusBarState({
-		autoLint: true,
 		showInStatusBar: true,
 		...input,
-		store: { run: runWith(0), missingFolder: null, ...input.store },
+		store: { run: runWith(0), missingFolder: null, autoLint: true, ...input.store },
 	});
 }
 
@@ -21,7 +20,7 @@ describe('statusBarState', () => {
 	it('is hidden with Lint automatically off, whatever else is true', () => {
 		for (const showInStatusBar of [true, false]) {
 			for (const missingFolder of [null, 'Main']) {
-				expect(state({ autoLint: false, showInStatusBar, store: { missingFolder } })).toEqual({ kind: 'hidden' });
+				expect(state({ showInStatusBar, store: { autoLint: false, missingFolder } })).toEqual({ kind: 'hidden' });
 			}
 		}
 	});

@@ -38,9 +38,9 @@ export default class CompassPlugin extends Plugin {
 		Object.assign(this.settings, lintOptionsFrom(this.settings));
 	}
 
-	/** Saves settings and lets the lint store re-lint. */
-	async saveSettings() {
+	/** Saves settings and lets the lint store re-lint; pass `relint: false` for a setting the lint doesn't read. */
+	async saveSettings({ relint = true }: { relint?: boolean } = {}) {
 		await this.saveData(this.settings);
-		this.lintStore.settingsChanged();
+		this.lintStore.settingsChanged({ relint });
 	}
 }
