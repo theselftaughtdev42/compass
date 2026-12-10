@@ -2,17 +2,45 @@
 	margin-bottom: var(--size-4-3);
 }
 
+/* On **This note**, the note's name: a small title above the summary. */
 .compass-lint-scope {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 	font-weight: var(--font-semibold);
 }
 
+/* The summary is the header's primary line. */
 .compass-lint-summary {
+	color: var(--text-normal);
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-semibold);
+}
+
+/* Secondary lines: the elsewhere hint and the last-run time. */
+.compass-lint-meta {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/* Empty states: centred, with a muted icon, one short line and an optional button. */
+.compass-lint-empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--size-4-3);
+	padding: var(--size-4-8) var(--size-4-4);
+	text-align: center;
 	color: var(--text-muted);
 }
 
-.compass-lint-empty {
-	color: var(--text-muted);
-	margin-bottom: var(--size-4-2);
+.compass-lint-empty-icon {
+	display: flex;
+	color: var(--text-faint);
+	--icon-size: var(--icon-xl);
+}
+
+.compass-lint-empty-text {
+	font-size: var(--font-ui-small);
 }
 
 /* Section headings: clear but quiet, like the sidebar's own headings. */
@@ -71,36 +99,64 @@
 	color: var(--text-faint);
 }
 
-.compass-lint-ran-at {
-	color: var(--text-faint);
-	font-size: var(--font-ui-smaller);
-}
-
+/* The stale notice: one line, tinted like a warning callout so it stands apart from the results. */
 .compass-lint-stale {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: var(--size-4-2);
-	padding: var(--size-4-2) var(--size-4-3);
+	padding: var(--size-4-1) var(--size-4-2);
 	margin-bottom: var(--size-4-3);
 	border-radius: var(--radius-s);
-	background-color: rgba(var(--color-yellow-rgb), 0.15);
+	border-inline-start: var(--size-2-1) solid rgb(var(--color-yellow-rgb));
+	background-color: rgba(var(--color-yellow-rgb), 0.12);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
 }
 
-.compass-lint-tabs {
+.compass-lint-stale-icon {
 	display: flex;
+	flex: none;
+	color: var(--text-warning);
+	--icon-size: var(--icon-s);
+}
+
+.compass-lint-stale-text {
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* The toolbar: a native nav-header with the tabs on the left and the re-run icon on the right. */
+.compass-lint-toolbar {
+	display: flex;
+	align-items: flex-end;
 	gap: var(--size-4-1);
+	padding-bottom: 0;
 	margin-bottom: var(--size-4-3);
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.compass-lint-tabs .compass-lint-tab {
+/* Underlined tabs: the active one carries an accent bar that sits on the toolbar's bottom border. */
+.compass-lint-tabs {
+	display: flex;
 	flex: 1;
+	min-width: 0;
+	align-self: stretch;
+	align-items: flex-end;
+}
+
+.compass-lint-tabs .compass-lint-tab {
 	background: none;
 	box-shadow: none;
+	height: auto;
+	margin-bottom: -1px;
+	padding: var(--size-4-2) var(--size-4-3);
 	border-radius: var(--radius-s) var(--radius-s) 0 0;
 	border-bottom: 2px solid transparent;
 	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-medium);
 }
 
 .compass-lint-tabs .compass-lint-tab:hover {
@@ -115,12 +171,32 @@
 }
 
 .compass-lint-tabs .compass-lint-tab:focus-visible {
-	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+	box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
 }
 
-.compass-lint-warning-icon {
-	display: inline-flex;
-	vertical-align: text-bottom;
-	margin-inline-end: var(--size-4-2);
-	color: var(--text-warning);
+.compass-lint-toolbar .compass-lint-rerun {
+	position: relative;
+	flex: none;
+	align-self: center;
+	background: none;
+	box-shadow: none;
+	color: var(--interactive-accent);
+}
+
+.compass-lint-toolbar .compass-lint-rerun:hover {
+	color: var(--interactive-accent-hover);
+	background-color: var(--background-modifier-hover);
+}
+
+/* A stale run: a dot on the icon, as on an unread badge. */
+.compass-lint-toolbar .compass-lint-rerun.is-stale::after {
+	content: '';
+	position: absolute;
+	top: var(--size-2-1);
+	inset-inline-end: var(--size-2-1);
+	width: var(--size-4-2);
+	height: var(--size-4-2);
+	border-radius: 50%;
+	background-color: var(--text-warning);
+	box-shadow: 0 0 0 var(--size-2-1) var(--background-secondary);
 }

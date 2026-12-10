@@ -3,14 +3,10 @@ import { LintRun, LintStore } from '../lint/lint-store';
 import { LintTabId, panelState } from '../lint/panel-state';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
 import { renderGroups, renderIssues } from './lint-tree';
+import { panelId, renderEmptyState, renderToolbar, tabButtonId } from './panel-chrome';
 import { COMPASS_ICON } from '../utils/constants';
 
 export const COMPASS_VIEW_TYPE = 'compass';
-
-const TABS: { id: LintTabId; label: string }[] = [
-	{ id: 'note', label: 'This note' },
-	{ id: 'all', label: 'All notes' },
-];
 
 /**
  * The Compass panel, a view of the lint store's run. Its **All notes** and **This note** tabs show the
@@ -100,63 +96,74 @@ export class CompassView extends ItemView {
 		root.empty();
 		root.addClass('compass-lint');
 		this.linkedPaths.clear();
-		this.renderTabBar(root);
-
-		const panel = root.createDiv({
-			cls: 'compass-lint-panel',
-			attr: { role: 'tabpanel', id: panelId(this.selected), 'aria-labelledby': tabButtonId(this.selected) },
-		});
-		const { view, showStale } = panelState({
+		const { view, showStale, showRerun } = panelState({
 			store: this.store,
 			autoLint: this.store.autoLint,
 			tab: this.selected,
 			mainNoteActive: this.mainNoteActive(),
 		});
+		renderToolbar(root, {
+			selected: this.selected,
+			onSelect: (id) => this.selectTab(id),
+			showRerun,
+			stale: showStale,
+			onRerun: () => void this.store.lint(),
+		});
+
+		const panel = root.createDiv({
+			cls: 'compass-lint-panel',
+			attr: { role: 'tabpanel', id: panelId(this.selected), 'aria-labelledby': tabButtonId(this.selected) },
+		});
+		const lint = () => void this.store.lint();
 		switch (view.kind) {
-			case 'missing-folder': {
-				const message = panel.createDiv({ cls: 'compass-lint-empty' });
-				setIcon(message.createSpan({ cls: 'compass-lint-warning-icon' }), 'alert-triangle');
-				message.appendText(`Main notes folder not found: "${view.folder}"`);
-				this.addLintButton(panel, 'Re-run');
+			case 'missing-folder':
+				renderEmptyState(panel, {
+					icon: 'alert-triangle',
+					text: `Main notes folder not found: "${view.folder}"`,
+					button: { text: 'Try again', onClick: lint },
+				});
 				return;
-			}
 			case 'linting':
-				panel.createDiv({ cls: 'compass-lint-empty', text: 'Linting…' });
+				renderEmptyState(panel, { icon: 'loader', text: 'Linting…' });
 				return;
 			case 'not-run':
-				panel.createDiv({ cls: 'compass-lint-empty', text: 'Not run yet' });
-				this.addLintButton(panel, 'Run lint');
+				renderEmptyState(panel, { icon: 'play', text: 'Not run yet', button: { text: 'Run lint', onClick: lint } });
 				return;
 		}
 
 		if (showStale) {
-			const banner = panel.createDiv({ cls: 'compass-lint-stale' });
-			banner.createSpan({ text: 'Results may be out of date' });
-			this.addLintButton(banner, 'Re-run');
+			const notice = panel.createDiv({ cls: 'compass-lint-stale', attr: { role: 'status' } });
+			setIcon(notice.createSpan({ cls: 'compass-lint-stale-icon' }), 'history');
+			notice.createSpan({ cls: 'compass-lint-stale-text', text: 'Results may be out of date' });
 		}
 
 		if (view.kind === 'no-active-note') {
-			this.renderNoNote(panel);
+			renderEmptyState(panel, { icon: 'file-question', text: this.noNoteText() });
 			return;
 		}
 
 		const report = this.reportFor(view.run);
+		const { scope } = report;
+		const clean = report.issues.length === 0;
 
 		const header = panel.createDiv({ cls: 'compass-lint-header' });
-		const { scope } = report;
 		if (scope.kind === 'note') {
 			this.addNoteLink(header.createDiv({ cls: 'compass-lint-scope' }), { path: scope.path, name: report.scopeName });
 		}
-		header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
-		if (report.elsewhereHint) header.createDiv({ cls: 'compass-lint-hint', text: report.elsewhereHint });
-		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
+		if (!clean) header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
+		const secondary = header.createDiv({ cls: 'compass-lint-meta' });
+		if (report.elsewhereHint) secondary.createDiv({ text: report.elsewhereHint });
+		secondary.createDiv({ text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
+
+		if (clean) {
+			renderEmptyState(panel, { icon: 'circle-check', text: report.summary });
+			return;
+		}
 
 		const addNoteLink = (parent: HTMLElement, note: NoteRef) => this.addNoteLink(parent, note);
 		// **This note** has one group, named in the header already: list its issues without a group header.
 		if (scope.kind === 'note') {
-			if (report.issues.length > 0) {
-				renderIssues(panel.createDiv({ cls: 'compass-lint-issues' }), report.issues, addNoteLink);
-			}
+			renderIssues(panel.createDiv({ cls: 'compass-lint-issues' }), report.issues, addNoteLink);
 			return;
 		}
 		const { unsortable, sorted, idFirstHint } = report;
@@ -175,67 +182,14 @@ export class CompassView extends ItemView {
 		return path !== null && (this.store.run?.notes.some((note) => note.path === path) ?? false);
 	}
 
-	/** **This note** without a note from the run: none active yet, or one the run didn't lint. */
-	private renderNoNote(panel: HTMLElement): void {
-		const text = this.noNoteText();
-		if (text) {
-			panel.createDiv({ cls: 'compass-lint-empty', text });
-			return;
-		}
-		panel.createDiv({ cls: 'compass-lint-scope', text: 'No active note' });
-		panel.createDiv({ cls: 'compass-lint-empty', text: 'Open a main note to see its lint issues.' });
-	}
-
-	/** Why the active file has no report from the run, or null without an active file. */
-	private noNoteText(): string | null {
+	/** Why **This note** has no report from the run: no active file, or one the run didn't lint. */
+	private noNoteText(): string {
 		const path = this.notePath;
-		if (!path) return null;
+		if (!path) return 'No active note';
 		const file = this.app.vault.getFileByPath(path);
 		return file && this.isMainNote(file)
 			? `${file.basename} wasn't in the last run`
 			: `${basenameOf(path)} isn't a main note`;
-	}
-
-	/** A button that lints, keeping the selected tab. */
-	private addLintButton(parent: HTMLElement, text: string): void {
-		const button = parent.createEl('button', { cls: 'mod-cta', text });
-		// Not registerDomEvent: the button goes away on the next render, and its listener with it.
-		button.addEventListener('click', () => void this.store.lint());
-	}
-
-	/** The tab bar: buttons in a tablist, with the arrow, Home and End keys moving between them. */
-	private renderTabBar(root: HTMLElement): void {
-		const bar = root.createDiv({ cls: 'compass-lint-tabs', attr: { role: 'tablist' } });
-		TABS.forEach(({ id, label }, index) => {
-			const selected = id === this.selected;
-			const button = bar.createEl('button', {
-				cls: 'compass-lint-tab',
-				text: label,
-				attr: {
-					role: 'tab',
-					id: tabButtonId(id),
-					'aria-selected': String(selected),
-					'aria-controls': panelId(id),
-					tabindex: selected ? '0' : '-1',
-				},
-			});
-			button.toggleClass('is-active', selected);
-			// Not registerDomEvent: the button goes away on the next render, and its listener with it.
-			button.addEventListener('click', () => this.selectTab(id));
-			button.addEventListener('keydown', (evt) => {
-				const last = TABS.length - 1;
-				const target = {
-					ArrowLeft: index === 0 ? last : index - 1,
-					ArrowRight: index === last ? 0 : index + 1,
-					Home: 0,
-					End: last,
-				}[evt.key];
-				const tab = target === undefined ? undefined : TABS[target];
-				if (!tab) return;
-				evt.preventDefault();
-				this.selectTab(tab.id);
-			});
-		});
 	}
 
 	/** Selects a tab, which never lints, keeping focus on it across the re-render. */
@@ -261,14 +215,6 @@ export class CompassView extends ItemView {
 			if (file) void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(file);
 		});
 	}
-}
-
-function tabButtonId(id: LintTabId): string {
-	return `compass-lint-tab-${id}`;
-}
-
-function panelId(id: LintTabId): string {
-	return `compass-lint-panel-${id}`;
 }
 
 /** The time of day for a run today, else the date and time. */
