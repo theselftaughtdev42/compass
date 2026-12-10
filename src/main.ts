@@ -44,10 +44,15 @@ export default class CompassPlugin extends Plugin {
 		this.lintStore.settingsChanged({ affectsResults });
 	}
 
-	/** Saves the **Lint automatically** setting and tells the lint store. */
-	async setAutoLint(value: boolean) {
-		this.settings.autoLint = value;
-		await this.saveData(this.settings);
-		this.lintStore.autoLintChanged();
+	/** Saves one setting and tells the lint store in the way that setting needs. */
+	async setSetting<K extends keyof CompassSettings>(key: K, value: CompassSettings[K]) {
+		this.settings[key] = value;
+		if (key === 'autoLint') {
+			await this.saveData(this.settings);
+			this.lintStore.autoLintChanged();
+			return;
+		}
+		// The status bar setting only changes what is shown, not the lint results.
+		await this.saveSettings({ affectsResults: key !== 'showInStatusBar' });
 	}
 }
