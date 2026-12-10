@@ -67,7 +67,8 @@ export class CompassSettingTab extends PluginSettingTab {
 					.addToggle((toggle) =>
 						toggle.setValue(this.plugin.settings.autoLint).onChange(async (value) => {
 							this.plugin.settings.autoLint = value;
-							await this.plugin.saveSettings();
+							// Turning it off changes no result, so it leaves a current run current.
+							await this.plugin.saveSettings({ relint: value });
 							statusBarSetting?.settingEl.toggle(value);
 						}),
 					);

@@ -67,7 +67,7 @@ One lint of the whole main notes folder: its main notes, their lint issues and w
 The plugin's one holder of lint state: the latest lint run, a missing main notes folder, and whether the run is stale. It lints automatically or on request, and every lint surface, such as the Compass panel, shows what it holds rather than linting itself.
 
 **Stale**:
-Said of a lint run when a main note has changed since it ran and **Lint automatically** is off.
+Said of a lint run when a main note or setting has changed since it ran and **Lint automatically** is off.
 _Avoid_: Dirty
 
 ## Lint issues

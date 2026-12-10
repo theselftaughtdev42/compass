@@ -245,12 +245,45 @@ describe('LintStore', () => {
 			expect(collect).not.toHaveBeenCalled();
 		});
 
-		it('re-lints after a setting changes once there has been a lint', async () => {
+		it('marks the run stale after a setting changes, without linting', async () => {
 			const { store, collect } = setup({ autoLint: false });
 			await store.lint();
 			store.settingsChanged();
 			await afterDebounce();
-			expect(collect).toHaveBeenCalledTimes(2);
+			expect(collect).toHaveBeenCalledTimes(1);
+			expect(store.stale).toBe(true);
+		});
+
+		it('leaves the main notes folder missing after a setting changes, without linting', async () => {
+			const { store, vault, collect } = setup({ autoLint: false });
+			vault.folderExists = false;
+			await store.lint();
+			vault.folderExists = true;
+			store.settingsChanged();
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(1);
+			expect(store.missingFolder).toBe('Main');
+			expect(store.stale).toBe(false);
+		});
+		it('keeps a current run current once turned off', async () => {
+			const { store, settings, collect } = setup();
+			await store.lint();
+			settings.autoLint = false;
+			store.settingsChanged({ relint: false });
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(1);
+			expect(store.stale).toBe(false);
+		});
+
+		it('cancels a queued re-lint once turned off, and marks the run stale', async () => {
+			const { store, settings, collect } = setup();
+			await store.lint();
+			store.mainNoteChanged('Main/1-One.md');
+			settings.autoLint = false;
+			store.settingsChanged({ relint: false });
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(1);
+			expect(store.stale).toBe(true);
 		});
 	});
 
@@ -312,22 +345,19 @@ describe('LintStore', () => {
 		expect(store.stale).toBe(true);
 	});
 
-	it('drops a lint in flight when a setting change schedules a re-lint, with Lint automatically off', async () => {
-		const { store, vault, held, holdCollects, collect } = setup({ autoLint: false });
+	it('completes a lint in flight during a setting change and marks its run stale, with Lint automatically off', async () => {
+		const { store, held, holdCollects, collect } = setup({ autoLint: false });
 		await store.lint();
 		holdCollects(true);
 		const inFlight = store.lint();
 		await settle();
-		vault.notes = [note('1-One'), note('2-Two')];
 		store.settingsChanged();
-		holdCollects(false);
 		held[0]?.();
 		await inFlight;
-		expect(store.stale).toBe(false);
-		expect(store.run?.notes).toHaveLength(1);
 		await afterDebounce();
-		expect(collect).toHaveBeenCalledTimes(3);
-		expect(store.run?.notes).toHaveLength(2);
+		expect(collect).toHaveBeenCalledTimes(2);
+		expect(store.run).not.toBeNull();
+		expect(store.stale).toBe(true);
 	});
 
 	it('stops telling a listener once it unsubscribes', async () => {
