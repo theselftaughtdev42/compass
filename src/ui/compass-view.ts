@@ -1,7 +1,7 @@
 import { debounce, ItemView, Keymap, moment, setIcon, setTooltip, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { LintTabId, panelState } from '../lint/panel-state';
-import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef } from '../lint/report';
+import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteGroup, NoteRef, ReportIssue } from '../lint/report';
 import { COMPASS_ICON } from '../utils/constants';
 
 export const COMPASS_VIEW_TYPE = 'compass';
@@ -147,6 +147,12 @@ export class CompassView extends ItemView {
 		if (report.elsewhereHint) header.createDiv({ cls: 'compass-lint-hint', text: report.elsewhereHint });
 		header.createDiv({ cls: 'compass-lint-ran-at', text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
 		const { unsortable, sorted, idFirstHint } = report;
+		// **This note** has one group, named in the header already: list its issues without a group header.
+		if (report.scope.kind === 'note') {
+			const issues = [...unsortable, ...sorted].flatMap((group) => group.issues);
+			if (issues.length > 0) this.renderIssues(panel.createDiv({ cls: 'compass-lint-issues' }), issues);
+			return;
+		}
 		if (unsortable.length > 0) {
 			panel.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
 			if (idFirstHint) panel.createDiv({ cls: 'compass-lint-hint', text: idFirstHint });
@@ -248,18 +254,7 @@ export class CompassView extends ItemView {
 			this.addNoteLink(self.createDiv({ cls: 'tree-item-inner' }), group);
 			addFlair(self, String(group.issues.length));
 			const children = groupEl.createDiv({ cls: 'tree-item-children' });
-			for (const issue of group.issues) {
-				const row = children.createDiv({ cls: 'tree-item compass-lint-issue' }).createDiv({ cls: 'tree-item-self' });
-				const text = row.createDiv({ cls: 'tree-item-inner compass-lint-text' });
-				text.createSpan({ cls: 'compass-lint-name', text: issue.name });
-				text.appendText(' ');
-				const detail = text.createSpan({ cls: 'compass-lint-detail' });
-				for (const part of issue.detailParts) {
-					if (typeof part === 'string') detail.appendText(part);
-					else this.addNoteLink(detail, part);
-				}
-				setTooltip(addFlair(row, issue.rule, 'compass-lint-rule'), issue.ruleSummary);
-			}
+			this.renderIssues(children, group.issues);
 
 			const toggle = () => {
 				const collapsed = !groupEl.hasClass('is-collapsed');
@@ -279,6 +274,22 @@ export class CompassView extends ItemView {
 				evt.preventDefault();
 				toggle();
 			});
+		}
+	}
+
+	/** One tree item row per lint issue: its name, its muted detail, and its rule badge in the flair slot. */
+	private renderIssues(parent: HTMLElement, issues: ReportIssue[]): void {
+		for (const issue of issues) {
+			const row = parent.createDiv({ cls: 'tree-item compass-lint-issue' }).createDiv({ cls: 'tree-item-self' });
+			const text = row.createDiv({ cls: 'tree-item-inner compass-lint-text' });
+			text.createSpan({ cls: 'compass-lint-name', text: issue.name });
+			text.appendText(' ');
+			const detail = text.createSpan({ cls: 'compass-lint-detail' });
+			for (const part of issue.detailParts) {
+				if (typeof part === 'string') detail.appendText(part);
+				else this.addNoteLink(detail, part);
+			}
+			setTooltip(addFlair(row, issue.rule, 'compass-lint-rule'), issue.ruleSummary);
 		}
 	}
 
