@@ -8,4 +8,41 @@ views {
       include compass, obsidian
     }
   }
+
+  view components of compass {
+    title 'Components'
+    description 'The parts of Compass and how they depend on each other. Each group has its own view, with what it uses in Obsidian.'
+
+    group 'Wiring' {
+      include compass.plugin, compass.settings
+    }
+    group 'Lint' {
+      include compass.lint-store, compass.vault-notes, compass.note-rules, compass.lint-report
+    }
+    group 'Display' {
+      include compass.compass-panel, compass.status-bar
+    }
+    autoLayout TopBottom
+  }
+
+  view wiring of compass {
+    title 'Wiring'
+    description 'Lifecycle and settings, and what they use in Obsidian'
+
+    include compass.plugin, compass.settings, obsidian
+  }
+
+  view lint of compass {
+    title 'Lint'
+    description 'Collecting main notes and linting them, and what that uses in Obsidian'
+
+    include compass.lint-store, compass.vault-notes, compass.note-rules, compass.lint-report, obsidian
+  }
+
+  view display of compass {
+    title 'Display'
+    description 'What shows lint runs, and what it uses in Obsidian'
+
+    include compass.compass-panel, compass.status-bar, obsidian
+  }
 }
