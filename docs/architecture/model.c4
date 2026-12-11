@@ -4,7 +4,11 @@ model {
   }
 
   compass = system 'Compass' {
-    description 'Obsidian plugin that lints main notes against the Dotted Folgezettel note rules.'
+    description '''
+      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules.
+
+      There is no Container view: Compass is one bundled script running in Obsidian\'s process, and its settings are stored by Obsidian, so a Container view would hold a single box.
+    '''
   }
 
   obsidian = external-system 'Obsidian' {
