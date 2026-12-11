@@ -15,16 +15,10 @@ jobs:
         steps:
             - uses: actions/checkout@v6
 
-            - name: Use Node.js
-              uses: actions/setup-node@v6
-              with:
-                  node-version: 24
-                  cache: 'npm'
+            - uses: ./.github/actions/setup
 
             - name: Build plugin
-              run: |
-                  npm ci
-                  npm run build
+              run: pnpm run build
 
             - name: Check for optional styles
               id: styles

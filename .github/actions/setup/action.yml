@@ -1,0 +1,19 @@
+name: Set up pnpm and Node.js
+description: Install pnpm, set up Node.js with the pnpm cache, and install dependencies from the lockfile.
+
+inputs:
+    node-version:
+        description: Node.js version to use.
+        required: false
+        default: '24'
+
+runs:
+    using: composite
+    steps:
+        - uses: pnpm/action-setup@v6
+        - uses: actions/setup-node@v6
+          with:
+              node-version: ${{ inputs.node-version }}
+              cache: 'pnpm'
+        - run: pnpm install --frozen-lockfile
+          shell: bash
