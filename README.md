@@ -17,6 +17,6 @@ Copy `main.js`, `manifest.json` and `styles.css` to `<Vault>/.obsidian/plugins/c
 ## Development
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
