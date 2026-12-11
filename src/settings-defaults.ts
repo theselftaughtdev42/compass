@@ -1,4 +1,4 @@
-/** Settings shape and defaults, kept free of `obsidian` imports so the CLI can use them. */
+/** Settings shape and defaults, kept free of `obsidian` imports so they stay pure and easy to test. */
 import { LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from './rules/title-heading';
 
 export interface CompassSettings {

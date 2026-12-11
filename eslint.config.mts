@@ -47,17 +47,6 @@ export default defineConfig(
 		},
 	},
 	{
-		// Node command-line tools (npm run lint:notes / lint:note), never bundled into the plugin.
-		files: ['src/cli/**/*.ts'],
-		languageOptions: { globals: { ...globals.node } },
-		rules: {
-			'no-console': 'off',
-			'obsidianmd/rule-custom-message': 'off',
-			'obsidianmd/no-nodejs-modules': 'off',
-			'obsidianmd/hardcoded-config-path': 'off',
-		},
-	},
-	{
 		// Tests run in Node under vitest, never bundled into the plugin.
 		files: ['src/**/*.test.ts'],
 		rules: {
