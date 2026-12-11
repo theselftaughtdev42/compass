@@ -1,0 +1,11 @@
+views {
+  view index {
+    title 'Context'
+    description 'Who uses Compass and what it depends on'
+
+    include user
+    group 'Obsidian app' {
+      include compass, obsidian
+    }
+  }
+}

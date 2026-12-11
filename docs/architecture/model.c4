@@ -1,0 +1,21 @@
+model {
+  user = person 'User' {
+    description 'Keeps a Dotted Folgezettel Zettelkasten in Obsidian'
+  }
+
+  compass = system 'Compass' {
+    description 'Obsidian plugin that lints main notes against the Dotted Folgezettel note rules.'
+  }
+
+  obsidian = external-system 'Obsidian' {
+    description 'The note-taking app.'
+  }
+
+  user -> compass 'reviews lint issues, changes settings using'
+  user -> obsidian 'edits notes using'
+
+  compass -> obsidian 'reads the metadata cache from'
+  compass -> obsidian 'listens to note events from'
+  compass -> obsidian 'adds the panel, commands and status bar to'
+  compass -> obsidian 'saves settings to'
+}

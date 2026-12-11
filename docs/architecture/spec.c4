@@ -1,0 +1,13 @@
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system
+  element external-system {
+    style {
+      color muted
+    }
+  }
+}
