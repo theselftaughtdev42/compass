@@ -35,7 +35,7 @@ pnpm run build
 
 - ESLint is preconfigured with `eslint-plugin-obsidianmd` for Obsidian-specific rules.
 - Run `pnpm run lint` to lint the project.
-- A GitHub Action automatically lints every commit on all branches.
+- CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, and a `test` job that builds and tests on each Node version in the matrix. Add new checks as jobs there; shared setup lives in `.github/actions/setup`.
 
 ## File & folder conventions
 
