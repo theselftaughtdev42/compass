@@ -86,7 +86,10 @@ pnpm run build
     - Optional: `author`, `authorUrl`, `fundingUrl` (string or map)
 - Never change `id` after release. Treat it as stable API.
 - Keep `minAppVersion` accurate when using newer APIs.
-- Canonical requirements are coded here: https://github.com/obsidianmd/obsidian-releases/blob/master/.github/workflows/validate-plugin-entry.yml
+- `id` must be unique across published plugins and must not contain `obsidian`.
+- `description`: at most 250 characters, ends with a period, no emoji, starts with an action (not "This is a plugin…").
+- Omit `fundingUrl` unless you accept donations.
+- Canonical requirements: [Submission requirements for plugins](https://docs.obsidian.md/Community+directory/Submission+requirements+for+plugins).
 
 ## Testing
 
@@ -106,9 +109,15 @@ pnpm run build
 ## Versioning & releases
 
 - Bump the version with `pnpm version <patch|minor|major>`: it updates `package.json`, `manifest.json` and `versions.json` (plugin version → minimum app version), commits, and tags without a leading `v` (`tagVersionPrefix` in `pnpm-workspace.yaml`).
-- Create a GitHub release whose tag exactly matches `manifest.json`'s `version`. Do not use a leading `v`.
-- Attach `manifest.json`, `main.js`, and `styles.css` (if present) to the release as individual assets.
-- After the initial release, follow the process to add/update your plugin in the community catalog as required.
+- Push the tag (`git push --follow-tags`). `.github/workflows/release.yml` builds, attests `main.js` and `styles.css`, and creates a **draft** release with `main.js`, `manifest.json` and `styles.css` as assets; publish the draft by hand. The workflow needs **Settings → Actions → General → Workflow permissions** set to **Read and write**.
+- The release tag must exactly match `manifest.json`'s `version`. Do not use a leading `v`.
+- Obsidian reads `manifest.json` on the default branch to find the latest version, then downloads the assets from the release with that tag.
+
+### Community directory
+
+- Submit through the [Community directory](https://community.obsidian.md), not a PR to `obsidianmd/obsidian-releases`: sign in with an Obsidian account, link GitHub, then **Add your plugin**. See [Submit your plugin](https://docs.obsidian.md/Plugins/Releasing/Submit+your+plugin).
+- The directory reads `manifest.json` at HEAD of the default branch, and needs `README.md`, `LICENSE` and `manifest.json` in the repo root.
+- Review is automated; fix what it reports by publishing a new release with a higher version. The plugin isn't installable from Obsidian until those errors are resolved.
 
 ## Security, privacy, and compliance
 
@@ -275,7 +284,8 @@ this.registerInterval(
 
 - Obsidian sample plugin: https://github.com/obsidianmd/obsidian-sample-plugin
 - API documentation: https://docs.obsidian.md
-- Developer policies: https://docs.obsidian.md/Developer+policies
+- Developer policies: https://docs.obsidian.md/Community+directory/Developer+policies
+- Submission requirements: https://docs.obsidian.md/Community+directory/Submission+requirements+for+plugins
 - Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
 - Style guide: https://help.obsidian.md/style-guide
 
