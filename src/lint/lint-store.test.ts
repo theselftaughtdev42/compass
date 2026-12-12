@@ -100,6 +100,17 @@ describe('LintStore', () => {
 		expect(store.stale).toBe(false);
 	});
 
+	it('reads nothing and keeps no run with no main notes folder set', async () => {
+		const { store, settings, collect } = setup();
+		await store.lint();
+		settings.mainNotesFolder = '';
+		await store.lint();
+		expect(store.folderIsSet).toBe(false);
+		expect(collect).toHaveBeenCalledTimes(1);
+		expect(store.run).toBeNull();
+		expect(store.missingFolder).toBeNull();
+	});
+
 	it("doesn't lint on a change before the first lint", async () => {
 		const { store, collect } = setup();
 		store.mainNoteChanged('Main/1-One.md');

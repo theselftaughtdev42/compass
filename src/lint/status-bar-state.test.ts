@@ -12,7 +12,7 @@ function state(input: Partial<Omit<StatusBarStateInput, 'store'>> & { store?: Pa
 	return statusBarState({
 		showInStatusBar: true,
 		...input,
-		store: { run: runWith(0), missingFolder: null, autoLint: true, ...input.store },
+		store: { run: runWith(0), folderIsSet: true, missingFolder: null, autoLint: true, ...input.store },
 	});
 }
 
@@ -32,6 +32,11 @@ describe('statusBarState', () => {
 
 	it('is hidden before the first run', () => {
 		expect(state({ store: { run: null } })).toEqual({ kind: 'hidden' });
+	});
+
+	it('asks for a main notes folder when none is set', () => {
+		expect(state({ store: { folderIsSet: false, run: null } })).toEqual({ kind: 'no-folder' });
+		expect(statusBarLabel({ kind: 'no-folder' })).toBe('Set folder');
 	});
 
 	it('shows a missing main notes folder over any count', () => {

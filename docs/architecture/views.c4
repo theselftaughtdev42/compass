@@ -82,7 +82,7 @@ views {
       }
     }
     compass.lint-store -> compass.vault-notes 'collects main notes using'
-    compass.vault-notes -> obsidian 'reads the metadata cache from'
+    compass.vault-notes -> obsidian 'walks the main notes folder, reads the metadata cache using'
     compass.lint-store -> compass.note-rules 'lints the main notes using'
     parallel {
       compass.compass-panel <- compass.lint-store 'notifies of the new lint run'

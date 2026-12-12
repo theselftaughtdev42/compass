@@ -114,6 +114,12 @@ export class CompassView extends ItemView {
 			attr: { role: 'tabpanel', id: panelId(this.selected), 'aria-labelledby': tabButtonId(this.selected) },
 		});
 		switch (view.kind) {
+			case 'no-folder':
+				renderEmptyState(panel, {
+					icon: 'folder-cog',
+					text: 'Set your main notes folder in Settings → Compass to start linting.',
+				});
+				return;
 			case 'missing-folder':
 				renderEmptyState(panel, {
 					icon: 'alert-triangle',
