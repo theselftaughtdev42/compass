@@ -26,3 +26,31 @@ jobs:
                   node-version: ${{ matrix.node-version }}
             - run: pnpm run build
             - run: pnpm test
+
+    architecture-changes:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            pull-requests: read
+        outputs:
+            changed: ${{ steps.filter.outputs.architecture }}
+        steps:
+            - uses: actions/checkout@v6
+            - uses: dorny/paths-filter@v3
+              id: filter
+              with:
+                  filters: |
+                      architecture:
+                          - 'docs/architecture/**'
+                          - 'package.json'
+                          - 'pnpm-lock.yaml'
+
+    architecture:
+        needs: architecture-changes
+        if: needs.architecture-changes.outputs.changed == 'true'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+            - uses: ./.github/actions/setup
+            - run: pnpm run architecture:validate
+            - run: pnpm run architecture:format-check

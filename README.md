@@ -20,3 +20,7 @@ Copy `main.js`, `manifest.json` and `styles.css` to `<Vault>/.obsidian/plugins/c
 pnpm install
 pnpm run dev
 ```
+
+### Architecture
+
+The architecture is modelled with [LikeC4](https://likec4.dev) in [`docs/architecture/`](docs/architecture/). Run `pnpm run architecture:preview` to browse the diagrams (needs Node 22.23.3 or later).

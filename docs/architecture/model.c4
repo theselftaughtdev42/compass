@@ -1,0 +1,102 @@
+model {
+  user = person 'User' {
+    description 'Keeps a Dotted Folgezettel Zettelkasten in Obsidian'
+  }
+
+  compass = system 'Compass' {
+    description '''
+      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules.
+
+      There is no Container view: Compass is one bundled script running in Obsidian\'s process, and its settings are stored by Obsidian, so a Container view would hold a single box.
+    '''
+
+    plugin = component 'Plugin' {
+      description 'Lifecycle and wiring: loads settings; registers the view, commands, ribbon icon, status bar and note events; creates the lint store'
+      link ../../src/main.ts
+      link ../../src/commands/lint.ts
+      link ../../src/utils/constants.ts
+    }
+
+    settings = component 'Settings' {
+      description 'Settings tab, defaults and validation; follows renames of the main notes folder'
+      link ../../src/settings.ts
+      link ../../src/settings-defaults.ts
+    }
+
+    lint-store = component 'Lint store' {
+      description 'The one holder of lint state: latest lint run, missing main notes folder, stale flag; lints automatically (debounced) or on request'
+      link ../../src/lint/lint-store.ts
+    }
+
+    vault-notes = component 'Vault notes' {
+      description 'Collects main notes from Obsidian\'s metadata cache'
+      link ../../src/lint/vault-notes.ts
+      link ../../src/utils/folder-path.ts
+    }
+
+    note-rules = component 'Note rules' {
+      description 'Pure Dotted Folgezettel ID parsing and lint issue detection'
+      link ../../src/rules/
+    }
+
+    lint-report = component 'Lint report' {
+      description 'Groups a lint run\'s lint issues for display'
+      link ../../src/lint/report.ts
+    }
+
+    compass-panel = component 'Compass panel' {
+      description 'The side panel: tabs, toolbar, empty states, lint issue tree'
+      link ../../src/ui/compass-view.ts
+      link ../../src/ui/panel-chrome.ts
+      link ../../src/ui/lint-tree.ts
+      link ../../src/lint/panel-state.ts
+    }
+
+    status-bar = component 'Status bar' {
+      description 'Status bar item showing the lint run\'s state'
+      link ../../src/ui/status-bar.ts
+      link ../../src/lint/status-bar-state.ts
+    }
+
+    plugin -> settings 'loads settings and adds the settings tab using'
+    plugin -> lint-store 'creates and reports note and setting changes to'
+    plugin -> vault-notes 'collects main notes using'
+    plugin -> compass-panel 'registers and opens'
+    plugin -> status-bar 'adds'
+
+    settings -> plugin 'saves changed settings through'
+    settings -> vault-notes 'follows main notes folder renames using'
+    settings -> note-rules 'reads title heading modes from'
+
+    lint-store -> vault-notes 'checks which changed files are main notes using'
+    lint-store -> note-rules 'lints main notes using'
+
+    vault-notes -> note-rules 'builds main note inputs for'
+
+    lint-report -> note-rules 'reads Dotted Folgezettel IDs and lint issue names from'
+
+    compass-panel -> lint-store 'shows the lint run from'
+    compass-panel -> lint-report 'groups lint issues using'
+    status-bar -> lint-store 'shows the lint run state from'
+    status-bar -> plugin 'reads the status bar setting from'
+  }
+
+  obsidian = external-system 'Obsidian' {
+    description 'The note-taking app.'
+    icon tech:obsidian-icon
+  }
+
+  user -> compass 'reviews lint issues, changes settings using'
+  user -> obsidian 'edits notes using'
+
+  compass -> obsidian 'reads the metadata cache from'
+  compass -> obsidian 'listens to note events from'
+  compass -> obsidian 'adds the panel, commands and status bar to'
+  compass -> obsidian 'saves settings to'
+
+  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings using'
+  compass.settings -> obsidian 'adds the settings tab, listens to folder renames using'
+  compass.vault-notes -> obsidian 'reads the metadata cache from'
+  compass.compass-panel -> obsidian 'listens to note events, opens notes using'
+  compass.status-bar -> obsidian 'adds the status bar item to'
+}

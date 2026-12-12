@@ -1,0 +1,92 @@
+views {
+  // One colour and icon per component, shared by every view, so a component
+  // looks the same wherever it appears. Colour follows the component's group.
+  style compass.plugin { color indigo; icon bootstrap:plug }
+  style compass.settings { color indigo; icon bootstrap:gear }
+  style compass.lint-store { color green; icon bootstrap:database }
+  style compass.vault-notes { color green; icon bootstrap:journals }
+  style compass.note-rules { color green; icon bootstrap:rulers }
+  style compass.lint-report { color green; icon bootstrap:list-ul }
+  style compass.compass-panel { color amber; icon bootstrap:layout-sidebar-reverse; shape browser }
+  style compass.status-bar { color amber; icon bootstrap:info-square }
+
+  view index {
+    title 'Context'
+    description 'Who uses Compass and what it depends on'
+
+    include user
+    group 'Obsidian app' {
+      include compass, obsidian
+    }
+  }
+
+  view components of compass {
+    title 'Components'
+    description 'The parts of Compass and how they depend on each other'
+
+    group 'Wiring' {
+      color indigo
+      opacity 10%
+      border dashed
+      include compass.plugin, compass.settings
+    }
+    group 'Display' {
+      color amber
+      opacity 10%
+      border dashed
+      include compass.compass-panel, compass.status-bar
+    }
+    group 'Lint' {
+      color green
+      opacity 10%
+      border dashed
+      include compass.lint-store, compass.vault-notes, compass.note-rules, compass.lint-report
+    }
+
+    // Calls back to Wiring run against the left-to-right flow, so draw them
+    // faintly. Settings saving through Plugin is drawn without its label,
+    // which would sit on the opposite arrow's (see model.c4 for it).
+    include compass.settings -> compass.plugin with { title ''; line dotted; color muted }
+    include compass.status-bar -> compass.plugin with { line dotted; color muted }
+
+    rank sink { compass.note-rules }
+
+    autoLayout LeftRight 140 140
+  }
+
+  dynamic view automatic-lint {
+    variant sequence
+
+    title 'Automatic lint'
+    description 'With "Lint automatically" on: how a lint run starts by itself and reaches the lint surfaces (ADR-0001)'
+
+    alt {
+      when 'layout ready' {
+        obsidian -> compass.plugin 'reports the layout ready'
+        compass.plugin -> compass.lint-store 'asks to lint now'
+      }
+      when 'main note event' {
+        obsidian -> compass.plugin 'reports a file created, deleted, renamed or re-indexed'
+        compass.plugin -> compass.lint-store 'reports the changed paths'
+        compass.lint-store -> compass.vault-notes 'checks which changed files are main notes using'
+      }
+      when 'main notes folder renamed' {
+        obsidian -> compass.settings 'reports the main notes folder renamed'
+        compass.settings -> compass.plugin 'saves the new folder through'
+        compass.plugin -> compass.lint-store 'reports the setting change'
+      }
+      else 'setting event' {
+        user -> compass.settings 'changes a setting in'
+        compass.settings -> compass.plugin 'saves the setting through'
+        compass.plugin -> compass.lint-store 'reports the setting change'
+      }
+    }
+    compass.lint-store -> compass.vault-notes 'collects main notes using'
+    compass.vault-notes -> obsidian 'reads the metadata cache from'
+    compass.lint-store -> compass.note-rules 'lints the main notes using'
+    parallel {
+      compass.compass-panel <- compass.lint-store 'notifies of the new lint run'
+      compass.status-bar <- compass.lint-store 'notifies of the new lint run'
+    }
+  }
+}
