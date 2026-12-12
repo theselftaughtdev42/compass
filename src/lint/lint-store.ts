@@ -55,6 +55,11 @@ export class LintStore {
 		return this.latestRun;
 	}
 
+	/** Whether a main notes folder is set. Until it is, the store lints nothing. */
+	get folderSet(): boolean {
+		return this.deps.settings().mainNotesFolder !== '';
+	}
+
 	/** The main notes folder the latest lint couldn't find, or null once a lint finds it. */
 	get missingFolder(): string | null {
 		return this.missing;
@@ -81,6 +86,14 @@ export class LintStore {
 		this.cancel();
 		const id = ++this.started;
 		const { mainNotesFolder: folder, options } = this.deps.settings();
+		if (folder === '') {
+			// No folder set: read nothing and keep no run.
+			this.latestRun = null;
+			this.missing = null;
+			this.isStale = false;
+			this.emit();
+			return;
+		}
 		const changesBefore = this.changes;
 		const notes = await this.deps.collect(folder);
 		if (id !== this.started) return;

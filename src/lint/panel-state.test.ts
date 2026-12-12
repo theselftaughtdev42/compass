@@ -11,11 +11,18 @@ function state(input: Partial<Omit<PanelStateInput, 'store'>> & { store?: Partia
 		tab: 'all',
 		mainNoteActive: true,
 		...input,
-		store: { run: RUN, missingFolder: null, stale: false, ...input.store },
+		store: { run: RUN, folderSet: true, missingFolder: null, stale: false, ...input.store },
 	});
 }
 
 describe('panelState', () => {
+	it('asks for a main notes folder when none is set, over everything', () => {
+		for (const autoLint of [true, false]) {
+			const s = state({ autoLint, store: { folderSet: false, run: null, stale: true } });
+			expect(s).toEqual({ view: { kind: 'no-folder' }, showStale: false, showRerun: false });
+		}
+	});
+
 	it('shows a missing main notes folder over everything', () => {
 		for (const autoLint of [true, false]) {
 			for (const run of [RUN, null]) {

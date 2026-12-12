@@ -9,7 +9,7 @@ export type { CompassSettings } from './settings-defaults';
 
 export function normalizeFolderPath(path: string): string {
 	const trimmed = path.trim();
-	if (trimmed === '' || trimmed === '/') return '';
+	if (trimmed === '' || trimmed === '/') return trimmed;
 	return normalizePath(trimmed);
 }
 
@@ -42,7 +42,7 @@ export class CompassSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: 'Main notes folder',
-						desc: 'Folder that holds your main notes. Leave empty to use the vault root.',
+						desc: 'Folder that holds your main notes. Compass reads only this folder, and lints nothing until it is set. Enter / to use the whole vault.',
 						control: { type: 'folder', key: 'mainNotesFolder', placeholder: 'main' },
 					},
 					{

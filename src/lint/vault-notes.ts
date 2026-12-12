@@ -1,4 +1,4 @@
-import { App, TFile } from 'obsidian';
+import { App, TFile, Vault } from 'obsidian';
 import { MainNoteInput } from '../rules/lint';
 import { isMainNotePath } from '../utils/folder-path';
 
@@ -7,16 +7,20 @@ const CACHE_WAIT_MS = 3000;
 
 /**
  * Every markdown file in the main notes folder, with `previous` and the first
- * heading read from the metadata cache, or null if the folder doesn't exist.
+ * heading read from the metadata cache, or null if the folder doesn't exist. Reads nothing with no folder set.
  */
 export async function collectMainNotes(
 	app: App,
 	mainNotesFolder: string,
 ): Promise<MainNoteInput[] | null> {
-	if (mainNotesFolder !== '' && !app.vault.getFolderByPath(mainNotesFolder)) return null;
-	const files = app.vault
-		.getMarkdownFiles()
-		.filter((file) => isInMainNotesFolder(file, mainNotesFolder));
+	// Walk only the main notes folder rather than listing every file in the vault.
+	if (mainNotesFolder === '') return [];
+	const folder = mainNotesFolder === '/' ? app.vault.getRoot() : app.vault.getFolderByPath(mainNotesFolder);
+	if (!folder) return null;
+	const files: TFile[] = [];
+	Vault.recurseChildren(folder, (file) => {
+		if (file instanceof TFile && file.extension === 'md') files.push(file);
+	});
 
 	// Right after startup some notes may not be indexed yet; linting them would
 	// report a missing previous link that is really there.
