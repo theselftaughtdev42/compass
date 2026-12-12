@@ -44,6 +44,17 @@ export default defineConfig(
 					ignoreRegex: ['^main$'],
 				},
 			],
+			// Compass reads only the main notes folder. Listing every file in the vault gets flagged
+			// in plugin review as vault enumeration: walk the folder with `Vault.recurseChildren`.
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector:
+						'MemberExpression[property.name=/^(getFiles|getMarkdownFiles|getAllLoadedFiles|getAllFolders)$/]',
+					message:
+						'Don\'t enumerate the whole vault. Walk the main notes folder with Vault.recurseChildren instead.',
+				},
+			],
 		},
 	},
 	{
