@@ -1,4 +1,4 @@
-import { debounce, ItemView, Keymap, moment, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
+import { debounce, getLanguage, ItemView, Keymap, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { LintTabId, panelState } from '../lint/panel-state';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
@@ -223,6 +223,8 @@ export class CompassView extends ItemView {
 
 /** The time of day for a run today, else the date and time. */
 function ranAtText(ranAt: Date): string {
-	const time = moment(ranAt);
-	return time.format(time.isSame(moment(), 'day') ? 'LTS' : 'll LTS');
+	// Intl, not Obsidian's `moment`: plugin review can't resolve moment's types, so it reads as `any`.
+	const time = ranAt.toLocaleTimeString(getLanguage(), { timeStyle: 'medium' });
+	if (ranAt.toDateString() === new Date().toDateString()) return time;
+	return `${ranAt.toLocaleDateString(getLanguage(), { dateStyle: 'medium' })} ${time}`;
 }
