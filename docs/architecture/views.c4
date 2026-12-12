@@ -58,7 +58,7 @@ views {
     variant sequence
 
     title 'Automatic lint'
-    description 'With Lint automatically on: how a lint run starts by itself and reaches the surfaces (ADR-0001)'
+    description 'With "Lint automatically" on: how a lint run starts by itself and reaches the lint surfaces (ADR-0001)'
 
     alt {
       when 'layout ready' {
@@ -68,20 +68,25 @@ views {
       when 'main note event' {
         obsidian -> compass.plugin 'reports a file created, deleted, renamed or re-indexed'
         compass.plugin -> compass.lint-store 'reports the changed paths'
-        compass.lint-store -> compass.vault-notes 'checks for main notes, then waits 1 s of quiet, using'
+        compass.lint-store -> compass.vault-notes 'checks which changed files are main notes using'
+      }
+      when 'main notes folder renamed' {
+        obsidian -> compass.settings 'reports the main notes folder renamed'
+        compass.settings -> compass.plugin 'saves the new folder through'
+        compass.plugin -> compass.lint-store 'reports the setting change'
       }
       else 'setting event' {
         user -> compass.settings 'changes a setting in'
         compass.settings -> compass.plugin 'saves the setting through'
-        compass.plugin -> compass.lint-store 'reports the setting change; it waits 1 s of quiet'
+        compass.plugin -> compass.lint-store 'reports the setting change'
       }
     }
     compass.lint-store -> compass.vault-notes 'collects main notes using'
     compass.vault-notes -> obsidian 'reads the metadata cache from'
-    compass.lint-store -> compass.note-rules 'lints the main notes using, and holds the new lint run'
+    compass.lint-store -> compass.note-rules 'lints the main notes using'
     parallel {
-      compass.lint-store -> compass.compass-panel 'notifies of the change'
-      compass.lint-store -> compass.status-bar 'notifies of the change'
+      compass.compass-panel <- compass.lint-store 'notifies of the new lint run'
+      compass.status-bar <- compass.lint-store 'notifies of the new lint run'
     }
   }
 }

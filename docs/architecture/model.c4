@@ -59,7 +59,7 @@ model {
     }
 
     plugin -> settings 'loads settings and adds the settings tab using'
-    plugin -> lint-store 'creates and reports note changes to'
+    plugin -> lint-store 'creates and reports note and setting changes to'
     plugin -> vault-notes 'collects main notes using'
     plugin -> compass-panel 'registers and opens'
     plugin -> status-bar 'adds'
