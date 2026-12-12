@@ -13,7 +13,7 @@ export type LintTabId = LintScope['kind'];
 export interface PanelStoreState {
 	run: LintRun | null;
 	/** Whether a main notes folder is set. */
-	folderSet: boolean;
+	folderIsSet: boolean;
 	missingFolder: string | null;
 	stale: boolean;
 }
@@ -49,8 +49,8 @@ export interface PanelState {
 }
 
 export function panelState({ store, autoLint, tab, mainNoteActive }: PanelStateInput): PanelState {
-	const { run, folderSet, missingFolder, stale } = store;
-	if (!folderSet) return { view: { kind: 'no-folder' }, showStale: false, showRerun: false };
+	const { run, folderIsSet, missingFolder, stale } = store;
+	if (!folderIsSet) return { view: { kind: 'no-folder' }, showStale: false, showRerun: false };
 	const showRerun = !autoLint || stale;
 	if (missingFolder !== null) {
 		return { view: { kind: 'missing-folder', folder: missingFolder }, showStale: false, showRerun };

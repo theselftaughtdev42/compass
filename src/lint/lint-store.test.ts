@@ -105,7 +105,7 @@ describe('LintStore', () => {
 		await store.lint();
 		settings.mainNotesFolder = '';
 		await store.lint();
-		expect(store.folderSet).toBe(false);
+		expect(store.folderIsSet).toBe(false);
 		expect(collect).toHaveBeenCalledTimes(1);
 		expect(store.run).toBeNull();
 		expect(store.missingFolder).toBeNull();

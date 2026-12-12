@@ -9,7 +9,7 @@ import { LintRun } from './lint-store';
 export interface StatusBarStoreState {
 	run: LintRun | null;
 	/** Whether a main notes folder is set. */
-	folderSet: boolean;
+	folderIsSet: boolean;
 	missingFolder: string | null;
 	/** The **Lint automatically** setting, as the store reads it. */
 	autoLint: boolean;
@@ -30,7 +30,7 @@ export type StatusBarState =
 
 export function statusBarState({ store, showInStatusBar }: StatusBarStateInput): StatusBarState {
 	if (!store.autoLint || !showInStatusBar) return { kind: 'hidden' };
-	if (!store.folderSet) return { kind: 'no-folder' };
+	if (!store.folderIsSet) return { kind: 'no-folder' };
 	if (store.missingFolder !== null) return { kind: 'missing-folder' };
 	if (!store.run) return { kind: 'hidden' };
 	return { kind: 'issues', count: store.run.issues.length };

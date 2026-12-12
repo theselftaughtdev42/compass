@@ -29,7 +29,7 @@ model {
     }
 
     vault-notes = component 'Vault notes' {
-      description 'Collects main notes from Obsidian\'s metadata cache'
+      description 'Walks the main notes folder and reads each main note from Obsidian\'s metadata cache'
       link ../../src/lint/vault-notes.ts
       link ../../src/utils/folder-path.ts
     }
@@ -96,7 +96,7 @@ model {
 
   compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames using'
-  compass.vault-notes -> obsidian 'reads the metadata cache from'
+  compass.vault-notes -> obsidian 'walks the main notes folder, reads the metadata cache using'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'
   compass.status-bar -> obsidian 'adds the status bar item to'
 }

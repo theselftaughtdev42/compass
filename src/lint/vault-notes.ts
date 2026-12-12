@@ -1,6 +1,6 @@
 import { App, TFile, Vault } from 'obsidian';
 import { MainNoteInput } from '../rules/lint';
-import { isMainNotePath } from '../utils/folder-path';
+import { isFolderSet, isMainNotePath, VAULT_ROOT } from '../utils/folder-path';
 
 /** How long to wait for the metadata cache before linting with what it has. */
 const CACHE_WAIT_MS = 3000;
@@ -14,8 +14,8 @@ export async function collectMainNotes(
 	mainNotesFolder: string,
 ): Promise<MainNoteInput[] | null> {
 	// Walk only the main notes folder rather than listing every file in the vault.
-	if (mainNotesFolder === '') return [];
-	const folder = mainNotesFolder === '/' ? app.vault.getRoot() : app.vault.getFolderByPath(mainNotesFolder);
+	if (!isFolderSet(mainNotesFolder)) return [];
+	const folder = mainNotesFolder === VAULT_ROOT ? app.vault.getRoot() : app.vault.getFolderByPath(mainNotesFolder);
 	if (!folder) return null;
 	const files: TFile[] = [];
 	Vault.recurseChildren(folder, (file) => {

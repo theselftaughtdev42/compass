@@ -1,7 +1,7 @@
 /** The plugin's one lint run, kept free of `obsidian` imports so it can be tested. */
 import { LintIssue, lintNotes, MainNoteInput } from '../rules/lint';
 import { LintOptions } from '../rules/title-heading';
-import { isMainNotePath } from '../utils/folder-path';
+import { isFolderSet, isMainNotePath } from '../utils/folder-path';
 
 /** How long an automatic re-lint waits after the last change. */
 export const AUTO_LINT_MS = 1000;
@@ -56,8 +56,8 @@ export class LintStore {
 	}
 
 	/** Whether a main notes folder is set. Until it is, the store lints nothing. */
-	get folderSet(): boolean {
-		return this.deps.settings().mainNotesFolder !== '';
+	get folderIsSet(): boolean {
+		return isFolderSet(this.deps.settings().mainNotesFolder);
 	}
 
 	/** The main notes folder the latest lint couldn't find, or null once a lint finds it. */
@@ -86,7 +86,7 @@ export class LintStore {
 		this.cancel();
 		const id = ++this.started;
 		const { mainNotesFolder: folder, options } = this.deps.settings();
-		if (folder === '') {
+		if (!isFolderSet(folder)) {
 			// No folder set: read nothing and keep no run.
 			this.latestRun = null;
 			this.missing = null;

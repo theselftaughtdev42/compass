@@ -2,14 +2,15 @@ import { App, normalizePath, Platform, PluginSettingTab, SettingDefinitionItem, 
 import type CompassPlugin from './main';
 import { TITLE_HEADING_MODES, type TitleHeadingMode } from './rules/title-heading';
 import type { CompassSettings } from './settings-defaults';
-import { renamedFolderPath } from './utils/folder-path';
+import { NO_FOLDER, renamedFolderPath, VAULT_ROOT } from './utils/folder-path';
 
 export { DEFAULT_SETTINGS } from './settings-defaults';
 export type { CompassSettings } from './settings-defaults';
 
 export function normalizeFolderPath(path: string): string {
 	const trimmed = path.trim();
-	if (trimmed === '' || trimmed === '/') return trimmed;
+	// Keep the two special values as they are: normalizePath would turn them into each other.
+	if (trimmed === NO_FOLDER || trimmed === VAULT_ROOT) return trimmed;
 	return normalizePath(trimmed);
 }
 
