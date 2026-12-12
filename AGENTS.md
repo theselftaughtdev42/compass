@@ -6,6 +6,19 @@
 - Entry point: `src/main.ts` compiled to `main.js` and loaded by Obsidian.
 - Required release artifacts: `main.js`, `manifest.json`, and optional `styles.css`.
 
+## Architecture model
+
+`docs/architecture/` holds a LikeC4 model of Compass: its components, how they depend on each other and on Obsidian, and the lint flows. Preview it with `pnpm run architecture:preview`. When you change the model, also run `pnpm run architecture:validate` and `pnpm run architecture:format-check`.
+
+Update the model in the same change when:
+
+- a component is added, removed, renamed, split or merged, for example a new module that doesn't fold into an existing component, or a file that moves to another component;
+- a dependency between components appears or goes away, for example a new import that crosses component lines;
+- Compass starts or stops using part of Obsidian, which changes a Compass → Obsidian relationship;
+- a drawn flow changes: what triggers a lint, the order of the steps, or what re-renders.
+
+Changes that stay inside one component need no update, for example new lint rules, refactors or UI copy.
+
 ## Environment & tooling
 
 - Node.js: use current LTS (Node 18+ recommended).
