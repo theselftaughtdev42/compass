@@ -22,7 +22,7 @@ views {
 
   view components of compass {
     title 'Components'
-    description 'The parts of Compass and how they depend on each other. Each group has its own view, with what it uses in Obsidian.'
+    description 'The parts of Compass and how they depend on each other'
 
     group 'Wiring' {
       color indigo
@@ -44,42 +44,13 @@ views {
     }
 
     // Calls back to Wiring run against the left-to-right flow, so draw them
-    // faintly. Settings saving through Plugin loses its label here, which
-    // would sit on the opposite arrow's; the Wiring view shows it.
+    // faintly. Settings saving through Plugin is drawn without its label,
+    // which would sit on the opposite arrow's (see model.c4 for it).
     include compass.settings -> compass.plugin with { title ''; line dotted; color muted }
     include compass.status-bar -> compass.plugin with { line dotted; color muted }
 
     rank sink { compass.note-rules }
 
     autoLayout LeftRight 140 140
-  }
-
-  view wiring of compass {
-    title 'Wiring'
-    description 'Lifecycle and settings, and what they use in Obsidian'
-
-    include compass.plugin, compass.settings, obsidian
-    include compass.settings -> compass.plugin with { line dotted; color muted }
-    rank same { compass.plugin, compass.settings }
-    autoLayout TopBottom 120 100
-  }
-
-  view lint of compass {
-    title 'Lint'
-    description 'Collecting main notes and linting them, and what that uses in Obsidian'
-
-    include compass.lint-store, compass.vault-notes, compass.note-rules, compass.lint-report, obsidian
-    rank same { compass.lint-store, compass.lint-report }
-    rank sink { compass.note-rules, obsidian }
-    autoLayout TopBottom 120 100
-  }
-
-  view display of compass {
-    title 'Display'
-    description 'What shows lint runs, and what it uses in Obsidian'
-
-    include compass.compass-panel, compass.status-bar, obsidian
-    rank same { compass.compass-panel, compass.status-bar }
-    autoLayout TopBottom 120 100
   }
 }
