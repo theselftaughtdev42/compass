@@ -44,6 +44,20 @@ export default defineConfig(
 					ignoreRegex: ['^main$'],
 				},
 			],
+			// Plugin review can't resolve the types of Obsidian's `moment`, so anything built on it
+			// reads as `any` and fails the no-unsafe-* rules there, though it passes here.
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: 'obsidian',
+							importNames: ['moment'],
+							message: 'Plugin review sees moment as `any`. Format dates with Intl instead.',
+						},
+					],
+				},
+			],
 			// Compass reads only the main notes folder. Listing every file in the vault gets flagged
 			// in plugin review as vault enumeration: walk the folder with `Vault.recurseChildren`.
 			'no-restricted-syntax': [
