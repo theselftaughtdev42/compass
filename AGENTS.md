@@ -30,7 +30,10 @@ Changes that stay inside one component need no update, for example new lint rule
 
 ```bash
 pnpm install
+pnpm dlx skills@1.10.1 install --frozen-lockfile
 ```
+
+The second command restores the agent skills listed in `skills-lock.json` into `.agents/skills/` (gitignored).
 
 ### Dev (watch)
 
