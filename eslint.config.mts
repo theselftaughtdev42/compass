@@ -14,6 +14,9 @@ export default defineConfig(
 		'package.json',
 		'pnpm-lock.yaml',
 		'tsconfig.json',
+		'e2e/tsconfig.json',
+		'e2e-results',
+		'.obsidian-cache',
 	]),
 	{
 		languageOptions: {
@@ -78,6 +81,20 @@ export default defineConfig(
 			'obsidianmd/no-nodejs-modules': 'off',
 			// Node has no `window`, so tests stand one in with the (fake) global timers.
 			'obsidianmd/prefer-window-timers': 'off',
+		},
+	},
+	{
+		// e2e tests run in Node and drive a real Obsidian through Playwright; they are never bundled.
+		files: ['e2e/**/*.ts'],
+		languageOptions: { globals: { ...globals.node } },
+		rules: {
+			'no-console': 'off',
+			'obsidianmd/rule-custom-message': 'off',
+			'no-restricted-globals': 'off',
+			'obsidianmd/hardcoded-config-path': 'off',
+			'obsidianmd/no-nodejs-modules': 'off',
+			'obsidianmd/prefer-window-timers': 'off',
+			'obsidianmd/ui/sentence-case': 'off',
 		},
 	},
 );

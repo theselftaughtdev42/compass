@@ -24,3 +24,7 @@ data.json
 # Agent skills, restored from skills-lock.json
 .agents/
 .claude/skills/
+
+# Obsidian downloads and e2e results (see e2e/README.md)
+.obsidian-cache/
+e2e-results/
