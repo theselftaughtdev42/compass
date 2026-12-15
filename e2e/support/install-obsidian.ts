@@ -2,7 +2,7 @@
  * Downloads and unpacks the Obsidian desktop app for the e2e tests, once per version.
  *
  * Linux only: it fetches the official AppImage from Obsidian's GitHub releases and extracts it into
- * `.obsidian-cache/<version>/`. On another OS, point `OBSIDIAN_PATH` at an installed Obsidian binary.
+ * `.obsidian-cache/<version>-<arch>/`. On another OS, point `OBSIDIAN_PATH` at an installed Obsidian binary.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -35,7 +35,8 @@ export async function obsidianExecutable(): Promise<string> {
 	}
 
 	const version = process.env.OBSIDIAN_VERSION ?? DEFAULT_OBSIDIAN_VERSION;
-	const dir = path.join(CACHE_DIR, version);
+	// One folder per architecture, so a cache shared across platforms never runs the other's binary.
+	const dir = path.join(CACHE_DIR, `${version}-${process.arch}`);
 	const executable = path.join(dir, 'obsidian');
 	if (existsSync(executable)) return executable;
 
@@ -57,7 +58,7 @@ export async function obsidianExecutable(): Promise<string> {
 
 	// Extract next to the cache in a scratch folder, then move into place, so an interrupted run
 	// never leaves a half-extracted version that looks installed.
-	const scratch = path.join(CACHE_DIR, `.extract-${version}-${process.pid}`);
+	const scratch = path.join(CACHE_DIR, `.extract-${version}-${process.arch}-${process.pid}`);
 	rmSync(scratch, { recursive: true, force: true });
 	mkdirSync(scratch, { recursive: true });
 	try {

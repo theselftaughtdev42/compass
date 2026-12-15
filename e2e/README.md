@@ -9,11 +9,11 @@ Use them to prove that a change works, or that a bug is fixed, in Obsidian itsel
 ```bash
 pnpm run e2e:docker                   # in a Linux container, as CI does (needs Docker): use this on macOS
 pnpm run e2e                          # on this machine: Linux, or OBSIDIAN_PATH set
-pnpm run e2e -- -g "previous link"    # one test, by name (works with e2e:docker too)
+pnpm run e2e -g "previous link"       # one test, by name (works with e2e:docker too)
 ```
 
 - Screenshots go to `e2e-results/screenshots/`, and the HTML report to `e2e-results/report/` (`pnpm exec playwright show-report e2e-results/report`).
-- On Linux the first run downloads the Obsidian AppImage from GitHub into `.obsidian-cache/<version>/` (about 140 MB), checks it against the SHA-256 pinned in `support/install-obsidian.ts`, and reuses it after that. Both folders are gitignored.
+- On Linux the first run downloads the Obsidian AppImage from GitHub into `.obsidian-cache/<version>-<arch>/` (about 140 MB), checks it against the SHA-256 pinned in `support/install-obsidian.ts`, and reuses it after that. Both folders are gitignored.
 - With no `DISPLAY`, the harness starts its own virtual display with `Xvfb`, so it runs headless in containers and CI. Install it with `apt-get install xvfb` if it is missing. Unpacking the AppImage needs `libz.so` (`apt-get install zlib1g-dev`), which GitHub's Ubuntu runners already have.
 - `OBSIDIAN_VERSION=1.x.y` tests against another Obsidian release; pin its SHA-256 in `support/install-obsidian.ts`, or pass it in `OBSIDIAN_SHA256`. `OBSIDIAN_PATH=/path/to/obsidian` uses an Obsidian you already have, which is how `pnpm run e2e` runs on macOS and Windows; it opens a real window on your screen.
 

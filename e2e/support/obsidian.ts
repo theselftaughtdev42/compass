@@ -11,7 +11,15 @@ import { obsidianExecutable, REPO_ROOT } from './install-obsidian';
 
 const PLUGIN_ID = 'compass';
 const PLUGIN_FILES = ['main.js', 'manifest.json', 'styles.css'];
+/**
+ * How long all of startup may take, together. It must stay well under the test timeout: if Playwright
+ * times out a test while the fixture is still starting, close() never runs and Obsidian's detached
+ * process group outlives the run.
+ */
 const STARTUP_TIMEOUT_MS = 60_000;
+
+/** The time left before a shared deadline, never 0 (which Playwright reads as "no timeout"). */
+type Remaining = () => number;
 
 export interface LaunchOptions {
 	/** A folder under `e2e/vaults/` to copy. */
@@ -50,7 +58,9 @@ export type Capture = (page: Page, name: string) => Promise<void>;
 export async function launchObsidian(options: LaunchOptions, capture: Capture): Promise<ObsidianApp> {
 	const executable = await obsidianExecutable();
 	if (!existsSync(path.join(REPO_ROOT, 'main.js'))) throw new Error('main.js is missing: run `pnpm run build` first.');
-	const display = await startDisplay();
+	const deadline = Date.now() + STARTUP_TIMEOUT_MS;
+	const remaining: Remaining = () => Math.max(1, deadline - Date.now());
+	const display = await startDisplay(remaining);
 
 	let root: string | undefined;
 	let obsidian: ChildProcess | undefined;
@@ -89,21 +99,21 @@ export async function launchObsidian(options: LaunchOptions, capture: Capture): 
 		);
 		obsidian.stdout?.on('data', (d: Buffer) => logs.push(d.toString()));
 
-		const endpoint = await devtoolsEndpoint(obsidian, logs);
+		const endpoint = await devtoolsEndpoint(obsidian, logs, remaining);
 		browser = await chromium.connectOverCDP(endpoint);
-		page = await vaultWindow(browser);
+		page = await vaultWindow(browser, remaining);
 		// A vault opened for the first time asks whether to trust its plugins: answer as a user would.
 		const trust = page.getByRole('button', { name: 'Trust author and enable plugins' });
-		await trust.click({ timeout: STARTUP_TIMEOUT_MS });
+		await trust.click({ timeout: remaining() });
 		await page.waitForFunction(
 			(id) => {
 				const { app } = window as unknown as ObsidianWindow;
 				return !!app?.workspace?.layoutReady && !!app.plugins?.plugins?.[id];
 			},
 			PLUGIN_ID,
-			{ timeout: STARTUP_TIMEOUT_MS },
+			{ timeout: remaining() },
 		);
-		await closeOtherWindows(browser, page);
+		await closeOtherWindows(browser, page, remaining);
 		return { page, vaultPath, close };
 	} catch (error) {
 		if (page) await capture(page, 'startup-failure').catch(() => undefined);
@@ -140,10 +150,13 @@ function prepareConfig(configHome: string, vaultPath: string): void {
 }
 
 /** Reads the DevTools URL that Electron prints on stderr once it listens. */
-function devtoolsEndpoint(child: ChildProcess, logs: string[]): Promise<string> {
+function devtoolsEndpoint(child: ChildProcess, logs: string[], remaining: Remaining): Promise<string> {
 	return new Promise((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error('timed out waiting for DevTools')), STARTUP_TIMEOUT_MS);
-		child.once('exit', (code) => reject(new Error(`Obsidian exited with code ${code}`)));
+		const timer = setTimeout(() => reject(new Error('timed out waiting for DevTools')), remaining());
+		child.once('exit', (code) => {
+			clearTimeout(timer);
+			reject(new Error(`Obsidian exited with code ${code}`));
+		});
 		child.stderr?.on('data', (data: Buffer) => {
 			const text = data.toString();
 			logs.push(text);
@@ -157,8 +170,8 @@ function devtoolsEndpoint(child: ChildProcess, logs: string[]): Promise<string> 
 }
 
 /** The window showing the vault (not the starter or vault picker window). */
-async function vaultWindow(browser: Browser): Promise<Page> {
-	const page = await poll(() => windows(browser).find((p) => p.url().includes('/index.html')), STARTUP_TIMEOUT_MS);
+async function vaultWindow(browser: Browser, remaining: Remaining): Promise<Page> {
+	const page = await poll(() => windows(browser).find((p) => p.url().includes('/index.html')), remaining());
 	if (!page) throw new Error('no vault window opened');
 	return page;
 }
@@ -167,14 +180,16 @@ async function vaultWindow(browser: Browser): Promise<Page> {
  * Trusting the vault opens Settings in a second window, which then takes Obsidian's `activeWindow`
  * and swallows modals such as the command palette. Close it and give the vault window focus back.
  */
-async function closeOtherWindows(browser: Browser, main: Page): Promise<void> {
+async function closeOtherWindows(browser: Browser, main: Page, remaining: Remaining): Promise<void> {
 	const others = () => windows(browser).filter((p) => p !== main);
 	// It appears just after the plugins load: wait for it, however slow the machine.
-	const opened = await poll(() => (others().length > 0 ? true : undefined), STARTUP_TIMEOUT_MS);
+	const opened = await poll(() => (others().length > 0 ? true : undefined), remaining());
 	if (!opened) throw new Error('the Settings window that trusting the vault opens never appeared');
 	for (const page of others()) await page.close();
 	await main.bringToFront();
-	await main.waitForFunction(() => (window as unknown as ObsidianWindow).activeWindow === window);
+	await main.waitForFunction(() => (window as unknown as ObsidianWindow).activeWindow === window, undefined, {
+		timeout: remaining(),
+	});
 }
 
 function windows(browser: Browser): Page[] {
@@ -197,7 +212,7 @@ interface Display {
 }
 
 /** Uses the current display, or starts a virtual one with Xvfb on Linux when there is none. */
-async function startDisplay(): Promise<Display> {
+async function startDisplay(remaining: Remaining): Promise<Display> {
 	if (process.platform !== 'linux' || process.env.DISPLAY) return { env: {}, stop: async () => undefined };
 	const xvfb = spawn('Xvfb', ['-displayfd', '1', '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], {
 		stdio: ['ignore', 'pipe', 'ignore'],
@@ -205,7 +220,7 @@ async function startDisplay(): Promise<Display> {
 	const stop = () => killAndWait(xvfb, () => xvfb.kill());
 	try {
 		const display = await new Promise<string>((resolve, reject) => {
-			const timer = setTimeout(() => reject(new Error('timed out waiting for Xvfb')), STARTUP_TIMEOUT_MS);
+			const timer = setTimeout(() => reject(new Error('timed out waiting for Xvfb')), remaining());
 			xvfb.once('error', () => reject(new Error('Xvfb not found: install it (apt-get install xvfb) or set DISPLAY.')));
 			xvfb.once('exit', (code, signal) => reject(new Error(`Xvfb exited (${signal ?? code}) before it started.`)));
 			xvfb.stdout?.once('data', (data: Buffer) => {
