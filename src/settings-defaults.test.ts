@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { lintOptionsFrom } from './settings-defaults';
+import { DEFAULT_LINT_OPTIONS } from './rules/title-heading';
+
+describe('lintOptionsFrom', () => {
+	it('gives the defaults with no saved data', () => {
+		expect(lintOptionsFrom(null)).toEqual(DEFAULT_LINT_OPTIONS);
+		expect(lintOptionsFrom(undefined)).toEqual(DEFAULT_LINT_OPTIONS);
+		expect(lintOptionsFrom({})).toEqual(DEFAULT_LINT_OPTIONS);
+	});
+
+	it('keeps valid saved values', () => {
+		expect(
+			lintOptionsFrom({ titleHeading: 'required', onlyCountH1Headings: false, allowIdInHeading: true }),
+		).toEqual({ titleHeading: 'required', onlyCountH1Headings: false, allowIdInHeading: true });
+		expect(lintOptionsFrom({ titleHeading: 'if-present' }).titleHeading).toBe('if-present');
+	});
+
+	it('falls back to the default for each invalid value', () => {
+		expect(
+			lintOptionsFrom({ titleHeading: 'always', onlyCountH1Headings: 'no', allowIdInHeading: 'yes' }),
+		).toEqual(DEFAULT_LINT_OPTIONS);
+		expect(lintOptionsFrom({ titleHeading: 1, onlyCountH1Headings: 0, allowIdInHeading: 1 })).toEqual(
+			DEFAULT_LINT_OPTIONS,
+		);
+	});
+});

@@ -17,6 +17,7 @@ export default defineConfig(
 		'e2e/tsconfig.json',
 		'e2e-results',
 		'.obsidian-cache',
+		'coverage',
 	]),
 	{
 		languageOptions: {
@@ -25,7 +26,7 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['eslint.config.mts', 'manifest.json'],
+					allowDefaultProject: ['eslint.config.mts', 'vitest.config.ts', 'manifest.json'],
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.json'],
@@ -95,6 +96,14 @@ export default defineConfig(
 			'obsidianmd/no-nodejs-modules': 'off',
 			'obsidianmd/prefer-window-timers': 'off',
 			'obsidianmd/ui/sentence-case': 'off',
+		},
+	},
+	{
+		// Unit tests and their stand-ins build a test DOM and fake Obsidian; they are never bundled.
+		files: ['src/**/*.test.ts', 'src/test-support/**/*.ts'],
+		rules: {
+			'obsidianmd/prefer-create-el': 'off',
+			'obsidianmd/prefer-window-timers': 'off',
 		},
 	},
 );
