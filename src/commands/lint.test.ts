@@ -1,12 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from '../main';
-import { openCompassPanel, toggleCompassPanel } from './lint';
+import { DEFAULT_SETTINGS } from '../settings-defaults';
+import { Platform, TFile, TFolder } from '../test-support/obsidian';
+import { addStatusBarItem } from '../ui/status-bar';
+import { openCompassPanel, registerLint, toggleCompassPanel } from './lint';
 
 // The real view builds Obsidian UI; these tests only need to tell it apart.
-vi.mock('../ui/compass-view', () => ({ COMPASS_VIEW_TYPE: 'compass', CompassView: class {} }));
+vi.mock('../ui/compass-view', () => ({
+	COMPASS_VIEW_TYPE: 'compass',
+	CompassView: class {
+		selectTab = vi.fn();
+	},
+}));
 vi.mock('../ui/status-bar', () => ({ addStatusBarItem: vi.fn() }));
 
-const { CompassView } = (await import('../ui/compass-view')) as unknown as { CompassView: new () => object };
+const { CompassView } = (await import('../ui/compass-view')) as unknown as {
+	CompassView: new () => { selectTab: (id: string) => void };
+};
 
 /** A workspace whose right sidebar can be collapsed, and which may already hold a Compass leaf. */
 function setup({ panel = false, shown = true, collapsed = false, noRightLeaf = false } = {}) {
@@ -113,5 +123,110 @@ describe('toggleCompassPanel', () => {
 		// Once the open has finished, the next toggle closes the panel.
 		expect(await toggleCompassPanel(plugin)).toBeNull();
 		expect(leaves).toHaveLength(0);
+	});
+});
+
+/** A plugin for registerLint, over a vault whose events the test fires. */
+function registerSetup() {
+	const { plugin, workspace, leaves } = setup();
+	const handlers = new Map<string, (...args: unknown[]) => void>();
+	const on = (source: string) => (name: string, cb: (...args: unknown[]) => void) => {
+		handlers.set(`${source}:${name}`, cb);
+		return cb;
+	};
+	let layoutReady: () => void = () => {};
+	const commands = new Map<string, () => void>();
+	const cleanups: (() => unknown)[] = [];
+	Object.assign(plugin.app, {
+		vault: { on: on('vault') },
+		metadataCache: { on: on('metadataCache') },
+	});
+	Object.assign(workspace, { onLayoutReady: (cb: () => void) => (layoutReady = cb) });
+	const fake = Object.assign(plugin, {
+		settings: { ...DEFAULT_SETTINGS, mainNotesFolder: 'Main' },
+		register: (cb: () => unknown) => cleanups.push(cb),
+		registerEvent: vi.fn(),
+		registerView: vi.fn(),
+		addRibbonIcon: vi.fn(),
+		addCommand: ({ id, callback }: { id: string; callback: () => void }) => commands.set(id, callback),
+	});
+	const store = registerLint(fake);
+	const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...args);
+	return { plugin: fake, store, commands, cleanups, leaves, fire, layoutReady: () => layoutReady() };
+}
+
+describe('registerLint', () => {
+	afterEach(() => {
+		Platform.isMobile = false;
+		vi.clearAllMocks();
+	});
+
+	it('adds the lint commands, the panel, its ribbon icon and the status bar item', () => {
+		const { plugin, commands } = registerSetup();
+		expect([...commands.keys()]).toEqual(['lint-note', 'lint-all-notes', 'toggle-panel']);
+		expect(plugin.registerView).toHaveBeenCalledWith('compass', expect.any(Function));
+		expect(plugin.addRibbonIcon).toHaveBeenCalledWith('compass', 'Toggle Compass panel', expect.any(Function));
+		expect(addStatusBarItem).toHaveBeenCalledTimes(1);
+	});
+
+	it('adds no status bar item on mobile', () => {
+		Platform.isMobile = true;
+		registerSetup();
+		expect(addStatusBarItem).not.toHaveBeenCalled();
+	});
+
+	it('disposes the store on unload', () => {
+		const { store, cleanups } = registerSetup();
+		const dispose = vi.spyOn(store, 'dispose');
+		cleanups.forEach((cb) => cb());
+		expect(dispose).toHaveBeenCalled();
+	});
+
+	it('watches the vault only once the layout is ready, telling the store about file changes', () => {
+		const { plugin, store, fire, layoutReady } = registerSetup();
+		const ready = vi.spyOn(store, 'layoutReady').mockImplementation(() => {});
+		const changed = vi.spyOn(store, 'mainNoteChanged').mockImplementation(() => {});
+		expect(plugin.registerEvent).not.toHaveBeenCalled();
+
+		layoutReady();
+		expect(ready).toHaveBeenCalled();
+		expect(plugin.registerEvent).toHaveBeenCalledTimes(4);
+		const note = new TFile('Main/1-A.md');
+		fire('vault:create', note);
+		fire('vault:delete', note);
+		fire('metadataCache:changed', note);
+		fire('vault:rename', note, 'Main/1-Old.md');
+		expect(changed.mock.calls).toEqual([['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md', 'Main/1-Old.md']]);
+
+		fire('vault:create', new TFolder('Main/Sub'));
+		expect(changed).toHaveBeenCalledTimes(4);
+	});
+
+	it.each([
+		['lint-note', 'note'],
+		['lint-all-notes', 'all'],
+	])('%s lints, then shows the panel on the %s tab', async (id, tab) => {
+		const { store, commands, leaves } = registerSetup();
+		const lint = vi.spyOn(store, 'lint').mockResolvedValue();
+		commands.get(id)?.();
+		await vi.waitFor(() => expect(leaves).toHaveLength(1));
+		expect(lint).toHaveBeenCalled();
+		const view = leaves[0]?.view as { selectTab: ReturnType<typeof vi.fn> };
+		await vi.waitFor(() => expect(view.selectTab).toHaveBeenCalledWith(tab));
+	});
+
+	it('toggle-panel opens the panel without linting', async () => {
+		const { store, commands, leaves } = registerSetup();
+		const lint = vi.spyOn(store, 'lint');
+		commands.get('toggle-panel')?.();
+		await vi.waitFor(() => expect(leaves).toHaveLength(1));
+		expect(lint).not.toHaveBeenCalled();
+	});
+
+	it('opens the panel on the All notes tab from the status bar item', async () => {
+		const { leaves } = registerSetup();
+		const onSelect = vi.mocked(addStatusBarItem).mock.calls[0]?.[2];
+		await onSelect?.();
+		expect((leaves[0]?.view as { selectTab: ReturnType<typeof vi.fn> }).selectTab).toHaveBeenCalledWith('all');
 	});
 });

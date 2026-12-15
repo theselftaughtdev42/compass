@@ -98,4 +98,12 @@ export default defineConfig(
 			'obsidianmd/ui/sentence-case': 'off',
 		},
 	},
+	{
+		// Unit tests and their stand-ins build a test DOM and fake Obsidian; they are never bundled.
+		files: ['src/**/*.test.ts', 'src/test-support/**/*.ts'],
+		rules: {
+			'obsidianmd/prefer-create-el': 'off',
+			'obsidianmd/prefer-window-timers': 'off',
+		},
+	},
 );

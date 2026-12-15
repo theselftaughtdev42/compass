@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type CompassPlugin from './main';
+import { CompassSettingTab, DEFAULT_SETTINGS, followMainNotesFolderRenames, normalizeFolderPath } from './settings';
+import { Platform, TFile, TFolder } from './test-support/obsidian';
+
+function fakePlugin(settings = {}) {
+	const renames: ((file: unknown, oldPath: string) => void)[] = [];
+	const plugin = {
+		settings: { ...DEFAULT_SETTINGS, ...settings },
+		app: {
+			vault: {
+				on: (_: string, cb: (file: unknown, oldPath: string) => void) => (renames.push(cb), cb),
+			},
+		},
+		registerEvent: vi.fn(),
+		saveSettings: vi.fn(async () => {}),
+		setSetting: vi.fn(async () => {}),
+	};
+	const rename = (file: unknown, oldPath: string) => renames.forEach((cb) => cb(file, oldPath));
+	return { plugin, asPlugin: plugin as unknown as CompassPlugin, rename };
+}
+
+describe('normalizeFolderPath', () => {
+	it('trims and normalizes a folder path', () => {
+		expect(normalizeFolderPath('  Zettel//Main/ ')).toBe('Zettel/Main');
+	});
+
+	it('keeps the no-folder and vault-root values apart', () => {
+		expect(normalizeFolderPath('  ')).toBe('');
+		expect(normalizeFolderPath(' / ')).toBe('/');
+	});
+});
+
+describe('followMainNotesFolderRenames', () => {
+	it('follows a rename of the folder or a folder above it, and saves', () => {
+		const { plugin, asPlugin, rename } = fakePlugin({ mainNotesFolder: 'Zettel/Main' });
+		followMainNotesFolderRenames(asPlugin);
+		expect(plugin.registerEvent).toHaveBeenCalledTimes(1);
+		rename(new TFolder('Notes'), 'Zettel');
+		expect(plugin.settings.mainNotesFolder).toBe('Notes/Main');
+		rename(new TFolder('Notes/Primary'), 'Notes/Main');
+		expect(plugin.settings.mainNotesFolder).toBe('Notes/Primary');
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(2);
+	});
+
+	it('ignores files and unrelated folders', () => {
+		const { plugin, asPlugin, rename } = fakePlugin({ mainNotesFolder: 'Main' });
+		followMainNotesFolderRenames(asPlugin);
+		rename(new TFile('Other.md'), 'Main');
+		rename(new TFolder('Elsewhere'), 'Archive');
+		expect(plugin.settings.mainNotesFolder).toBe('Main');
+		expect(plugin.saveSettings).not.toHaveBeenCalled();
+	});
+});
+
+describe('CompassSettingTab', () => {
+	afterEach(() => {
+		Platform.isMobile = false;
+	});
+
+	function tab(settings = {}) {
+		const { plugin, asPlugin } = fakePlugin(settings);
+		const settingTab = new CompassSettingTab({} as never, asPlugin);
+		const refresh = vi.spyOn(settingTab, 'refreshDomState');
+		const items = () => settingTab.getSettingDefinitions().flatMap((group) => ('items' in group ? group.items : []));
+		const item = (name: string) => items().find((i) => i && 'name' in i && i.name === name) as { visible?: () => boolean } | undefined;
+		return { plugin, settingTab, refresh, items, item };
+	}
+
+	it('shows the status bar setting only on desktop, and only while lint is automatic', () => {
+		const { plugin, item } = tab();
+		expect(item('Show in status bar')?.visible?.()).toBe(true);
+		plugin.settings.autoLint = false;
+		expect(item('Show in status bar')?.visible?.()).toBe(false);
+		Platform.isMobile = true;
+		expect(item('Show in status bar')).toBeUndefined();
+	});
+
+	it('shows the title heading options only while the check is on', () => {
+		const { plugin, item } = tab();
+		expect(item('Only count # headings')?.visible?.()).toBe(false);
+		expect(item('Allow ID in heading')?.visible?.()).toBe(false);
+		plugin.settings.titleHeading = 'if-present';
+		expect(item('Only count # headings')?.visible?.()).toBe(true);
+		expect(item('Allow ID in heading')?.visible?.()).toBe(true);
+	});
+
+	it('saves a control value as its setting, normalizing the folder', async () => {
+		const { plugin, settingTab, refresh } = tab();
+		await settingTab.setControlValue('mainNotesFolder', ' Main/ ');
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('mainNotesFolder', 'Main');
+		await settingTab.setControlValue('titleHeading', 'required');
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('titleHeading', 'required');
+		await settingTab.setControlValue('autoLint', false);
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('autoLint', false);
+		expect(refresh).toHaveBeenCalledTimes(3);
+	});
+
+	it('ignores an unknown key or a value of the wrong type', async () => {
+		const { plugin, settingTab, refresh } = tab();
+		await settingTab.setControlValue('nope', true);
+		await settingTab.setControlValue('toString', true);
+		await settingTab.setControlValue('mainNotesFolder', 3);
+		await settingTab.setControlValue('autoLint', 'yes');
+		await settingTab.setControlValue('titleHeading', 'always');
+		expect(plugin.setSetting).not.toHaveBeenCalled();
+		expect(refresh).not.toHaveBeenCalled();
+	});
+});
