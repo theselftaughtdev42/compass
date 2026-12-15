@@ -28,3 +28,4 @@ data.json
 # Obsidian downloads and e2e results (see e2e/README.md)
 .obsidian-cache/
 e2e-results/
+coverage

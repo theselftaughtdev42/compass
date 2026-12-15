@@ -17,6 +17,7 @@ export default defineConfig(
 		'e2e/tsconfig.json',
 		'e2e-results',
 		'.obsidian-cache',
+		'coverage',
 	]),
 	{
 		languageOptions: {
@@ -25,7 +26,7 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['eslint.config.mts', 'manifest.json'],
+					allowDefaultProject: ['eslint.config.mts', 'vitest.config.ts', 'manifest.json'],
 				},
 				tsconfigRootDir: import.meta.dirname,
 				extraFileExtensions: ['.json'],
