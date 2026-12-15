@@ -14,7 +14,7 @@ const PLUGIN_FILES = ['main.js', 'manifest.json', 'styles.css'];
 const STARTUP_TIMEOUT_MS = 60_000;
 
 export interface LaunchOptions {
-	/** A folder under `e2e/vaults/` to copy, or an absolute path to a vault. */
+	/** A folder under `e2e/vaults/` to copy. */
 	vault: string;
 	/** The plugin's settings, written to its `data.json` before Obsidian starts. */
 	settings?: Record<string, unknown>;
@@ -28,50 +28,67 @@ export interface ObsidianApp {
 	close(): Promise<void>;
 }
 
-/** Starts Obsidian on a fresh copy of the vault and waits until the plugin has loaded. */
-export async function launchObsidian(options: LaunchOptions): Promise<ObsidianApp> {
+/** An Obsidian window, with the undocumented parts of it that the harness uses. */
+export type ObsidianWindow = Window & {
+	activeWindow: Window;
+	app?: {
+		workspace: {
+			layoutReady: boolean;
+			openLinkText(link: string, source: string, newLeaf: boolean): Promise<void>;
+		};
+		plugins: { plugins: Record<string, unknown> };
+	};
+};
+
+/** Saves a screenshot of a window under `name`, as evidence. */
+export type Capture = (page: Page, name: string) => Promise<void>;
+
+/**
+ * Starts Obsidian on a fresh copy of the vault and waits until the plugin has loaded. If it doesn't
+ * start, `capture` saves a `startup-failure` screenshot before everything is cleaned up.
+ */
+export async function launchObsidian(options: LaunchOptions, capture: Capture): Promise<ObsidianApp> {
 	const executable = await obsidianExecutable();
-	const mainJs = path.join(REPO_ROOT, 'main.js');
-	if (!existsSync(mainJs)) throw new Error('main.js is missing: run `pnpm run build` first.');
+	if (!existsSync(path.join(REPO_ROOT, 'main.js'))) throw new Error('main.js is missing: run `pnpm run build` first.');
+	const display = await startDisplay();
 
-	const root = mkdtempSync(path.join(os.tmpdir(), 'compass-e2e-'));
-	const vaultPath = path.join(root, 'vault');
-	const configHome = path.join(root, 'config');
-	prepareVault(options, vaultPath);
-	prepareConfig(configHome, vaultPath);
-
-	const display = await ensureDisplay();
-	const obsidian = spawn(
-		executable,
-		[
-			'--no-sandbox',
-			'--disable-gpu',
-			'--disable-dev-shm-usage',
-			'--remote-debugging-port=0',
-			`--user-data-dir=${path.join(configHome, 'obsidian')}`,
-		],
-		{
-			env: { ...process.env, ...display.env, HOME: root, XDG_CONFIG_HOME: configHome },
-			stdio: ['ignore', 'pipe', 'pipe'],
-		},
-	);
-	const logs: string[] = [];
-	obsidian.stdout?.on('data', (d: Buffer) => logs.push(d.toString()));
-
+	let root: string | undefined;
+	let obsidian: ChildProcess | undefined;
 	let browser: Browser | undefined;
 	let page: Page | undefined;
+	const logs: string[] = [];
 	const close = async () => {
 		await browser?.close().catch(() => undefined);
-		if (obsidian.exitCode === null && obsidian.signalCode === null) {
-			const exited = new Promise((resolve) => obsidian.once('exit', resolve));
-			obsidian.kill('SIGKILL');
-			await exited;
-		}
-		display.stop();
-		rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+		if (obsidian) await killAndWait(obsidian, killGroup(obsidian));
+		await display.stop();
+		if (root) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 	};
 
 	try {
+		root = mkdtempSync(path.join(os.tmpdir(), 'compass-e2e-'));
+		const vaultPath = path.join(root, 'vault');
+		const configHome = path.join(root, 'config');
+		prepareVault(options, vaultPath);
+		prepareConfig(configHome, vaultPath);
+
+		obsidian = spawn(
+			executable,
+			[
+				'--no-sandbox',
+				'--disable-gpu',
+				'--disable-dev-shm-usage',
+				'--remote-debugging-port=0',
+				`--user-data-dir=${path.join(configHome, 'obsidian')}`,
+			],
+			{
+				env: { ...process.env, ...display.env, HOME: root, XDG_CONFIG_HOME: configHome },
+				stdio: ['ignore', 'pipe', 'pipe'],
+				// Its own process group, so close() can kill its renderer and GPU processes with it.
+				detached: process.platform !== 'win32',
+			},
+		);
+		obsidian.stdout?.on('data', (d: Buffer) => logs.push(d.toString()));
+
 		const endpoint = await devtoolsEndpoint(obsidian, logs);
 		browser = await chromium.connectOverCDP(endpoint);
 		page = await vaultWindow(browser);
@@ -80,7 +97,7 @@ export async function launchObsidian(options: LaunchOptions): Promise<ObsidianAp
 		await trust.click({ timeout: STARTUP_TIMEOUT_MS });
 		await page.waitForFunction(
 			(id) => {
-				const app = (window as unknown as { app?: ObsidianInternals }).app;
+				const { app } = window as unknown as ObsidianWindow;
 				return !!app?.workspace?.layoutReady && !!app.plugins?.plugins?.[id];
 			},
 			PLUGIN_ID,
@@ -89,21 +106,14 @@ export async function launchObsidian(options: LaunchOptions): Promise<ObsidianAp
 		await closeOtherWindows(browser, page);
 		return { page, vaultPath, close };
 	} catch (error) {
-		const shot = path.join(REPO_ROOT, 'e2e-results', 'startup-failure.png');
-		await page?.screenshot({ path: shot }).catch(() => undefined);
+		if (page) await capture(page, 'startup-failure').catch(() => undefined);
 		await close();
-		throw new Error(`Obsidian did not start: ${String(error)}\nScreenshot (if any): ${shot}\n--- Obsidian output ---\n${logs.join('')}`);
+		throw new Error(`Obsidian did not start: ${String(error)}\n--- Obsidian output ---\n${logs.join('')}`);
 	}
 }
 
-/** The bits of Obsidian's undocumented `App` the launcher waits on. */
-interface ObsidianInternals {
-	workspace?: { layoutReady?: boolean };
-	plugins?: { plugins?: Record<string, unknown> };
-}
-
 function prepareVault({ vault, settings }: LaunchOptions, vaultPath: string): void {
-	const source = path.isAbsolute(vault) ? vault : path.join(REPO_ROOT, 'e2e', 'vaults', vault);
+	const source = path.join(REPO_ROOT, 'e2e', 'vaults', vault);
 	if (!existsSync(source)) throw new Error(`No test vault at ${source}`);
 	cpSync(source, vaultPath, { recursive: true });
 
@@ -148,16 +158,9 @@ function devtoolsEndpoint(child: ChildProcess, logs: string[]): Promise<string> 
 
 /** The window showing the vault (not the starter or vault picker window). */
 async function vaultWindow(browser: Browser): Promise<Page> {
-	const deadline = Date.now() + STARTUP_TIMEOUT_MS;
-	while (Date.now() < deadline) {
-		for (const context of browser.contexts()) {
-			for (const page of context.pages()) {
-				if (page.url().includes('/index.html')) return page;
-			}
-		}
-		await new Promise((r) => setTimeout(r, 250));
-	}
-	throw new Error('no vault window opened');
+	const page = await poll(() => windows(browser).find((p) => p.url().includes('/index.html')), STARTUP_TIMEOUT_MS);
+	if (!page) throw new Error('no vault window opened');
+	return page;
 }
 
 /**
@@ -165,24 +168,75 @@ async function vaultWindow(browser: Browser): Promise<Page> {
  * and swallows modals such as the command palette. Close it and give the vault window focus back.
  */
 async function closeOtherWindows(browser: Browser, main: Page): Promise<void> {
-	const others = () => browser.contexts().flatMap((c) => c.pages()).filter((p) => p !== main);
-	// The settings window appears just after the plugins load.
-	const deadline = Date.now() + 3_000;
-	while (others().length === 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+	const others = () => windows(browser).filter((p) => p !== main);
+	// It appears just after the plugins load: wait for it, however slow the machine.
+	const opened = await poll(() => (others().length > 0 ? true : undefined), STARTUP_TIMEOUT_MS);
+	if (!opened) throw new Error('the Settings window that trusting the vault opens never appeared');
 	for (const page of others()) await page.close();
 	await main.bringToFront();
-	await main.waitForFunction(() => (window as unknown as { activeWindow: Window }).activeWindow === window);
+	await main.waitForFunction(() => (window as unknown as ObsidianWindow).activeWindow === window);
+}
+
+function windows(browser: Browser): Page[] {
+	return browser.contexts().flatMap((c) => c.pages());
+}
+
+/** Calls `find` until it returns a value, or until `timeoutMs` has passed (then `undefined`). */
+async function poll<T>(find: () => T | undefined, timeoutMs: number): Promise<T | undefined> {
+	const deadline = Date.now() + timeoutMs;
+	for (;;) {
+		const found = find();
+		if (found !== undefined || Date.now() >= deadline) return found;
+		await new Promise((r) => setTimeout(r, 100));
+	}
+}
+
+interface Display {
+	env: Record<string, string>;
+	stop(): Promise<void>;
 }
 
 /** Uses the current display, or starts a virtual one with Xvfb on Linux when there is none. */
-async function ensureDisplay(): Promise<{ env: Record<string, string>; stop: () => void }> {
-	if (process.platform !== 'linux' || process.env.DISPLAY) return { env: {}, stop: () => undefined };
+async function startDisplay(): Promise<Display> {
+	if (process.platform !== 'linux' || process.env.DISPLAY) return { env: {}, stop: async () => undefined };
 	const xvfb = spawn('Xvfb', ['-displayfd', '1', '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], {
 		stdio: ['ignore', 'pipe', 'ignore'],
 	});
-	const display = await new Promise<string>((resolve, reject) => {
-		xvfb.once('error', () => reject(new Error('Xvfb not found: install it (apt-get install xvfb) or set DISPLAY.')));
-		xvfb.stdout?.once('data', (data: Buffer) => resolve(data.toString().trim()));
-	});
-	return { env: { DISPLAY: `:${display}` }, stop: () => xvfb.kill() };
+	const stop = () => killAndWait(xvfb, () => xvfb.kill());
+	try {
+		const display = await new Promise<string>((resolve, reject) => {
+			const timer = setTimeout(() => reject(new Error('timed out waiting for Xvfb')), STARTUP_TIMEOUT_MS);
+			xvfb.once('error', () => reject(new Error('Xvfb not found: install it (apt-get install xvfb) or set DISPLAY.')));
+			xvfb.once('exit', (code, signal) => reject(new Error(`Xvfb exited (${signal ?? code}) before it started.`)));
+			xvfb.stdout?.once('data', (data: Buffer) => {
+				clearTimeout(timer);
+				resolve(data.toString().trim());
+			});
+		});
+		return { env: { DISPLAY: `:${display}` }, stop };
+	} catch (error) {
+		await stop();
+		throw error;
+	}
+}
+
+/** Kills Obsidian's whole process group, so no renderer or GPU process outlives it. */
+function killGroup(child: ChildProcess): () => void {
+	return () => {
+		// Windows has no process groups: only the main process can be killed this way.
+		if (process.platform === 'win32' || child.pid === undefined) child.kill('SIGKILL');
+		else process.kill(-child.pid, 'SIGKILL');
+	};
+}
+
+/** Runs `kill`, then waits until the process has exited. */
+async function killAndWait(child: ChildProcess, kill: () => void): Promise<void> {
+	const running = child.exitCode === null && child.signalCode === null && child.pid !== undefined;
+	const exited = running ? new Promise((resolve) => child.once('exit', resolve)) : undefined;
+	try {
+		kill();
+	} catch {
+		// Already gone.
+	}
+	await exited;
 }

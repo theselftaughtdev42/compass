@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, Page } from '@playwright/test';
 import { REPO_ROOT } from './install-obsidian';
-import { launchObsidian, LaunchOptions, ObsidianApp } from './obsidian';
+import { Capture, launchObsidian, LaunchOptions, ObsidianApp, ObsidianWindow } from './obsidian';
 
 /** Where screenshots are saved, so they outlive the run and can be posted on a PR. */
 export const SCREENSHOT_DIR = path.join(REPO_ROOT, 'e2e-results', 'screenshots');
@@ -17,55 +17,45 @@ export interface Obsidian extends ObsidianApp {
 	/** Opens a note by its vault path, as a user selecting it in the file explorer would. */
 	openNote(notePath: string): Promise<void>;
 	/** Saves a screenshot of the window to `e2e-results/screenshots/` and attaches it to the report. */
-	screenshot(name: string): Promise<string>;
+	screenshot(name: string): Promise<void>;
 }
 
-type Fixtures = { vault: LaunchOptions; obsidian: Obsidian };
+type Fixtures = { launch: LaunchOptions; obsidian: Obsidian };
 
 export const test = base.extend<Fixtures>({
-	// Override per file or describe block: test.use({ vault: { vault: 'basic', settings: {...} } }).
-	vault: [{ vault: 'basic' }, { option: true }],
-	obsidian: async ({ vault }, use, testInfo) => {
-		const app = await launchObsidian(vault);
+	// The vault and plugin settings Obsidian starts with. Override per file or describe block:
+	// test.use({ launch: { vault: 'basic', settings: {...} } }).
+	launch: [{ vault: 'basic' }, { option: true }],
+	obsidian: async ({ launch }, use, testInfo) => {
+		const slug = testInfo.titlePath.join(' ').replace(/[^\w-]+/g, '-').toLowerCase();
+		const capture: Capture = async (page, name) => {
+			mkdirSync(SCREENSHOT_DIR, { recursive: true });
+			const file = path.join(SCREENSHOT_DIR, `${slug}--${name}.png`);
+			await page.screenshot({ path: file });
+			await testInfo.attach(name, { path: file, contentType: 'image/png' });
+		};
+
+		const app = await launchObsidian(launch, capture);
 		const { page } = app;
-		const slug = testInfo.titlePath.slice(1).join(' ').replace(/[^\w-]+/g, '-').toLowerCase();
 		try {
 			await use({
 				...app,
 				runCommand: (name) => runCommand(page, name),
 				openNote: async (notePath) => {
-					await page.evaluate((p) => {
-						const app = (window as unknown as { app: ObsidianWorkspace }).app;
-						return app.workspace.openLinkText(p, '', false);
-					}, notePath);
+					await page.evaluate((p) => (window as unknown as ObsidianWindow).app?.workspace.openLinkText(p, '', false), notePath);
 				},
-				screenshot: async (name) => {
-					mkdirSync(SCREENSHOT_DIR, { recursive: true });
-					const file = path.join(SCREENSHOT_DIR, `${slug}--${name}.png`);
-					await page.screenshot({ path: file });
-					await testInfo.attach(name, { path: file, contentType: 'image/png' });
-					return file;
-				},
+				screenshot: (name) => capture(page, name),
 			});
 		} finally {
-			if (testInfo.status !== testInfo.expectedStatus) {
-				mkdirSync(SCREENSHOT_DIR, { recursive: true });
-				const file = path.join(SCREENSHOT_DIR, `${slug}--failure.png`);
-				await page.screenshot({ path: file }).catch(() => undefined);
-				await testInfo.attach('failure', { path: file, contentType: 'image/png' }).catch(() => undefined);
-			}
+			if (testInfo.status !== testInfo.expectedStatus) await capture(page, 'failure').catch(() => undefined);
 			await app.close();
 		}
 	},
 });
 
-interface ObsidianWorkspace {
-	workspace: { openLinkText(link: string, source: string, newLeaf: boolean): Promise<void> };
-}
-
 async function runCommand(page: Page, name: string): Promise<void> {
 	await page.bringToFront();
-	await page.keyboard.press('Control+p');
+	await page.keyboard.press('ControlOrMeta+p');
 	const prompt = page.locator('.prompt-input');
 	await expect(prompt).toBeVisible();
 	await prompt.fill(name);

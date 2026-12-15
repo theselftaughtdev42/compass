@@ -107,6 +107,7 @@ pnpm run build
 `pnpm run e2e` builds the plugin, starts the real Obsidian desktop app (headless under Xvfb on Linux) with Compass installed in a test vault, and drives it with Playwright like a user. See `e2e/README.md`.
 
 - To prove a change or bug fix works, add or update a `*.e2e.ts` test that does the user's steps, run it, and attach the screenshots from `e2e-results/screenshots/` to the pull request. For a bug, run it on `main` too to show it failing first.
+- On macOS, run `pnpm run e2e:docker`: it runs the tests in a Linux container, headless, as CI does.
 - The first run on Linux downloads Obsidian from GitHub into `.obsidian-cache/`.
 
 ## Commands & settings
