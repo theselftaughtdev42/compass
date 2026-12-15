@@ -51,7 +51,7 @@ pnpm run build
 
 - ESLint is preconfigured with `eslint-plugin-obsidianmd` for Obsidian-specific rules.
 - Run `pnpm run lint` to lint the project.
-- CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, and a `test` job that builds and tests on each Node version in the matrix. Add new checks as jobs there; shared setup lives in `.github/actions/setup`.
+- CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, a `test` job that builds and tests on each Node version in the matrix, and an `e2e` job that runs the tests in real Obsidian and uploads their screenshots. Add new checks as jobs there; shared setup lives in `.github/actions/setup`.
 
 ## File & folder conventions
 
@@ -101,6 +101,13 @@ pnpm run build
     <Vault>/.obsidian/plugins/<plugin-id>/
     ```
 - Reload Obsidian and enable the plugin in **Settings → Community plugins**.
+
+### End-to-end tests in real Obsidian
+
+`pnpm run e2e` builds the plugin, starts the real Obsidian desktop app (headless under Xvfb on Linux) with Compass installed in a test vault, and drives it with Playwright like a user. See `e2e/README.md`.
+
+- To prove a change or bug fix works, add or update a `*.e2e.ts` test that does the user's steps, run it, and attach the screenshots from `e2e-results/screenshots/` to the pull request. For a bug, run it on `main` too to show it failing first.
+- The first run on Linux downloads Obsidian from GitHub into `.obsidian-cache/`.
 
 ## Commands & settings
 

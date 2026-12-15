@@ -1,0 +1,26 @@
+import { expect, test } from './support/fixtures';
+
+// main/1b.md has no previous link: Compass should flag it, and stop once the user adds one.
+test.use({ vault: { vault: 'basic', settings: { mainNotesFolder: 'main' } } });
+
+test('Lint all notes flags a missing previous link, and adding the link clears it', async ({ obsidian }) => {
+	const { page } = obsidian;
+	await obsidian.openNote('main/1b.md');
+
+	await obsidian.runCommand('Compass: Lint all notes');
+
+	const panel = page.locator('.compass-lint-panel');
+	await expect(panel).toContainText('1 lint issue in 1 note');
+	await expect(panel).toContainText('Missing previous link should link to 1a');
+	await obsidian.screenshot('1-issue-reported');
+
+	// Type the missing property at the top of the note, as a user would.
+	await page.locator('.cm-content').click();
+	await page.keyboard.press('Control+Home');
+	await page.keyboard.insertText('---\nprevious: "[[1a]]"\n---\n');
+
+	// Lint automatically is on, so the panel updates by itself.
+	await expect(panel).not.toContainText('Missing previous link');
+	await expect(page.locator('.status-bar')).not.toContainText('1 issue');
+	await obsidian.screenshot('2-issue-fixed');
+});

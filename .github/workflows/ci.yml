@@ -27,6 +27,24 @@ jobs:
             - run: pnpm run build
             - run: pnpm test
 
+    e2e:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+            - uses: ./.github/actions/setup
+            - run: sudo apt-get update && sudo apt-get install -y xvfb
+            - uses: actions/cache@v4
+              with:
+                  path: .obsidian-cache
+                  key: obsidian-${{ runner.os }}-${{ hashFiles('e2e/support/install-obsidian.ts') }}
+            - run: pnpm run e2e
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: e2e-results
+                  path: e2e-results/
+                  if-no-files-found: ignore
+
     architecture-changes:
         runs-on: ubuntu-latest
         permissions:
