@@ -61,7 +61,8 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 }
 
 beforeEach(() => {
-	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+	vi.setSystemTime(new Date(2026, 11, 15, 9, 30, 5));
 });
 
 afterEach(() => {
@@ -170,6 +171,27 @@ describe('CompassView', () => {
 			expect(lint).not.toHaveBeenCalled();
 		});
 
+		it('switches to the tab selected in the toolbar', async () => {
+			const { el } = await setup({ active: 'Main/1a-B.md' });
+			el.querySelector<HTMLElement>('#compass-lint-tab-note')!.click();
+			expect(el.querySelector('[role=tabpanel]')!.id).toBe('compass-lint-panel-note');
+			expect(texts(el, '.compass-lint-scope')).toEqual(['1a-B']);
+		});
+
+		it('does not re-render when the active note is opened again', async () => {
+			const { view, el, fire } = await setup({ active: 'Main/1a-B.md' });
+			view.selectTab('note');
+			const before = el.querySelector('.compass-lint-panel');
+			fire('workspace:file-open', new TFile('Main/1a-B.md'));
+			expect(el.querySelector('.compass-lint-panel')).toBe(before);
+		});
+
+		it('shows that it is linting with a note active before the first run', async () => {
+			const { view, emptyText } = await setup({ lint: false, active: 'Main/1a-B.md' });
+			view.selectTab('note');
+			expect(emptyText()).toBe('Linting…');
+		});
+
 		it('follows a rename of the active note', async () => {
 			const { view, el, fire, files } = await setup({ active: 'Main/1a-B.md' });
 			view.selectTab('note');
@@ -221,6 +243,15 @@ describe('CompassView', () => {
 			vi.runAllTimers();
 			expect(el.querySelector('.compass-lint-panel')).toBe(before);
 		});
+	});
+
+	it('shows the time of a run today, and the date too once the day has passed', async () => {
+		const { view, el } = await setup();
+		const lastRun = () => texts(el, '.compass-lint-meta div').at(-1);
+		expect(lastRun()).toBe('Last run 9:30:05 AM');
+		vi.setSystemTime(new Date(2026, 11, 16, 8, 0, 0));
+		view.selectTab('all');
+		expect(lastRun()).toBe('Last run Dec 15, 2026 9:30:05 AM');
 	});
 
 	it('marks results stale when automatic lint is off and a main note changes', async () => {

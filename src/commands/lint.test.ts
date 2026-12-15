@@ -10,12 +10,16 @@ vi.mock('../ui/compass-view', () => ({
 	COMPASS_VIEW_TYPE: 'compass',
 	CompassView: class {
 		selectTab = vi.fn();
+		args: unknown[];
+		constructor(...args: unknown[]) {
+			this.args = args;
+		}
 	},
 }));
 vi.mock('../ui/status-bar', () => ({ addStatusBarItem: vi.fn() }));
 
 const { CompassView } = (await import('../ui/compass-view')) as unknown as {
-	CompassView: new () => { selectTab: (id: string) => void };
+	CompassView: new () => { selectTab: (id: string) => void; args: unknown[] };
 };
 
 /** A workspace whose right sidebar can be collapsed, and which may already hold a Compass leaf. */
@@ -73,6 +77,14 @@ describe('openCompassPanel', () => {
 		expect(a).toBe(b);
 		expect(workspace.getRightLeaf).toHaveBeenCalledTimes(1);
 		expect(leaves).toHaveLength(1);
+	});
+
+	it('is null when the panel leaf does not hold a loaded Compass view', async () => {
+		const { plugin, workspace, leaves } = setup({ panel: true });
+		const leaf = leaves[0]!;
+		leaf.view = { containerEl: { isShown: () => true } };
+		expect(await openCompassPanel(plugin)).toBeNull();
+		expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
 	});
 
 	it('is null when there is no right sidebar leaf to open it in', async () => {
@@ -167,6 +179,40 @@ describe('registerLint', () => {
 		expect(plugin.registerView).toHaveBeenCalledWith('compass', expect.any(Function));
 		expect(plugin.addRibbonIcon).toHaveBeenCalledWith('compass', 'Toggle Compass panel', expect.any(Function));
 		expect(addStatusBarItem).toHaveBeenCalledTimes(1);
+	});
+
+	it('makes panels over the store that count only markdown files in the main notes folder as main notes', () => {
+		const { plugin, store } = registerSetup();
+		const make = vi.mocked(plugin.registerView).mock.calls[0]?.[1] as (leaf: unknown) => { args: unknown[] };
+		const leaf = {};
+		const [viewLeaf, viewStore, isMainNote] = make(leaf).args as [unknown, unknown, (file: TFile) => boolean];
+		expect(viewLeaf).toBe(leaf);
+		expect(viewStore).toBe(store);
+		expect(isMainNote(new TFile('Main/1-A.md'))).toBe(true);
+		expect(isMainNote(new TFile('Main/Sub/1a-B.md'))).toBe(true);
+		expect(isMainNote(new TFile('Main/pic.png'))).toBe(false);
+		expect(isMainNote(new TFile('Other/2-C.md'))).toBe(false);
+		plugin.settings.mainNotesFolder = 'Other';
+		expect(isMainNote(new TFile('Other/2-C.md'))).toBe(true);
+	});
+
+	it('lints the main notes folder with the plugin settings as they are at each lint', async () => {
+		const { plugin, store } = registerSetup();
+		const note = new TFile('Main/1-A.md');
+		Object.assign(plugin.app, {
+			vault: { ...plugin.app.vault, getFolderByPath: (path: string) => (path === 'Main' ? new TFolder('Main', [note]) : null) },
+			metadataCache: { ...plugin.app.metadataCache, getFileCache: () => ({ headings: [{ heading: 'Other', level: 1 }] }) },
+		});
+		await store.lint();
+		expect(store.run?.mainNotesFolder).toBe('Main');
+		expect(store.run?.issues).toEqual([]);
+
+		plugin.settings.titleHeading = 'required';
+		await store.lint();
+		expect(store.run?.issues.map((issue) => issue.kind)).toEqual(['title-mismatch']);
+
+		plugin.settings.autoLint = false;
+		expect(store.autoLint).toBe(false);
 	});
 
 	it('adds no status bar item on mobile', () => {

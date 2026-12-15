@@ -390,6 +390,17 @@ describe('LintStore', () => {
 		expect(collect).toHaveBeenCalledTimes(1);
 	});
 
+	it('schedules no re-lint for a setting change after it is disposed', async () => {
+		const { store, collect } = setup();
+		await store.lint();
+		store.dispose();
+		store.settingsChanged();
+		store.autoLintChanged();
+		expect(vi.getTimerCount()).toBe(0);
+		await afterDebounce();
+		expect(collect).toHaveBeenCalledTimes(1);
+	});
+
 	it("drops the first lint when disposed while it's in flight, so a change it missed doesn't re-lint", async () => {
 		const { store, held, holdCollects, collect, changes } = setup();
 		holdCollects(true);
