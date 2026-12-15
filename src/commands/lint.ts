@@ -1,4 +1,4 @@
-import { Platform, TAbstractFile, TFile, WorkspaceLeaf, WorkspaceMobileDrawer, WorkspaceSidedock } from 'obsidian';
+import { Platform, TAbstractFile, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { LintTabId } from '../lint/panel-state';
@@ -7,6 +7,7 @@ import { lintOptionsFrom } from '../settings-defaults';
 import { COMPASS_VIEW_TYPE, CompassView } from '../ui/compass-view';
 import { addStatusBarItem } from '../ui/status-bar';
 import { COMPASS_ICON } from '../utils/constants';
+import { isLeafShowing } from './leaf-showing';
 
 /** Sets up the lint store, the Compass panel and the lint commands. Returns the store. */
 export function registerLint(plugin: CompassPlugin): LintStore {
@@ -95,19 +96,13 @@ export function openCompassPanel(plugin: CompassPlugin): Promise<CompassView | n
  */
 export function toggleCompassPanel(plugin: CompassPlugin): Promise<CompassView | null> {
 	if (opening) return opening;
-	const leaf = plugin.app.workspace.getLeavesOfType(COMPASS_VIEW_TYPE)[0];
-	if (leaf && isShowing(leaf)) {
+	const { workspace } = plugin.app;
+	const leaf = workspace.getLeavesOfType(COMPASS_VIEW_TYPE)[0];
+	if (leaf && isLeafShowing(leaf, [workspace.leftSplit, workspace.rightSplit])) {
 		leaf.detach();
 		return Promise.resolve(null);
 	}
 	return openCompassPanel(plugin);
-}
-
-/** True when `leaf` is the front tab in its group and its sidebar, if any, is expanded. */
-function isShowing(leaf: WorkspaceLeaf): boolean {
-	const root = leaf.getRoot();
-	if ((root instanceof WorkspaceSidedock || root instanceof WorkspaceMobileDrawer) && root.collapsed) return false;
-	return leaf.view.containerEl.isShown();
 }
 
 async function revealPanel(plugin: CompassPlugin): Promise<CompassView | null> {
