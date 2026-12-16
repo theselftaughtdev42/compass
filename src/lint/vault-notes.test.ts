@@ -18,27 +18,29 @@ function setup() {
 	const main = new TFolder('Main', [a, image, sub]);
 	const root = new TFolder('', [main, new TFolder('Other', [other])]);
 	const caches = new Map<unknown, FakeCache>();
-	const listeners = { changed: new Set<() => void>(), resolved: new Set<() => void>() };
+	const listeners = { changed: new Set<(file?: TFile) => void>(), resolved: new Set<(file?: TFile) => void>() };
+	const deleted = new Set<TFile>();
 	const app = {
 		vault: {
 			getRoot: () => root,
 			getFolderByPath: (path: string) => (path === 'Main' ? main : null),
+			getFileByPath: (path: string) => [a, b, image, other].find((f) => f.path === path && !deleted.has(f)) ?? null,
 		},
 		metadataCache: {
 			getFileCache: (file: unknown) => caches.get(file) ?? null,
-			on: (name: keyof typeof listeners, cb: () => void) => {
+			on: (name: keyof typeof listeners, cb: (file?: TFile) => void) => {
 				listeners[name].add(cb);
 				return cb;
 			},
-			offref: (ref: () => void) => {
+			offref: (ref: (file?: TFile) => void) => {
 				listeners.changed.delete(ref);
 				listeners.resolved.delete(ref);
 			},
 		},
 	};
-	const fire = (name: keyof typeof listeners) => [...listeners[name]].forEach((cb) => cb());
+	const fire = (name: keyof typeof listeners, file?: TFile) => [...listeners[name]].forEach((cb) => cb(file));
 	const listenerCount = () => listeners.changed.size + listeners.resolved.size;
-	return { app: app as unknown as App, files: { a, b, image, other }, caches, listenerCount, fire };
+	return { app: app as unknown as App, files: { a, b, image, other }, caches, deleted, listenerCount, fire };
 }
 
 beforeEach(() => {
@@ -97,16 +99,31 @@ describe('collectMainNotes', () => {
 
 		// A batch resolves with one note still not indexed: keep waiting.
 		caches.set(files.a, {});
-		fire('changed');
+		fire('changed', files.a);
 		fire('resolved');
 		await vi.advanceTimersByTimeAsync(0);
 		expect(notes).toBeUndefined();
 
 		caches.set(files.b, { frontmatter: { previous: '1-A' } });
-		fire('changed');
+		fire('changed', files.b);
 		await pending;
 		expect(listenerCount()).toBe(0);
 		expect(notes).toContainEqual(expect.objectContaining({ basename: '1a-B', previous: '1-A' }));
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it('stops waiting for a note deleted before it was indexed', async () => {
+		const { app, files, caches, deleted, listenerCount, fire } = setup();
+		caches.set(files.a, {});
+		let notes: unknown = undefined;
+		const pending = collectMainNotes(app, 'Main').then((result) => (notes = result));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(notes).toBeUndefined();
+
+		deleted.add(files.b);
+		fire('resolved');
+		await pending;
+		expect(listenerCount()).toBe(0);
 		expect(vi.getTimerCount()).toBe(0);
 	});
 

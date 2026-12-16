@@ -52,7 +52,7 @@ The `obsidian` fixture gives you:
 - `openSettings(tab)`: opens **Settings** on a tab, such as `'Compass'`, and returns its window: `setting(name)` finds one setting's row, and `close()` closes Settings and gives the vault window focus back. Obsidian 1.15 opens Settings in a window of its own, so assert on its `page`, not the vault window's.
 - `emulateMobile()`: switches Obsidian to its mobile layout (`app.emulateMobile`), which reloads the vault window, and waits for Compass to load again. Mobile has no status bar, and the ribbon is in the left sidebar.
 
-`launch.files` writes more files into the vault copy, by vault path, for content too big or repetitive to commit, such as hundreds of generated notes.
+`launch.files` writes more files into the vault copy, by vault path, for content too big or repetitive to commit, such as hundreds of generated notes. `launch.beforePlugins(page)` runs in the vault window before Compass loads, for example to start recording what its status bar shows from the first lint on.
 
 Add a vault for a new scenario as a folder under `vaults/`. Don't commit a `.obsidian/` folder in it unless the test needs one: the harness writes what Obsidian needs.
 

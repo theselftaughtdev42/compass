@@ -28,6 +28,8 @@ export interface LaunchOptions {
 	settings?: Record<string, unknown>;
 	/** More files to write into the vault copy, by vault path, for content too big or repetitive to commit. */
 	files?: Record<string, string>;
+	/** Runs in the vault window before plugins load, for example to start recording what Compass shows. */
+	beforePlugins?: (page: Page) => Promise<void>;
 }
 
 export interface ObsidianApp {
@@ -111,6 +113,8 @@ export async function launchObsidian(options: LaunchOptions, capture: Capture): 
 		page = await vaultWindow(browser, remaining);
 		// A vault opened for the first time asks whether to trust its plugins: answer as a user would.
 		const trust = page.getByRole('button', { name: 'Trust author and enable plugins' });
+		await trust.waitFor({ timeout: remaining() });
+		await options.beforePlugins?.(page);
 		await trust.click({ timeout: remaining() });
 		await waitForPlugin(page, remaining());
 		await closeOtherWindows(browser, page, remaining);

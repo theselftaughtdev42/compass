@@ -40,7 +40,9 @@ test('Renaming the main notes folder, or a folder above it, keeps the setting po
 	await page.keyboard.press('Enter');
 	await expect(page.locator('.nav-folder-title[data-path="Archive/Zettels"]')).toHaveCount(1);
 	await renameFolder(page, 'Archive', 'Library');
-	await page.locator('.nav-folder-title[data-path="Library"]').click();
+	// Expand Library/ only if the rename left it collapsed: clicking an expanded folder collapses it.
+	const collapsed = page.locator('.nav-folder.is-collapsed > .nav-folder-title[data-path="Library"]');
+	if (await collapsed.count()) await collapsed.click();
 	await expect(page.locator('.nav-folder-title[data-path="Library/Zettels"]')).toHaveCount(1);
 
 	// Compass still finds the notes, re-lints them, and shows the folder's new path in Settings.

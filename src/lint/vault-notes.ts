@@ -51,9 +51,11 @@ function toInput(app: App, file: TFile): MainNoteInput {
  * first `resolved` event: Obsidian fires it between batches while it is still indexing a fresh vault.
  */
 function indexed(app: App, files: TFile[]): Promise<void> {
-	const { metadataCache } = app;
-	const allIndexed = () => files.every((file) => metadataCache.getFileCache(file));
-	if (allIndexed()) return Promise.resolve();
+	const { metadataCache, vault } = app;
+	// A file deleted while we wait will never be indexed: stop waiting for it.
+	const waitingFor = (file: TFile) => !metadataCache.getFileCache(file) && vault.getFileByPath(file.path) === file;
+	const pending = new Set(files.filter(waitingFor));
+	if (pending.size === 0) return Promise.resolve();
 	return new Promise((resolve) => {
 		const done = () => {
 			metadataCache.offref(changed);
@@ -61,12 +63,16 @@ function indexed(app: App, files: TFile[]): Promise<void> {
 			window.clearTimeout(timer);
 			resolve();
 		};
-		const check = () => {
-			if (allIndexed()) done();
-		};
-		// `changed` fires as each file is indexed; `resolved` as each batch finishes.
-		const changed = metadataCache.on('changed', check);
-		const resolved = metadataCache.on('resolved', check);
+		// `changed` fires as each file is indexed, so only that file needs checking.
+		const changed = metadataCache.on('changed', (file) => {
+			pending.delete(file);
+			if (pending.size === 0) done();
+		});
+		// `resolved` fires as each batch finishes: re-check what is left, which also drops deleted files.
+		const resolved = metadataCache.on('resolved', () => {
+			for (const file of pending) if (!waitingFor(file)) pending.delete(file);
+			if (pending.size === 0) done();
+		});
 		const timer = window.setTimeout(done, CACHE_WAIT_MS);
 	});
 }
