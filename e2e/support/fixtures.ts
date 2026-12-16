@@ -4,9 +4,19 @@
  */
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { test as base, expect, Page } from '@playwright/test';
+import { test as base, expect, Locator, Page } from '@playwright/test';
 import { REPO_ROOT } from './install-obsidian';
-import { Capture, launchObsidian, LaunchOptions, ObsidianApp, ObsidianWindow } from './obsidian';
+import {
+	Capture,
+	focusWindow,
+	launchObsidian,
+	LaunchOptions,
+	ObsidianApp,
+	ObsidianWindow,
+	poll,
+	waitForPlugin,
+	windows,
+} from './obsidian';
 
 /** Where screenshots are saved, so they outlive the run and can be posted on a PR. */
 export const SCREENSHOT_DIR = path.join(REPO_ROOT, 'e2e-results', 'screenshots');
@@ -18,6 +28,23 @@ export interface Obsidian extends ObsidianApp {
 	openNote(notePath: string): Promise<void>;
 	/** Saves a screenshot of the window to `e2e-results/screenshots/` and attaches it to the report. */
 	screenshot(name: string): Promise<void>;
+	/**
+	 * Opens **Settings** on the plugin tab named `tab`, as a user would, and returns the window it shows in.
+	 * On desktop Obsidian opens Settings in a window of its own.
+	 */
+	openSettings(tab: string): Promise<SettingsWindow>;
+	/** Switches Obsidian to mobile emulation, which reloads the vault window, and waits for the plugin again. */
+	emulateMobile(): Promise<void>;
+}
+
+export interface SettingsWindow {
+	page: Page;
+	/** One setting's row, by its name. */
+	setting(name: string): Locator;
+	/** Saves a screenshot of the Settings window. */
+	screenshot(name: string): Promise<void>;
+	/** Closes Settings and gives the vault window focus back. */
+	close(): Promise<void>;
 }
 
 type Fixtures = { launch: LaunchOptions; obsidian: Obsidian };
@@ -45,6 +72,8 @@ export const test = base.extend<Fixtures>({
 					await page.evaluate((p) => (window as unknown as ObsidianWindow).app?.workspace.openLinkText(p, '', false), notePath);
 				},
 				screenshot: (name) => capture(page, name),
+				openSettings: (tab) => openSettings(page, tab, capture),
+				emulateMobile: () => emulateMobile(page),
 			});
 		} finally {
 			if (testInfo.status !== testInfo.expectedStatus) await capture(page, 'failure').catch(() => undefined);
@@ -62,6 +91,42 @@ async function runCommand(page: Page, name: string): Promise<void> {
 	await expect(page.locator('.suggestion-item').first()).toContainText(name.split(':').pop()!.trim());
 	await page.keyboard.press('Enter');
 	await expect(prompt).toBeHidden();
+}
+
+async function openSettings(main: Page, tab: string, capture: Capture): Promise<SettingsWindow> {
+	const browser = main.context().browser();
+	if (!browser) throw new Error('not connected to Obsidian');
+	const before = new Set(windows(browser));
+	await focusWindow(main, 10_000);
+	await main.keyboard.press('ControlOrMeta+,');
+	const page = await poll(() => windows(browser).find((p) => !before.has(p)), 10_000);
+	if (!page) throw new Error('Settings did not open in a window of its own');
+	await page.locator('.vertical-tab-nav-item', { hasText: tab }).click();
+	const content = page.locator('.vertical-tab-content');
+	const settingName = (name: string) =>
+		page.locator('.setting-item-name', { hasText: new RegExp(`^${escapeRegExp(name)}$`) });
+	return {
+		page,
+		setting: (name) => content.locator('.setting-item').filter({ has: settingName(name) }),
+		screenshot: (name) => capture(page, name),
+		close: async () => {
+			await page.close();
+			await focusWindow(main, 10_000);
+		},
+	};
+}
+
+async function emulateMobile(page: Page): Promise<void> {
+	const reloaded = page.waitForEvent('load');
+	// It reloads the window, which may end this evaluate before it returns.
+	await page.evaluate(() => (window as unknown as ObsidianWindow).app?.emulateMobile(true)).catch(() => undefined);
+	await reloaded;
+	await waitForPlugin(page, 30_000);
+	await expect(page.locator('body')).toHaveClass(/\bis-mobile\b/);
+}
+
+function escapeRegExp(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export { expect };

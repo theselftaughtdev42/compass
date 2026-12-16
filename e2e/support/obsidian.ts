@@ -26,6 +26,10 @@ export interface LaunchOptions {
 	vault: string;
 	/** The plugin's settings, written to its `data.json` before Obsidian starts. */
 	settings?: Record<string, unknown>;
+	/** More files to write into the vault copy, by vault path, for content too big or repetitive to commit. */
+	files?: Record<string, string>;
+	/** Runs in the vault window before plugins load, for example to start recording what Compass shows. */
+	beforePlugins?: (page: Page) => Promise<void>;
 }
 
 export interface ObsidianApp {
@@ -43,8 +47,13 @@ export type ObsidianWindow = Window & {
 		workspace: {
 			layoutReady: boolean;
 			openLinkText(link: string, source: string, newLeaf: boolean): Promise<void>;
+			getActiveFile(): { path: string } | null;
 		};
 		plugins: { plugins: Record<string, unknown> };
+		vault: { setConfig(key: string, value: unknown): void };
+		/** Turns mobile emulation on or off, and reloads the window. */
+		emulateMobile(on: boolean): void;
+		isMobile: boolean;
 	};
 };
 
@@ -104,15 +113,10 @@ export async function launchObsidian(options: LaunchOptions, capture: Capture): 
 		page = await vaultWindow(browser, remaining);
 		// A vault opened for the first time asks whether to trust its plugins: answer as a user would.
 		const trust = page.getByRole('button', { name: 'Trust author and enable plugins' });
+		await trust.waitFor({ timeout: remaining() });
+		await options.beforePlugins?.(page);
 		await trust.click({ timeout: remaining() });
-		await page.waitForFunction(
-			(id) => {
-				const { app } = window as unknown as ObsidianWindow;
-				return !!app?.workspace?.layoutReady && !!app.plugins?.plugins?.[id];
-			},
-			PLUGIN_ID,
-			{ timeout: remaining() },
-		);
+		await waitForPlugin(page, remaining());
 		await closeOtherWindows(browser, page, remaining);
 		return { page, vaultPath, close };
 	} catch (error) {
@@ -122,10 +126,27 @@ export async function launchObsidian(options: LaunchOptions, capture: Capture): 
 	}
 }
 
-function prepareVault({ vault, settings }: LaunchOptions, vaultPath: string): void {
+/** Waits until the vault window's layout is ready and the plugin has loaded, after startup or a reload. */
+export async function waitForPlugin(page: Page, timeout: number): Promise<void> {
+	await page.waitForFunction(
+		(id) => {
+			const { app } = window as unknown as ObsidianWindow;
+			return !!app?.workspace?.layoutReady && !!app.plugins?.plugins?.[id];
+		},
+		PLUGIN_ID,
+		{ timeout },
+	);
+}
+
+function prepareVault({ vault, settings, files }: LaunchOptions, vaultPath: string): void {
 	const source = path.join(REPO_ROOT, 'e2e', 'vaults', vault);
 	if (!existsSync(source)) throw new Error(`No test vault at ${source}`);
 	cpSync(source, vaultPath, { recursive: true });
+	for (const [file, content] of Object.entries(files ?? {})) {
+		const to = path.join(vaultPath, file);
+		mkdirSync(path.dirname(to), { recursive: true });
+		writeFileSync(to, content);
+	}
 
 	const config = path.join(vaultPath, '.obsidian');
 	const pluginDir = path.join(config, 'plugins', PLUGIN_ID);
@@ -186,18 +207,24 @@ async function closeOtherWindows(browser: Browser, main: Page, remaining: Remain
 	const opened = await poll(() => (others().length > 0 ? true : undefined), remaining());
 	if (!opened) throw new Error('the Settings window that trusting the vault opens never appeared');
 	for (const page of others()) await page.close();
-	await main.bringToFront();
-	await main.waitForFunction(() => (window as unknown as ObsidianWindow).activeWindow === window, undefined, {
-		timeout: remaining(),
+	await focusWindow(main, remaining());
+}
+
+/** Brings `page` to the front and waits until Obsidian takes it as its `activeWindow`, so modals open there. */
+export async function focusWindow(page: Page, timeout: number): Promise<void> {
+	await page.bringToFront();
+	await page.waitForFunction(() => (window as unknown as ObsidianWindow).activeWindow === window, undefined, {
+		timeout,
 	});
 }
 
-function windows(browser: Browser): Page[] {
+/** Every open Obsidian window. */
+export function windows(browser: Browser): Page[] {
 	return browser.contexts().flatMap((c) => c.pages());
 }
 
 /** Calls `find` until it returns a value, or until `timeoutMs` has passed (then `undefined`). */
-async function poll<T>(find: () => T | undefined, timeoutMs: number): Promise<T | undefined> {
+export async function poll<T>(find: () => T | undefined, timeoutMs: number): Promise<T | undefined> {
 	const deadline = Date.now() + timeoutMs;
 	for (;;) {
 		const found = find();
