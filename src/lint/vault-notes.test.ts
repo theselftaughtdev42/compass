@@ -18,7 +18,7 @@ function setup() {
 	const main = new TFolder('Main', [a, image, sub]);
 	const root = new TFolder('', [main, new TFolder('Other', [other])]);
 	const caches = new Map<unknown, FakeCache>();
-	const resolvedListeners = new Set<() => void>();
+	const listeners = { changed: new Set<() => void>(), resolved: new Set<() => void>() };
 	const app = {
 		vault: {
 			getRoot: () => root,
@@ -26,16 +26,19 @@ function setup() {
 		},
 		metadataCache: {
 			getFileCache: (file: unknown) => caches.get(file) ?? null,
-			on: (name: string, cb: () => void) => {
-				expect(name).toBe('resolved');
-				resolvedListeners.add(cb);
+			on: (name: keyof typeof listeners, cb: () => void) => {
+				listeners[name].add(cb);
 				return cb;
 			},
-			offref: (ref: () => void) => resolvedListeners.delete(ref),
+			offref: (ref: () => void) => {
+				listeners.changed.delete(ref);
+				listeners.resolved.delete(ref);
+			},
 		},
 	};
-	const resolve = () => [...resolvedListeners].forEach((cb) => cb());
-	return { app: app as unknown as App, files: { a, b, image, other }, caches, resolvedListeners, resolve };
+	const fire = (name: keyof typeof listeners) => [...listeners[name]].forEach((cb) => cb());
+	const listenerCount = () => listeners.changed.size + listeners.resolved.size;
+	return { app: app as unknown as App, files: { a, b, image, other }, caches, listenerCount, fire };
 }
 
 beforeEach(() => {
@@ -85,30 +88,35 @@ describe('collectMainNotes', () => {
 		expect(notes?.map((n) => n.path)).toEqual(['Main/1-A.md', 'Main/Sub/1a-B.md', 'Other/2-C.md']);
 	});
 
-	it('waits for the metadata cache to resolve when a note is not indexed yet', async () => {
-		const { app, files, caches, resolvedListeners, resolve } = setup();
-		caches.set(files.a, {});
+	it('waits until every note is indexed, not just the next batch', async () => {
+		const { app, files, caches, listenerCount, fire } = setup();
 		let notes: unknown = undefined;
 		const pending = collectMainNotes(app, 'Main').then((result) => (notes = result));
 		await vi.advanceTimersByTimeAsync(0);
 		expect(notes).toBeUndefined();
-		expect(resolvedListeners.size).toBe(1);
+
+		// A batch resolves with one note still not indexed: keep waiting.
+		caches.set(files.a, {});
+		fire('changed');
+		fire('resolved');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(notes).toBeUndefined();
 
 		caches.set(files.b, { frontmatter: { previous: '1-A' } });
-		resolve();
+		fire('changed');
 		await pending;
-		expect(resolvedListeners.size).toBe(0);
+		expect(listenerCount()).toBe(0);
 		expect(notes).toContainEqual(expect.objectContaining({ basename: '1a-B', previous: '1-A' }));
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
-	it('lints with what it has if the cache does not resolve in time', async () => {
-		const { app, files, caches, resolvedListeners } = setup();
+	it('lints with what it has if the cache does not index every note in time', async () => {
+		const { app, files, caches, listenerCount } = setup();
 		caches.set(files.a, {});
 		const pending = collectMainNotes(app, 'Main');
 		await vi.advanceTimersByTimeAsync(3000);
 		const notes = await pending;
-		expect(resolvedListeners.size).toBe(0);
+		expect(listenerCount()).toBe(0);
 		expect(notes?.map((n) => n.basename)).toEqual(['1-A', '1a-B']);
 	});
 });

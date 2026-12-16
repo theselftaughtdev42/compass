@@ -24,7 +24,7 @@ export async function collectMainNotes(
 
 	// Right after startup some notes may not be indexed yet; linting them would
 	// report a missing previous link that is really there.
-	if (files.some((file) => !app.metadataCache.getFileCache(file))) await cacheResolved(app);
+	await indexed(app, files);
 
 	return files.map((file) => toInput(app, file));
 }
@@ -46,15 +46,27 @@ function toInput(app: App, file: TFile): MainNoteInput {
 	};
 }
 
-/** Resolves on the metadata cache's next `resolved` event, or after a timeout. */
-function cacheResolved(app: App): Promise<void> {
+/**
+ * Resolves once the metadata cache has indexed every one of `files`, or after a timeout. Not on the
+ * first `resolved` event: Obsidian fires it between batches while it is still indexing a fresh vault.
+ */
+function indexed(app: App, files: TFile[]): Promise<void> {
+	const { metadataCache } = app;
+	const allIndexed = () => files.every((file) => metadataCache.getFileCache(file));
+	if (allIndexed()) return Promise.resolve();
 	return new Promise((resolve) => {
 		const done = () => {
-			app.metadataCache.offref(ref);
+			metadataCache.offref(changed);
+			metadataCache.offref(resolved);
 			window.clearTimeout(timer);
 			resolve();
 		};
-		const ref = app.metadataCache.on('resolved', done);
+		const check = () => {
+			if (allIndexed()) done();
+		};
+		// `changed` fires as each file is indexed; `resolved` as each batch finishes.
+		const changed = metadataCache.on('changed', check);
+		const resolved = metadataCache.on('resolved', check);
 		const timer = window.setTimeout(done, CACHE_WAIT_MS);
 	});
 }
