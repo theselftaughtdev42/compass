@@ -21,6 +21,14 @@ pnpm install
 pnpm run dev
 ```
 
+To try a build in a vault elsewhere on your machine, set `COMPASS_VAULT` to the vault's path, in your shell or in a `.env` file at the repo root (gitignored; copy `.env.example` to start):
+
+```bash
+COMPASS_VAULT=/path/to/vault
+```
+
+Each build then copies `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/compass/`. Separate several vaults with `:`. A path without a `.obsidian` folder is skipped. Install the [Hot Reload](https://github.com/pjeby/hot-reload) plugin in the vault to reload Compass after each build.
+
 ### Architecture
 
 The architecture is modelled with [LikeC4](https://likec4.dev) in [`docs/architecture/`](docs/architecture/). Run `pnpm run architecture:preview` to browse the diagrams (needs Node 22.23.3 or later).
