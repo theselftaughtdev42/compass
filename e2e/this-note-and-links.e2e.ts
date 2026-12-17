@@ -26,6 +26,7 @@ test('This note follows the active note, note links open notes, and a deleted no
 
 	await thisNote.click();
 	await expect(panel.locator('.compass-lint-scope')).toHaveText('1b');
+	await expect(panel.locator('.compass-lint-scope a')).toHaveCount(0);
 	await expect(panel).toContainText('Missing previous link should link to 1a');
 	await obsidian.screenshot('1-this-note-1b');
 
