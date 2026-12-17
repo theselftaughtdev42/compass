@@ -24,4 +24,9 @@ describe('lintOptionsFrom', () => {
 			DEFAULT_LINT_OPTIONS,
 		);
 	});
+
+	it('ignores keys that are not lint options', () => {
+		const data = { mainNotesFolder: 'Notes', autoLint: false, unknown: 1 } as Parameters<typeof lintOptionsFrom>[0];
+		expect(lintOptionsFrom(data)).toEqual(DEFAULT_LINT_OPTIONS);
+	});
 });
