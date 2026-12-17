@@ -143,6 +143,7 @@ describe('CompassView', () => {
 			const { view, el } = await setup({ active: 'Main/1a-B.md' });
 			view.selectTab('note');
 			expect(texts(el, '.compass-lint-scope')).toEqual(['1a-B']);
+			expect(el.querySelector('.compass-lint-scope a')).toBeNull();
 			expect(el.querySelector('.compass-lint-group')).toBeNull();
 			expect(el.querySelectorAll('.compass-lint-issues .compass-lint-issue')).toHaveLength(1);
 			expect(document.activeElement?.id).toBe('compass-lint-tab-note');

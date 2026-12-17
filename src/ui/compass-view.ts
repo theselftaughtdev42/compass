@@ -152,7 +152,7 @@ export class CompassView extends ItemView {
 
 		const header = panel.createDiv({ cls: 'compass-lint-header' });
 		if (scope.kind === 'note') {
-			this.addNoteLink(header.createDiv({ cls: 'compass-lint-scope' }), { path: scope.path, name: report.scopeName });
+			header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
 		}
 		if (!clean) header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
 		const meta = header.createDiv({ cls: 'compass-lint-meta' });
