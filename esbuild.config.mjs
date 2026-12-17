@@ -13,9 +13,13 @@ if you want to view the source, please visit the github repository of this plugi
 
 const prod = process.argv[2] === 'production';
 
-// COMPASS_VAULT, from the environment or a gitignored .env: vault paths, separated by ':', to copy each build into.
+// COMPASS_VAULT, from the environment or a gitignored .env: vault paths, separated by ':' (';' on Windows), to copy each build into.
 if (existsSync('.env')) process.loadEnvFile('.env');
-const vaults = (process.env.COMPASS_VAULT ?? '').split(':').map((v) => v.trim()).filter(Boolean);
+const vaults = (process.env.COMPASS_VAULT ?? '')
+	.split(path.delimiter)
+	.map((v) => v.trim())
+	.filter(Boolean);
+// styles.css is optional, as in release.yml.
 const RELEASE_FILES = ['main.js', 'manifest.json', 'styles.css'];
 
 /** Copies the release files into each vault's plugins/compass folder after a successful build. */
@@ -32,11 +36,18 @@ const copyToVaults = {
 				}
 				const dest = path.join(config, 'plugins', 'compass');
 				if (path.resolve(dest) === path.resolve('.')) continue;
-				await mkdir(dest, { recursive: true });
-				await Promise.all(RELEASE_FILES.map((file) => copyFile(file, path.join(dest, file))));
-				// Lets the Hot Reload plugin, if installed, reload Compass.
-				await writeFile(path.join(dest, '.hotreload'), '');
-				console.log(`Copied to ${dest}`);
+				// A failed copy is reported and never fails the build: main.js in the repo is still good.
+				try {
+					await mkdir(dest, { recursive: true });
+					for (const file of RELEASE_FILES.filter((f) => existsSync(f))) {
+						await copyFile(file, path.join(dest, file));
+					}
+					// Lets the Hot Reload plugin, if installed, reload Compass.
+					await writeFile(path.join(dest, '.hotreload'), '');
+					console.log(`Copied to ${dest}`);
+				} catch (error) {
+					console.error(`COMPASS_VAULT: copy to ${dest} failed; the vault may hold a mix of old and new files: ${error.message}`);
+				}
 			}
 		});
 	},
