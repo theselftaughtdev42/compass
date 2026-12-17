@@ -18,6 +18,7 @@ Copy `main.js`, `manifest.json` and `styles.css` to `<Vault>/.obsidian/plugins/c
 
 ```bash
 pnpm install
+pnpm dlx skills@1.10.1 install --frozen-lockfile   # agent skills from skills-lock.json, into .agents/skills/ (gitignored)
 pnpm run dev
 ```
 
@@ -32,3 +33,17 @@ Each build then copies `main.js`, `manifest.json` and `styles.css` to `<vault>/.
 ### Architecture
 
 The architecture is modelled with [LikeC4](https://likec4.dev) in [`docs/architecture/`](docs/architecture/). Run `pnpm run architecture:preview` to browse the diagrams (needs Node 22.23.3 or later).
+
+### Tests and CI
+
+`pnpm test` runs the unit tests and `pnpm run lint` the linter. `pnpm run e2e` runs the end-to-end tests: it builds Compass, starts the real Obsidian app with Compass in a test vault, and drives it with Playwright. On macOS use `pnpm run e2e:docker`, which runs them headless in a Linux container as CI does. See [`e2e/README.md`](e2e/README.md).
+
+CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, a `test` job that builds and tests on each Node version in the matrix, and an `e2e` job that uploads the tests' screenshots. Shared setup lives in `.github/actions/setup`.
+
+### Releases
+
+1. Run `pnpm version <patch|minor|major>`. It updates `package.json`, `manifest.json` and `versions.json`, commits, and tags without a leading `v` (`tagVersionPrefix` in `pnpm-workspace.yaml`).
+2. Push with `git push --follow-tags`. `.github/workflows/release.yml` builds, attests `main.js` and `styles.css`, and creates a **draft** release with `main.js`, `manifest.json` and `styles.css`. The workflow needs **Settings → Actions → General → Workflow permissions** set to **Read and write**.
+3. Publish the draft by hand.
+
+Obsidian reads `manifest.json` on the default branch to find the latest version, then downloads the assets from the release whose tag matches that `version` exactly.

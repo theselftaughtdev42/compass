@@ -6,6 +6,13 @@
       "sourceType": "well-known",
       "sourceUrl": "https://likec4.dev/",
       "wellKnownDigest": "sha256:39e1555d101761b753e64cd76748a8d650cc7017c9308ed6e61b90e78b4c5baf"
+    },
+    "obsidian": {
+      "commit": "1cd4466f9a88d89457a72f136eb77a217bc758f1",
+      "computedHash": "42983e16460386a98f5125a26a8b6b279f5d7709fe1b4d80476a0417f0cadd1e",
+      "skillPath": ".agents/skills/obsidian/SKILL.md",
+      "source": "gapmiss/obsidian-plugin-skill",
+      "sourceType": "github"
     }
   },
   "version": 2
