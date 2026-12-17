@@ -21,7 +21,7 @@ export interface LintOptions {
 	titleHeading: TitleHeadingMode;
 	/** Count the first heading only if it is a `#` heading (O1). */
 	onlyCountH1Headings: boolean;
-	/** Also accept a heading that is the whole filename, ID included (O1). */
+	/** Also accept a heading that is the whole filename, ID included, e.g. `# 3a-Title` (O1). */
 	allowIdInHeading: boolean;
 }
 

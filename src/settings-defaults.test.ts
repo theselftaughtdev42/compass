@@ -25,6 +25,20 @@ describe('lintOptionsFrom', () => {
 		);
 	});
 
+	it('keeps onlyCountH1Headings true unless it is exactly false', () => {
+		expect(lintOptionsFrom({}).onlyCountH1Headings).toBe(true);
+		expect(lintOptionsFrom({ onlyCountH1Headings: 'no' }).onlyCountH1Headings).toBe(true);
+		expect(lintOptionsFrom({ onlyCountH1Headings: 0 }).onlyCountH1Headings).toBe(true);
+		expect(lintOptionsFrom({ onlyCountH1Headings: false }).onlyCountH1Headings).toBe(false);
+	});
+
+	it('keeps allowIdInHeading false unless it is exactly true', () => {
+		expect(lintOptionsFrom({}).allowIdInHeading).toBe(false);
+		expect(lintOptionsFrom({ allowIdInHeading: 'yes' }).allowIdInHeading).toBe(false);
+		expect(lintOptionsFrom({ allowIdInHeading: 1 }).allowIdInHeading).toBe(false);
+		expect(lintOptionsFrom({ allowIdInHeading: true }).allowIdInHeading).toBe(true);
+	});
+
 	it('ignores keys that are not lint options', () => {
 		const data = { mainNotesFolder: 'Notes', autoLint: false, unknown: 1 } as Parameters<typeof lintOptionsFrom>[0];
 		expect(lintOptionsFrom(data)).toEqual(DEFAULT_LINT_OPTIONS);
