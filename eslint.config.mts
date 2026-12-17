@@ -11,7 +11,6 @@ export default defineConfig(
 		'version-bump.mjs',
 		'versions.json',
 		'main.js',
-		'package.json',
 		'pnpm-lock.yaml',
 		'tsconfig.json',
 		'e2e/tsconfig.json',
@@ -26,10 +25,9 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['eslint.config.mts', 'vitest.config.ts', 'manifest.json'],
+					allowDefaultProject: ['eslint.config.mts', 'vitest.config.ts'],
 				},
 				tsconfigRootDir: import.meta.dirname,
-				extraFileExtensions: ['.json'],
 			},
 		},
 	},
