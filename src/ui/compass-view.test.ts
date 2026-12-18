@@ -154,10 +154,10 @@ describe('CompassView', () => {
 			view.selectTab('note');
 			expect(emptyText()).toBe('No active note');
 			fire('workspace:file-open', new TFile('Other/Doc.md'));
-			expect(emptyText()).toBe("Doc isn't a main note");
+			expect(emptyText()).toBe(`"Doc" isn't a main note`);
 			files.add('Main/2-New.md');
 			fire('workspace:file-open', new TFile('Main/2-New.md'));
-			expect(emptyText()).toBe("2-New wasn't in the last run");
+			expect(emptyText()).toBe(`"2-New" wasn't in the last run`);
 			fire('workspace:file-open', null);
 			expect(emptyText()).toBe('No active note');
 		});
@@ -201,7 +201,7 @@ describe('CompassView', () => {
 			fire('vault:rename', new TFile('Main/1a-Bee.md'), 'Main/1a-B.md');
 			vi.runAllTimers();
 			// The run has no note at the new path yet.
-			expect(texts(el, '.compass-lint-empty-text')).toEqual(["1a-Bee wasn't in the last run"]);
+			expect(texts(el, '.compass-lint-empty-text')).toEqual([`"1a-Bee" wasn't in the last run`]);
 		});
 	});
 

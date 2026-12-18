@@ -38,7 +38,7 @@ test('This note follows the active note, note links open notes, and a deleted no
 	await obsidian.screenshot('2-this-note-1a');
 
 	await obsidian.openNote('Welcome.md');
-	await expect(panel).toContainText("Welcome isn't a main note");
+	await expect(panel).toContainText(`"Welcome" isn't a main note`);
 
 	// Delete 1a: its link in the results greys out and no longer opens anything.
 	await allNotes.click();
