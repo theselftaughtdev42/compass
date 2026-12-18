@@ -159,13 +159,13 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 		case 'missing-id':
 			return ["filename doesn't start with a Dotted Folgezettel ID"];
 		case 'malformed-id':
-			return [`${idCandidate(nameOf(issue.path))} isn't a valid Dotted Folgezettel ID`];
+			return [`"${idCandidate(nameOf(issue.path))}" isn't a valid Dotted Folgezettel ID`];
 		case 'duplicate-id':
 			return ['ID also used by ', ...list(refs(issue.sharedWith), 'and')];
 		case 'orphan':
-			return [`predecessor ${issue.predecessorId} doesn't exist`];
+			return [`predecessor "${issue.predecessorId}" doesn't exist`];
 		case 'skipped-branch':
-			return [`${issue.requiredBranchId}, the first note of the earlier branch, doesn't exist yet`];
+			return [`"${issue.requiredBranchId}", the first note of the earlier branch, doesn't exist yet`];
 		case 'missing-previous-link':
 			return [
 				'should link to ',
@@ -200,12 +200,17 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 /** The note a previous link target names, if exactly one main note has that name. */
 function targetRef(target: string, targetNotes: NoteRef[]): DetailPart {
 	const [only, ...rest] = targetNotes.filter((n) => n.name === target);
-	return only && rest.length === 0 ? only : target;
+	return only && rest.length === 0 ? only : quoted(target);
 }
 
 /** The existing predecessor notes, or else the predecessor's ID. */
 function expected(predecessorId: string, predecessors: NoteRef[]): DetailPart[] {
-	return predecessors.length > 0 ? list(predecessors, 'or') : [predecessorId];
+	return predecessors.length > 0 ? list(predecessors, 'or') : [quoted(predecessorId)];
+}
+
+/** Plain-text name, ID or link target, set off from the sentence around it. */
+function quoted(text: string): string {
+	return `"${text}"`;
 }
 
 /** The ID part of a filename: the text before the first `-`. */

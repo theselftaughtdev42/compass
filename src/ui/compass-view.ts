@@ -192,8 +192,8 @@ export class CompassView extends ItemView {
 		if (!path) return 'No active note';
 		const file = this.app.vault.getFileByPath(path);
 		return file && this.isMainNote(file)
-			? `${file.basename} wasn't in the last run`
-			: `${basenameOf(path)} isn't a main note`;
+			? `"${file.basename}" wasn't in the last run`
+			: `"${basenameOf(path)}" isn't a main note`;
 	}
 
 	/** Selects a tab, which never lints, keeping focus on it across the re-render. */

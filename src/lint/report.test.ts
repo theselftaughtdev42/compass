@@ -54,15 +54,15 @@ describe('buildReport', () => {
 		]);
 		expect(lines(r)).toEqual({
 			unsortable: [
-				['3A-Bad', "Malformed ID: 3A isn't a valid Dotted Folgezettel ID · N1"],
+				['3A-Bad', `Malformed ID: "3A" isn't a valid Dotted Folgezettel ID · N1`],
 				['Loose', "Missing ID: filename doesn't start with a Dotted Folgezettel ID · N1"],
 			],
 			sorted: [
 				['3b-B', 'Duplicate ID: ID also used by 3b-Other · N2'],
 				['3b-Other', 'Duplicate ID: ID also used by 3b-B · N2'],
 				['3c-C', 'Missing previous link: should link to 3b-B or 3b-Other · N6'],
-				['3c.1-Dotted', "Skipped branch: 3c1, the first note of the earlier branch, doesn't exist yet · N4"],
-				['3e-E', "Orphan: predecessor 3d doesn't exist · N3"],
+				['3c.1-Dotted', `Skipped branch: "3c1", the first note of the earlier branch, doesn't exist yet · N4`],
+				['3e-E', `Orphan: predecessor "3d" doesn't exist · N3`],
 				['3f-F', 'Previous link mismatch: links to 3c-C, should link to 3e-E, or rename this note if its parent moved · N7'],
 				['3g-G', 'Title mismatch: heading "Gee" should be "G" · O1'],
 				['4-Root', 'Previous link mismatch: links to 3-Topic, but a bare root has no predecessor · N7'],
@@ -75,8 +75,8 @@ describe('buildReport', () => {
 		expect(lines(r).sorted).toEqual([
 			[
 				'3c-C',
-				"Orphan: predecessor 3b doesn't exist · N3",
-				'Missing previous link: should link to 3b · N6',
+				`Orphan: predecessor "3b" doesn't exist · N3`,
+				'Missing previous link: should link to "3b" · N6',
 			],
 		]);
 	});
@@ -94,7 +94,7 @@ describe('buildReport', () => {
 	it('lists every previous link target in a mismatch', () => {
 		const r = report([note('3-Topic'), note('3a-A', ['3-Topic', 'Elsewhere'])]);
 		expect(lines(r).sorted).toEqual([
-			['3a-A', 'Previous link mismatch: links to 3-Topic and Elsewhere, should link to 3-Topic · N7'],
+			['3a-A', 'Previous link mismatch: links to 3-Topic and "Elsewhere", should link to 3-Topic · N7'],
 		]);
 	});
 
@@ -186,7 +186,7 @@ describe('buildReport', () => {
 
 		it('finds an orphan by looking at the whole folder', () => {
 			const r = report(notes, scope('3d-D'));
-			expect(lines(r).sorted).toEqual([['3d-D', "Orphan: predecessor 3c doesn't exist · N3"]]);
+			expect(lines(r).sorted).toEqual([['3d-D', `Orphan: predecessor "3c" doesn't exist · N3`]]);
 		});
 
 		it('names the note as the scope and counts only its issues', () => {
@@ -251,15 +251,15 @@ describe('detailParts', () => {
 		const r = report([note('3-T'), note('3a-A'), note('3c-C')]);
 		expect(partsOf(r, '3a-A')).toEqual([['should link to ', ref('3-T')]]);
 		expect(partsOf(r, '3c-C')).toEqual([
-			["predecessor 3b doesn't exist"],
-			['should link to ', '3b'],
+			[`predecessor "3b" doesn't exist`],
+			['should link to ', '"3b"'],
 		]);
 	});
 
 	it('links previous link targets that name a main note, and the predecessor', () => {
 		const r = report([note('3-T'), note('3a-A', '3-T'), note('3b-B', ['3-T', 'Nowhere'])]);
 		expect(partsOf(r, '3b-B')).toEqual([
-			['links to ', ref('3-T'), ' and ', 'Nowhere', ', should link to ', ref('3a-A')],
+			['links to ', ref('3-T'), ' and ', '"Nowhere"', ', should link to ', ref('3a-A')],
 		]);
 	});
 
@@ -281,7 +281,7 @@ describe('detailParts', () => {
 				', or rename this note if its parent moved',
 			],
 		]);
-		expect(partsOf(r, '3d-D')).toEqual([['links to ', 'Nowhere', ', should link to ', ref('3c-Old')]]);
+		expect(partsOf(r, '3d-D')).toEqual([['links to ', '"Nowhere"', ', should link to ', ref('3c-Old')]]);
 	});
 
 	it('words a missing heading and a heading on a note with no title', () => {
