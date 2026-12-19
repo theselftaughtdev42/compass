@@ -46,7 +46,7 @@ export class TitleModal extends Modal {
 			evt.preventDefault();
 			void submit();
 		});
-		window.setTimeout(() => text.inputEl.focus());
+		text.inputEl.win.setTimeout(() => text.inputEl.focus());
 		const error = contentEl.createDiv({ cls: 'compass-new-note-error' });
 		new Setting(contentEl).addButton((button) =>
 			button
