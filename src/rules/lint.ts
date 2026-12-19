@@ -137,6 +137,16 @@ export function idFromBasename(basename: string): IdText {
 	return /^\d/.test(basename) ? { status: 'malformed' } : { status: 'missing' };
 }
 
+/** The IDs, as written by formatId, of the basenames that have a valid one. */
+export function idsOf(basenames: Iterable<string>): Set<string> {
+	const ids = new Set<string>();
+	for (const basename of basenames) {
+		const parsed = idFromBasename(basename);
+		if (parsed.status === 'ok') ids.add(formatId(parsed.id));
+	}
+	return ids;
+}
+
 /**
  * Link targets from a `previous` value, each stripped of alias, heading,
  * folder and `.md`. Accepts a single link or a list of links, as Obsidian's

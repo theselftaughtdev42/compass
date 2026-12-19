@@ -87,6 +87,32 @@ export function predecessorOf(id: DottedFolgezettelId): DottedFolgezettelId | nu
 	return { root: id.root, segments: head };
 }
 
+/** The largest value a segment of each kind can hold within its 15-character limit (R2). */
+const MAX_VALUE: Record<SegmentKind, number> = { number: 999_999_999_999_999, letter: 390 };
+
+/**
+ * The next note in the sequence (R6): the last segment one higher, keeping its dots. A bare root's
+ * next note is the first note of its chain (`3` → `3a`). Null if the last segment is at its largest value.
+ */
+export function nextOf(id: DottedFolgezettelId): DottedFolgezettelId | null {
+	const last = id.segments[id.segments.length - 1];
+	if (!last) return { root: id.root, segments: [{ kind: 'letter', value: 1, dots: 0 }] };
+	if (last.value >= MAX_VALUE[last.kind]) return null;
+	return { root: id.root, segments: [...id.segments.slice(0, -1), { ...last, value: last.value + 1 }] };
+}
+
+/**
+ * The first note of a branch off this note (R7, R8): the 1st branch with `extra` = 0, the
+ * (`extra` + 1)th otherwise. A bare root's undotted first segment is its next note, so its
+ * branches start with a dot (`3` → `3.a`).
+ */
+export function branchOf(id: DottedFolgezettelId, extra = 0): DottedFolgezettelId {
+	const last = id.segments[id.segments.length - 1];
+	const kind: SegmentKind = last?.kind === 'letter' ? 'number' : 'letter';
+	const dots = extra + (last ? 0 : 1);
+	return { root: id.root, segments: [...id.segments, { kind, value: 1, dots }] };
+}
+
 /**
  * For a dotted branch's first note (e.g. `3a.1`), the first note of the branch
  * with one fewer dot, which must exist first (`3a1`). Null otherwise.

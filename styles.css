@@ -216,3 +216,42 @@
 .compass-status-bar.compass-hidden {
 	display: none;
 }
+
+/* Native menus show only text, so the separator keeps a greyed-out item's reason readable there; Obsidian's own menus hide it. */
+.compass-menu-separator {
+	display: none;
+}
+
+/* A greyed-out Compass menu item says why, on a muted second line under its title. */
+.compass-menu-reason {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	white-space: normal;
+	display: block;
+}
+
+/* The new note modal: the ID the note will get, and why a title can't be used. */
+.compass-new-note-id {
+	color: var(--text-muted);
+	font-family: var(--font-monospace);
+}
+
+.compass-new-note-error {
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+}
+
+.compass-new-note-error:empty {
+	display: none;
+}
+
+.compass-new-note-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-4);
+}
+
+.compass-new-note-field input {
+	width: 100%;
+}

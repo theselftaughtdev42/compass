@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import {
+	newNoteBasename,
+	newNoteContent,
+	planBranch,
+	planNewChain,
+	planNextNote,
+	titleError,
+} from './new-note-plan';
+
+const ids = (...list: string[]) => new Set(list);
+
+describe('planNextNote', () => {
+	it('gives a last note its next note, linked back to it', () => {
+		expect(planNextNote('3a-Title', ids('3', '3a'))).toEqual({ ok: true, id: '3b', previous: '3a-Title' });
+	});
+
+	it('gives a bare root the first note of its chain', () => {
+		expect(planNextNote('3-Head', ids('3'))).toEqual({ ok: true, id: '3a', previous: '3-Head' });
+	});
+
+	it('refuses once the next note exists', () => {
+		expect(planNextNote('3a', ids('3a', '3b'))).toEqual({ ok: false, reason: '3b already exists' });
+	});
+
+	it('refuses at the largest value', () => {
+		expect(planNextNote('3zzzzzzzzzzzzzzz', ids())).toEqual({ ok: false, reason: '3zzzzzzzzzzzzzzz has no next ID' });
+	});
+
+	it.each(['Some note', '3A-Upper'])('refuses "%s", which has no valid ID', (basename) => {
+		expect(planNextNote(basename, ids())).toEqual({
+			ok: false,
+			reason: 'Filename has no valid ID. Therefore, the next note ID cannot be determined.',
+		});
+	});
+
+	it('gives a note in chain 0 no previous link', () => {
+		expect(planNextNote('0a-Loose', ids('0a'))).toEqual({ ok: true, id: '0b', previous: null });
+	});
+});
+
+describe('planBranch', () => {
+	it('refuses on a last note', () => {
+		expect(planBranch('3a', ids('3a'))).toEqual({ ok: false, reason: 'No next note yet: add a next note instead' });
+		expect(planBranch('3', ids('3'))).toEqual({ ok: false, reason: 'No next note yet: add a next note instead' });
+	});
+
+	it('starts the first branch once the next note exists', () => {
+		expect(planBranch('3a-A', ids('3a', '3b'))).toEqual({ ok: true, id: '3a1', previous: '3a-A' });
+	});
+
+	it('takes the next free dotted branch', () => {
+		expect(planBranch('3a', ids('3a', '3b', '3a1'))).toMatchObject({ id: '3a.1' });
+		expect(planBranch('3a', ids('3a', '3b', '3a1', '3a2', '3a.1'))).toMatchObject({ id: '3a..1' });
+	});
+
+	it('branches off a bare root with a dot', () => {
+		expect(planBranch('3', ids('3', '3a'))).toEqual({ ok: true, id: '3.a', previous: '3' });
+		expect(planBranch('3', ids('3', '3a', '3.a'))).toMatchObject({ id: '3..a' });
+	});
+
+	it('lets a note with no next ID branch', () => {
+		expect(planBranch('3a999999999999999', ids())).toMatchObject({ ok: true, id: '3a999999999999999a' });
+	});
+
+	it('refuses a filename with no valid ID', () => {
+		expect(planBranch('Some note', ids())).toEqual({
+			ok: false,
+			reason: 'Filename has no valid ID. Therefore, the branch ID cannot be determined.',
+		});
+	});
+
+	it('gives a note in chain 0 no previous link', () => {
+		expect(planBranch('0a', ids('0a', '0b'))).toEqual({ ok: true, id: '0a1', previous: null });
+	});
+});
+
+describe('planNewChain', () => {
+	it('starts after the highest root in use, never filling gaps', () => {
+		expect(planNewChain(ids('1a', '4', '2b.1'))).toEqual({ ok: true, id: '5a', previous: null });
+	});
+
+	it('starts chain 1 when only chain 0 is in use', () => {
+		expect(planNewChain(ids('0a', '0b'))).toMatchObject({ id: '1a' });
+		expect(planNewChain(ids())).toMatchObject({ id: '1a' });
+	});
+});
+
+describe('titles and content', () => {
+	it('names the file <id>-<title>, or <id> with a blank title', () => {
+		expect(newNoteBasename('3b', '  A title  ')).toBe('3b-A title');
+		expect(newNoteBasename('3b', '   ')).toBe('3b');
+	});
+
+	it.each(['a/b', 'a:b', 'a#b', 'a^b', 'a[b', 'a]b', 'a|b', 'a"b', 'a\\b', 'a*b', 'a?b', 'a<b', 'a>b'])(
+		'rejects "%s"',
+		(title) => {
+			expect(titleError(title)).not.toBeNull();
+		},
+	);
+
+	it('accepts a title with dashes, dots and spaces', () => {
+		expect(titleError(' Title - with dash. ')).toBeNull();
+	});
+
+	it('writes a quoted previous link and the heading', () => {
+		expect(newNoteContent('3a-A', 'B')).toBe('---\nprevious: "[[3a-A]]"\n---\n# B\n');
+		expect(newNoteContent(null, null)).toBe('');
+		expect(newNoteContent(null, ' ')).toBe('');
+		expect(newNoteContent('3a', null)).toBe('---\nprevious: "[[3a]]"\n---\n');
+	});
+});

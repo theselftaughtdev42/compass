@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import examples from '../../docs/spec/examples.json';
 import {
 	idFromBasename,
+	idsOf,
 	LINT_ISSUE_NAMES,
 	LintIssueKind,
 	lintNotes,
@@ -92,5 +93,11 @@ describe('rule IDs', () => {
 
 	it.each(Object.values(LINT_RULE_IDS))('%s has a one-line summary', (rule) => {
 		expect(LINT_RULE_SUMMARIES[rule]).toMatch(/^[^\n]+$/);
+	});
+});
+
+describe('idsOf', () => {
+	it('keeps the valid IDs, as written by formatId, and skips the rest', () => {
+		expect(idsOf(['3a-Title', '3b', 'Some note', '3A-Upper'])).toEqual(new Set(['3a', '3b']));
 	});
 });

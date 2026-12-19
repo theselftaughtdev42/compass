@@ -5,7 +5,7 @@ model {
 
   compass = system 'Compass' {
     description '''
-      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules.
+      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules, and creates new main notes with the right ID.
 
       There is no Container view: Compass is one bundled script running in Obsidian\'s process, and its settings are stored by Obsidian, so a Container view would hold a single box.
     '''
@@ -58,6 +58,16 @@ model {
       link ../../src/lint/status-bar-state.ts
     }
 
+    note-creation = component 'Note creation' {
+      description 'New next note, New branch and New chain: picks the new note\'s ID, asks for its title, creates and opens it'
+      link ../../src/create/
+    }
+
+    plugin -> note-creation 'registers'
+    note-creation -> vault-notes 'lists main notes using'
+    note-creation -> note-rules 'works out the next and branch IDs using'
+    note-creation -> plugin 'reads the main notes folder and title heading settings from'
+
     plugin -> settings 'loads settings and adds the settings tab using'
     plugin -> lint-store 'creates and reports note and setting changes to'
     plugin -> vault-notes 'collects main notes using'
@@ -86,17 +96,19 @@ model {
     icon tech:obsidian-icon
   }
 
-  user -> compass 'reviews lint issues, changes settings using'
+  user -> compass 'reviews lint issues, creates notes, changes settings using'
   user -> obsidian 'edits notes using'
 
   compass -> obsidian 'reads the metadata cache from'
   compass -> obsidian 'listens to note events from'
   compass -> obsidian 'adds the panel, commands and status bar to'
   compass -> obsidian 'saves settings to'
+  compass -> obsidian 'creates and opens notes using'
 
   compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames using'
   compass.vault-notes -> obsidian 'walks the main notes folder, reads the metadata cache using'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'
   compass.status-bar -> obsidian 'adds the status bar item to'
+  compass.note-creation -> obsidian 'adds file menu items, creates notes in the vault, opens them in the workspace using'
 }

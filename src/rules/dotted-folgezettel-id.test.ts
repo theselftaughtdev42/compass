@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import examples from '../../docs/spec/examples.json';
 import {
+	branchOf,
 	compareIds,
 	DottedFolgezettelId,
 	formatId,
 	lettersToValue,
+	nextOf,
 	parseId,
 	predecessorOf,
 	requiredEarlierBranchOf,
@@ -53,13 +55,21 @@ describe('R5 letter values', () => {
 
 describe('R6 next note', () => {
 	it.each(examples.next as Pair[])('%s → %s', (current, next) => {
-		expect(pred(next ?? '')).toBe(current);
+		const n = nextOf(id(current));
+		expect(n ? formatId(n) : null).toBe(next);
+		if (next) expect(pred(next)).toBe(current);
 	});
 });
 
 describe('R7 branch', () => {
 	it.each(examples.branch as Pair[])('%s → %s', (parent, branch) => {
+		expect(formatId(branchOf(id(parent)))).toBe(branch);
 		expect(pred(branch ?? '')).toBe(parent);
+	});
+
+	it('R8: adds a dot for each further branch', () => {
+		expect(formatId(branchOf(id('3a'), 2))).toBe('3a..1');
+		expect(formatId(branchOf(id('3'), 1))).toBe('3..a');
 	});
 });
 
