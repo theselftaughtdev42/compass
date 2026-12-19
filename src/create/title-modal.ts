@@ -3,7 +3,7 @@ import { titleError } from './new-note-plan';
 
 /**
  * Asks for a new note's title, showing the ID it will get. `create` gets the trimmed title, blank for
- * none; a title with a character a filename can't hold shows an error and keeps the modal open.
+ * none; a title that would make a bad filename shows an error and keeps the modal open.
  */
 export class TitleModal extends Modal {
 	constructor(
@@ -23,7 +23,7 @@ export class TitleModal extends Modal {
 
 		let title = '';
 		const submit = async () => {
-			const message = titleError(title);
+			const message = titleError(this.id, title);
 			if (message) {
 				error.setText(message);
 				return;

@@ -61,7 +61,7 @@ test('New next note, New branch and New chain create notes from the file explore
 	await expect.poll(activePath).toBe('main/1a1.md');
 	expect(read('main/1a1.md')).toBe('---\nprevious: "[[1a]]"\n---\n');
 
-	// New chain from the main notes folder's menu; a title a filename can't hold keeps the modal open.
+	// New chain from the main notes folder's menu; a title that makes a bad filename keeps the modal open.
 	await page.locator('.nav-folder-title[data-path="main"]').click({ button: 'right' });
 	await menuItem('New chain').click();
 	await expect(modal).toContainText('ID: 2a');
@@ -69,6 +69,16 @@ test('New next note, New branch and New chain create notes from the file explore
 	await page.keyboard.press('Enter');
 	await expect(modal.locator('.compass-new-note-error')).toContainText("can't contain");
 	await obsidian.screenshot('5-invalid-title');
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.insertText('Why.');
+	await page.keyboard.press('Enter');
+	await expect(modal.locator('.compass-new-note-error')).toHaveText("A title can't end with a dot");
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.insertText('x'.repeat(250));
+	await page.keyboard.press('Enter');
+	await expect(modal.locator('.compass-new-note-error')).toHaveText(
+		'This title is too long for a filename: shorten it',
+	);
 	await page.keyboard.press('ControlOrMeta+a');
 	await page.keyboard.insertText('Why and how');
 	await page.keyboard.press('Enter');

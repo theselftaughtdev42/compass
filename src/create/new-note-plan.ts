@@ -58,11 +58,26 @@ export function planNewChain(existingIds: ReadonlySet<string>): NewNotePlan & { 
 /** Characters Obsidian can't use in a filename or a link to it. */
 const FORBIDDEN_TITLE_CHARACTERS = /[\\/:*?"<>|#^[\]]/;
 
-/** Why `title` can't go in a filename, or null if it can. */
-export function titleError(title: string): string | null {
-	return FORBIDDEN_TITLE_CHARACTERS.test(title.trim())
-		? 'A title can\'t contain any of these characters: \\ / : * ? " < > | # ^ [ ]'
-		: null;
+/**
+ * The longest filename most file systems allow, in UTF-8 bytes. Windows counts UTF-16 units instead,
+ * which never comes to more, so a name within this fits everywhere.
+ */
+const MAX_FILENAME_BYTES = 255;
+
+/**
+ * Why `title` can't go in the filename of the note with ID `id`, or null if it can. Besides the
+ * characters Obsidian can't use, a trailing `.` is refused, as Windows and some sync tools strip it,
+ * and so is a filename, `.md` included, longer than the file system allows.
+ */
+export function titleError(id: string, title: string): string | null {
+	const trimmed = title.trim();
+	if (FORBIDDEN_TITLE_CHARACTERS.test(trimmed))
+		return 'A title can\'t contain any of these characters: \\ / : * ? " < > | # ^ [ ]';
+	if (trimmed.endsWith('.')) return "A title can't end with a dot";
+	const filename = `${newNoteBasename(id, trimmed)}.md`;
+	if (new TextEncoder().encode(filename).length > MAX_FILENAME_BYTES)
+		return 'This title is too long for a filename: shorten it';
+	return null;
 }
 
 /** The new note's filename without `.md`: `<id>-<title>`, or just `<id>` with a blank title. */
