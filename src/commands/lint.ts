@@ -1,8 +1,8 @@
-import { Platform, TAbstractFile, TFile } from 'obsidian';
+import { Notice, Platform, TAbstractFile, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { LintTabId } from '../lint/panel-state';
-import { collectMainNotes, isInMainNotesFolder } from '../lint/vault-notes';
+import { collectMainNotes, isInMainNotesFolder, mainNotesFolderProblem } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
 import { COMPASS_VIEW_TYPE, CompassView } from '../ui/compass-view';
 import { addStatusBarItem } from '../ui/status-bar';
@@ -63,8 +63,13 @@ function watchMainNotes(plugin: CompassPlugin, store: LintStore): void {
 	plugin.registerEvent(metadataCache.on('changed', (file) => changed(file, file.path)));
 }
 
-/** Lints fresh, then reveals the Compass panel on `tab`. */
+/** Lints fresh, then reveals the Compass panel on `tab`; with no usable main notes folder, only says why. */
 async function lintAndShow(plugin: CompassPlugin, store: LintStore, tab: LintTabId): Promise<void> {
+	const problem = mainNotesFolderProblem(plugin.app, plugin.settings.mainNotesFolder);
+	if (problem) {
+		new Notice(problem);
+		return;
+	}
 	await store.lint();
 	await showPanelTab(plugin, tab);
 }

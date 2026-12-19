@@ -44,6 +44,14 @@ export const Vault = {
 
 export const Platform = { isMobile: false };
 
+/** Records each notice's message, oldest first, so tests can read what was shown. */
+export class Notice {
+	static messages: string[] = [];
+	constructor(message: string) {
+		Notice.messages.push(message);
+	}
+}
+
 /** Obsidian's `normalizePath`, near enough: one `/` between parts, none at either end, `/` for empty. */
 export function normalizePath(path: string): string {
 	const normalized = path.replace(/[\\/]+/g, '/').replace(/^\/|\/$/g, '');
