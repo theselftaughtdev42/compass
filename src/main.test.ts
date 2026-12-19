@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from './settings-defaults';
 
 const store = { settingsChanged: vi.fn(), autoLintChanged: vi.fn() };
 vi.mock('./commands/lint', () => ({ registerLint: vi.fn(() => store) }));
+vi.mock('./create/new-note', () => ({ registerNoteCreation: vi.fn() }));
 
 /** A loaded plugin over saved `data`, with a vault that can fire renames. */
 async function load(data: unknown = null) {

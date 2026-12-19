@@ -1,0 +1,91 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { ObsidianWindow } from './support/obsidian';
+import { expect, test } from './support/fixtures';
+
+// The basic vault's main notes: 1, 1a and 1b. Title heading on, so new notes get a heading.
+test.use({ launch: { vault: 'basic', settings: { mainNotesFolder: 'main', titleHeading: 'required' } } });
+
+test('New next note, New branch and New chain create notes from the file explorer and the command palette', async ({
+	obsidian,
+}) => {
+	const { page } = obsidian;
+	const activePath = () => page.evaluate(() => (window as unknown as ObsidianWindow).app?.workspace.getActiveFile()?.path);
+	const read = (file: string) => readFileSync(path.join(obsidian.vaultPath, file), 'utf8');
+	const menuItem = (name: string) => page.locator('.menu .menu-item', { hasText: name });
+	const modal = page.locator('.modal').filter({ has: page.locator('.compass-new-note') });
+	const rightClick = async (vaultPath: string) => {
+		await page.locator(`.nav-file-title[data-path="${vaultPath}"]`).click({ button: 'right' });
+		await expect(page.locator('.menu')).toBeVisible();
+	};
+
+	// Obsidian sometimes drops an Escape sent the moment a menu opens: press it until the menu closes.
+	const closeMenu = () =>
+		expect(async () => {
+			await page.keyboard.press('Escape');
+			await expect(page.locator('.menu')).toBeHidden({ timeout: 1000 });
+		}).toPass();
+
+	await page.locator('.nav-folder-title[data-path="main"]').click();
+
+	// 1a already has a next note, so it can only branch.
+	await rightClick('main/1a.md');
+	await expect(menuItem('New next note')).toHaveClass(/is-disabled/);
+	await expect(menuItem('New next note')).toContainText('New next note — 1b already exists');
+	await expect(menuItem('New branch')).not.toHaveClass(/is-disabled/);
+	await expect(menuItem('New next note').locator('.compass-menu-separator')).toBeHidden();
+	await obsidian.screenshot('1-menu-on-1a');
+	await closeMenu();
+
+	// 1b is a last note: it can't branch yet, and its next note is 1c.
+	await rightClick('main/1b.md');
+	await expect(menuItem('New branch')).toHaveClass(/is-disabled/);
+	await expect(menuItem('New branch')).toContainText('No next note yet: add a next note instead');
+	await obsidian.screenshot('2-menu-on-1b');
+	await menuItem('New next note').click();
+	await expect(modal).toContainText('ID: 1c');
+	await page.keyboard.insertText('  Third note ');
+	await obsidian.screenshot('3-title-modal');
+	await page.keyboard.press('Enter');
+	await expect.poll(activePath).toBe('main/1c-Third note.md');
+	expect(read('main/1c-Third note.md')).toBe('---\nprevious: "[[1b]]"\n---\n# Third note\n');
+	await obsidian.screenshot('4-new-next-note-open');
+
+	// From the command palette, New branch acts on the active note.
+	await obsidian.openNote('main/1a.md');
+	// Let the note take focus first, or it can steal the palette's Enter.
+	await expect.poll(activePath).toBe('main/1a.md');
+	await obsidian.runCommand('Compass: New branch');
+	await expect(modal).toContainText('ID: 1a1');
+	await page.keyboard.press('Enter');
+	await expect.poll(activePath).toBe('main/1a1.md');
+	expect(read('main/1a1.md')).toBe('---\nprevious: "[[1a]]"\n---\n');
+
+	// New chain from the main notes folder's menu; a title a filename can't hold keeps the modal open.
+	await page.locator('.nav-folder-title[data-path="main"]').click({ button: 'right' });
+	await menuItem('New chain').click();
+	await expect(modal).toContainText('ID: 2a');
+	await page.keyboard.insertText('Why/how');
+	await page.keyboard.press('Enter');
+	await expect(modal.locator('.compass-new-note-error')).toContainText("can't contain");
+	await obsidian.screenshot('5-invalid-title');
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.insertText('Why and how');
+	await page.keyboard.press('Enter');
+	await expect.poll(activePath).toBe('main/2a-Why and how.md');
+	expect(read('main/2a-Why and how.md')).toBe('# Why and how\n');
+	await obsidian.screenshot('6-new-chain-open');
+
+	// Files outside the main notes folder get no Compass items.
+	await rightClick('Welcome.md');
+	await expect(menuItem('New next note')).toHaveCount(0);
+	await closeMenu();
+
+	// The palette says why a command doesn't apply.
+	await obsidian.openNote('main/1b.md');
+	// Let the note take focus first, or it can steal the palette's Enter.
+	await expect.poll(activePath).toBe('main/1b.md');
+	await obsidian.runCommand('Compass: New next note');
+	await expect(page.locator('.notice')).toContainText('1c already exists');
+	await obsidian.screenshot('7-palette-notice');
+});

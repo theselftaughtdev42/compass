@@ -1,5 +1,6 @@
 import { Plugin } from 'obsidian';
 import { registerLint } from './commands/lint';
+import { registerNoteCreation } from './create/new-note';
 import type { LintStore } from './lint/lint-store';
 import {
 	CompassSettings,
@@ -18,6 +19,7 @@ export default class CompassPlugin extends Plugin {
 		await this.loadSettings();
 		this.addSettingTab(new CompassSettingTab(this.app, this));
 		this.lintStore = registerLint(this);
+		registerNoteCreation(this);
 		followMainNotesFolderRenames(this);
 	}
 

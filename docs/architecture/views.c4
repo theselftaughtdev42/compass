@@ -9,6 +9,7 @@ views {
   style compass.lint-report { color green; icon bootstrap:list-ul }
   style compass.compass-panel { color amber; icon bootstrap:layout-sidebar-reverse; shape browser }
   style compass.status-bar { color amber; icon bootstrap:info-square }
+  style compass.note-creation { color sky; icon bootstrap:file-earmark-plus }
 
   view index {
     title 'Context'
@@ -36,6 +37,12 @@ views {
       border dashed
       include compass.compass-panel, compass.status-bar
     }
+    group 'Create' {
+      color sky
+      opacity 10%
+      border dashed
+      include compass.note-creation
+    }
     group 'Lint' {
       color green
       opacity 10%
@@ -48,6 +55,7 @@ views {
     // which would sit on the opposite arrow's (see model.c4 for it).
     include compass.settings -> compass.plugin with { title ''; line dotted; color muted }
     include compass.status-bar -> compass.plugin with { line dotted; color muted }
+    include compass.note-creation -> compass.plugin with { line dotted; color muted }
 
     rank sink { compass.note-rules }
 

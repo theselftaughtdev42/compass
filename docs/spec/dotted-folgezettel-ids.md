@@ -71,13 +71,15 @@ Moving a note out of its chain, including into chain 0, counts as deleting it fr
 
 Incrementing the last segment after the root gives the next note in the sequence: `3a` → `3b`, `3a1` → `3a2`, `3z` → `3za`, `3zz` → `3zza`.
 
-A bare root has no next note: `4` names another chain, not the note after `3` (R10).
+A bare root's next note is the first note of its chain, `3` → `3a`; `4` names another chain.
 
 A segment at the largest value its length limit allows (R2) has no next note. For letters that is 390: `3zzzzzzzzzzzzzzz` (15 letters) has no next note, because the next value, `3zzzzzzzzzzzzzzza`, has 16 letters and is invalid. For numbers it is 15 nines: `3a999999999999999` has no next note.
 
 ### R7. Branch
 
 Appending a segment of the next type with its first value branches off a note: `3a` → `3a1`, `3a1` → `3a1a`.
+
+On a bare root that note is its next note (R6), so the first branch off a bare root is dotted: `3` → `3.a`.
 
 A branch is the whole line of thought: its first note, the notes after it and all their descendants. The `3a1` branch holds `3a1`, `3a2`, `3a2a` and so on.
 

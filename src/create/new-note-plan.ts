@@ -1,0 +1,95 @@
+/**
+ * What a new main note gets: its ID and previous link, or why it can't be made; then its filename and
+ * content. Pure, so it stays easy to test. Rules are in docs/spec/dotted-folgezettel-ids.md (R6–R8).
+ */
+import {
+	branchOf,
+	DottedFolgezettelId,
+	formatId,
+	isStandalone,
+	nextOf,
+	parseId,
+} from '../rules/dotted-folgezettel-id';
+import { idFromBasename } from '../rules/lint';
+
+/** A new note's ID and the filename (without `.md`) its previous link points to, or why it can't be made. */
+export type NewNotePlan = { ok: true; id: string; previous: string | null } | { ok: false; reason: string };
+
+/**
+ * The next note after the note named `basename`, offered only on a last note: one whose next note
+ * doesn't exist yet. `existingIds` are the IDs of every main note.
+ */
+export function planNextNote(basename: string, existingIds: ReadonlySet<string>): NewNotePlan {
+	const id = noteId(basename);
+	if (!id) return refuse('Filename has no valid ID. Therefore, the next note ID cannot be determined.');
+	const next = nextOf(id);
+	if (!next) return refuse(`${formatId(id)} has no next ID`);
+	const nextId = formatId(next);
+	if (existingIds.has(nextId)) return refuse(`${nextId} already exists`);
+	return { ok: true, id: nextId, previous: previousLink(id, basename) };
+}
+
+/**
+ * A branch off the note named `basename`, offered only once its next note exists. It is the first
+ * branch whose first note is free: `3a1`, then `3a.1`, `3a..1` …. A note with no next ID can only
+ * go on by branching, so it may branch straight away.
+ */
+export function planBranch(basename: string, existingIds: ReadonlySet<string>): NewNotePlan {
+	const id = noteId(basename);
+	if (!id) return refuse('Filename has no valid ID. Therefore, the branch ID cannot be determined.');
+	const next = nextOf(id);
+	if (next && !existingIds.has(formatId(next))) return refuse('No next note yet: add a next note instead');
+	for (let extra = 0; ; extra++) {
+		const branchId = formatId(branchOf(id, extra));
+		if (!existingIds.has(branchId)) return { ok: true, id: branchId, previous: previousLink(id, basename) };
+	}
+}
+
+/**
+ * The first note of a new chain: the highest root in use plus one, never filling a gap, and chain 0
+ * doesn't count. Its predecessor is a bare root, so it gets no previous link.
+ */
+export function planNewChain(existingIds: ReadonlySet<string>): NewNotePlan & { ok: true } {
+	let highest = 0;
+	for (const text of existingIds) highest = Math.max(highest, parseId(text)?.root ?? 0);
+	return { ok: true, id: `${highest + 1}a`, previous: null };
+}
+
+/** Characters Obsidian can't use in a filename or a link to it. */
+const FORBIDDEN_TITLE_CHARACTERS = /[\\/:*?"<>|#^[\]]/;
+
+/** Why `title` can't go in a filename, or null if it can. */
+export function titleError(title: string): string | null {
+	return FORBIDDEN_TITLE_CHARACTERS.test(title.trim())
+		? 'A title can\'t contain any of these characters: \\ / : * ? " < > | # ^ [ ]'
+		: null;
+}
+
+/** The new note's filename without `.md`: `<id>-<title>`, or just `<id>` with a blank title. */
+export function newNoteBasename(id: string, title: string): string {
+	const trimmed = title.trim();
+	return trimmed === '' ? id : `${id}-${trimmed}`;
+}
+
+/** The new note's text: a quoted previous link if it has one, then a `# <title>` heading if wanted. */
+export function newNoteContent(previous: string | null, heading: string | null): string {
+	const parts: string[] = [];
+	if (previous !== null) parts.push(`---\nprevious: ${JSON.stringify(`[[${previous}]]`)}\n---\n`);
+	const title = heading?.trim() ?? '';
+	if (title !== '') parts.push(`# ${title}\n`);
+	return parts.join('');
+}
+
+function noteId(basename: string): DottedFolgezettelId | null {
+	const parsed = idFromBasename(basename);
+	return parsed.status === 'ok' ? parsed.id : null;
+}
+
+/** A standalone note has no place in a sequence, so a note made from one gets no previous link. */
+function previousLink(id: DottedFolgezettelId, basename: string): string | null {
+	return isStandalone(id) ? null : basename;
+}
+
+function refuse(reason: string): NewNotePlan {
+	return { ok: false, reason };
+}

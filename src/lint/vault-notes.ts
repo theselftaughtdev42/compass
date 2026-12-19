@@ -13,6 +13,18 @@ export async function collectMainNotes(
 	app: App,
 	mainNotesFolder: string,
 ): Promise<MainNoteInput[] | null> {
+	const files = mainNoteFiles(app, mainNotesFolder);
+	if (!files) return null;
+
+	// Right after startup some notes may not be indexed yet; linting them would
+	// report a missing previous link that is really there.
+	await indexed(app, files);
+
+	return files.map((file) => toInput(app, file));
+}
+
+/** Every markdown file in the main notes folder, or null if the folder doesn't exist. None with no folder set. */
+export function mainNoteFiles(app: App, mainNotesFolder: string): TFile[] | null {
 	// Walk only the main notes folder rather than listing every file in the vault.
 	if (!isFolderSet(mainNotesFolder)) return [];
 	const folder = mainNotesFolder === VAULT_ROOT ? app.vault.getRoot() : app.vault.getFolderByPath(mainNotesFolder);
@@ -21,12 +33,7 @@ export async function collectMainNotes(
 	Vault.recurseChildren(folder, (file) => {
 		if (file instanceof TFile && file.extension === 'md') files.push(file);
 	});
-
-	// Right after startup some notes may not be indexed yet; linting them would
-	// report a missing previous link that is really there.
-	await indexed(app, files);
-
-	return files.map((file) => toInput(app, file));
+	return files;
 }
 
 /** Whether `file` is a main note: a markdown file inside the main notes folder (at any depth). */

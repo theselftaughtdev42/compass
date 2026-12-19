@@ -34,6 +34,14 @@ The first segment of a Dotted Folgezettel ID, always a number. It names the chai
 All main notes whose IDs share the same root.
 _Avoid_: Topic, tree
 
+**Next note**:
+The note directly after a given note in its sequence: its last segment one higher (`3a` → `3b`). A bare root's next note is the first note of its chain (`3` → `3a`). A segment at its largest value has none.
+_Avoid_: Sibling
+
+**Last note**:
+A note whose next note doesn't exist yet. A new next note is only added to a last note, and a note only branches once it is no longer one.
+_Avoid_: End of sequence
+
 **Branch**:
 A line of thought off an existing note. It starts with a note that adds a segment to that note's ID (`3a` → `3a1`) and includes the notes after it (`3a2`, `3a3`) and all their descendants.
 _Avoid_: Child, sub-note
