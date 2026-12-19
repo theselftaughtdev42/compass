@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ObsidianWindow } from './support/obsidian';
 import { expect, test } from './support/fixtures';
@@ -98,4 +98,39 @@ test('New next note, New branch and New chain create notes from the file explore
 	await obsidian.runCommand('Compass: New next note');
 	await expect(page.locator('.notice')).toContainText('1c already exists');
 	await obsidian.screenshot('7-palette-notice');
+});
+
+test.describe('with the largest root in use', () => {
+	test.use({
+		launch: {
+			vault: 'basic',
+			settings: { mainNotesFolder: 'main' },
+			files: { 'main/999999999999999.md': '# Largest root\n' },
+		},
+	});
+
+	test('New chain is refused in the menu and the palette, and makes no note', async ({ obsidian }) => {
+		const { page } = obsidian;
+		const reason = '999999999999999 is the largest root, so no chain can come after it';
+		const notes = () => readdirSync(path.join(obsidian.vaultPath, 'main')).sort();
+		const before = notes();
+		const newChain = page.locator('.menu .menu-item', { hasText: 'New chain' });
+
+		await page.locator('.nav-folder-title[data-path="main"]').click({ button: 'right' });
+		await expect(newChain).toHaveClass(/is-disabled/);
+		await expect(newChain).toContainText(`New chain — ${reason}`);
+		await obsidian.screenshot('1-new-chain-disabled');
+		await newChain.click({ force: true });
+		await expect(page.locator('.compass-new-note')).toBeHidden();
+
+		await expect(async () => {
+			await page.keyboard.press('Escape');
+			await expect(page.locator('.menu')).toBeHidden({ timeout: 1000 });
+		}).toPass();
+		await obsidian.runCommand('Compass: New chain');
+		await expect(page.locator('.notice', { hasText: reason })).toBeVisible();
+		await obsidian.screenshot('2-new-chain-notice');
+		await expect(page.locator('.compass-new-note')).toBeHidden();
+		expect(notes()).toEqual(before);
+	});
 });

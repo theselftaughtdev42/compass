@@ -84,6 +84,17 @@ describe('planNewChain', () => {
 		expect(planNewChain(ids('0a', '0b'))).toMatchObject({ id: '1a' });
 		expect(planNewChain(ids())).toMatchObject({ id: '1a' });
 	});
+
+	it('goes up to the largest root', () => {
+		expect(planNewChain(ids('999999999999998a'))).toMatchObject({ ok: true, id: '999999999999999a' });
+	});
+
+	it('refuses once the largest root is in use', () => {
+		expect(planNewChain(ids('1a', '999999999999999'))).toEqual({
+			ok: false,
+			reason: '999999999999999 is the largest root, so no chain can come after it',
+		});
+	});
 });
 
 describe('titles and content', () => {

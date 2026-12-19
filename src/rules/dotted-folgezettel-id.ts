@@ -22,6 +22,9 @@ export interface DottedFolgezettelId {
 
 // The 15-digit caps (R1, R2) keep every value a safe integer; letters share the limit.
 const ROOT_PATTERN = /^(0|[1-9]\d{0,14})/;
+
+/** The largest root within its 15-digit limit (R1). */
+export const MAX_ROOT = 999_999_999_999_999;
 const SEGMENT_PATTERN = /^(\.*)(z{0,14}[a-z]|[1-9]\d{0,14})/;
 
 /** Parses an ID such as `3a.1b`. Returns null if it breaks the syntax rules. */
@@ -88,7 +91,7 @@ export function predecessorOf(id: DottedFolgezettelId): DottedFolgezettelId | nu
 }
 
 /** The largest value a segment of each kind can hold within its 15-character limit (R2). */
-const MAX_VALUE: Record<SegmentKind, number> = { number: 999_999_999_999_999, letter: 390 };
+const MAX_VALUE: Record<SegmentKind, number> = { number: MAX_ROOT, letter: 390 };
 
 /**
  * The next note in the sequence (R6): the last segment one higher, keeping its dots. A bare root's
