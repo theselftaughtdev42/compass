@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import '../test-support/dom';
-import { texts } from '../test-support/dom';
+import '../tests/support/dom';
+import { texts } from '../tests/support/dom';
 import type { TFile as ObsidianFile, WorkspaceLeaf } from 'obsidian';
 import { LintSettings, LintStore } from '../lint/lint-store';
 import type { MainNoteInput } from '../rules/lint';
 import { DEFAULT_LINT_OPTIONS } from '../rules/title-heading';
-import { TFile } from '../test-support/obsidian';
+import { TFile } from '../tests/support/obsidian';
 import { CompassView } from './compass-view';
 
 function note(basename: string, previous?: string): MainNoteInput {

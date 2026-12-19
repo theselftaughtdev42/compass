@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import '../test-support/dom';
-import { press, texts } from '../test-support/dom';
+import '../tests/support/dom';
+import { press, texts } from '../tests/support/dom';
 import type { NoteGroup, NoteRef, ReportIssue } from '../lint/report';
 import { AddNoteLink, renderGroups, renderIssues } from './lint-tree';
 

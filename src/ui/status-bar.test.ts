@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import '../test-support/dom';
+import '../tests/support/dom';
 import type CompassPlugin from '../main';
 import type { LintRun, LintStore } from '../lint/lint-store';
 import { addStatusBarItem } from './status-bar';

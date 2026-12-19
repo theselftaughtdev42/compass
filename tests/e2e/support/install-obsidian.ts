@@ -23,7 +23,7 @@ const APPIMAGE_SHA256: Record<string, string> = {
 	'Obsidian-1.15.1-arm64.AppImage': '2a0c0cae8329c708035c8aff905ba6bdec4153be300657cccb5a94ff0bbba898',
 };
 
-export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
+export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 const CACHE_DIR = path.join(REPO_ROOT, '.obsidian-cache');
 
 /** The path of the Obsidian executable to launch, downloading it first if needed. */

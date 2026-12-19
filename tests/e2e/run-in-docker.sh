@@ -7,7 +7,7 @@
 # compass-e2e-cache Docker volume.
 set -euo pipefail
 
-repo="$(cd "$(dirname "$0")/.." && pwd)"
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
 # The image's Playwright must match the one in package.json.
 playwright="$(node -p "require('$repo/package.json').devDependencies['@playwright/test']")"
 
