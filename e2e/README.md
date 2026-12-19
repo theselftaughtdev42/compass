@@ -58,7 +58,7 @@ Add a vault for a new scenario as a folder under `vaults/`. Don't commit a `.obs
 
 ## Proving a bug fix
 
-Write a test that does the bug's steps and asserts the correct behaviour. Run it on `main` to see it fail (with a `failure` screenshot), then on the fix's branch to see it pass, and post both screenshots on the pull request.
+Write a test that does the bug's steps and asserts the correct behaviour. Run it on `main` to see it fail (with a `failure` screenshot), then on the fix's branch to see it pass.
 
 ## Tips
 
