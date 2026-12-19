@@ -95,12 +95,28 @@ describe('titles and content', () => {
 	it.each(['a/b', 'a:b', 'a#b', 'a^b', 'a[b', 'a]b', 'a|b', 'a"b', 'a\\b', 'a*b', 'a?b', 'a<b', 'a>b'])(
 		'rejects "%s"',
 		(title) => {
-			expect(titleError(title)).not.toBeNull();
+			expect(titleError('3b', title)).not.toBeNull();
 		},
 	);
 
 	it('accepts a title with dashes, dots and spaces', () => {
-		expect(titleError(' Title - with dash. ')).toBeNull();
+		expect(titleError('3b', ' Title - with. dash ')).toBeNull();
+		expect(titleError('3b', '')).toBeNull();
+	});
+
+	it('rejects a title ending in a dot, even before trailing spaces', () => {
+		expect(titleError('3b', 'Why.')).toBe("A title can't end with a dot");
+		expect(titleError('3b', 'Why...  ')).toBe("A title can't end with a dot");
+	});
+
+	it('rejects a title that makes the filename, with ID, dash and .md, over 255 bytes', () => {
+		// 3b- and .md take 6 bytes, leaving 249 for the title.
+		expect(titleError('3b', 'x'.repeat(249))).toBeNull();
+		expect(titleError('3b', 'x'.repeat(250))).toBe('This title is too long for a filename: shorten it');
+		expect(titleError('3b.1', 'x'.repeat(249))).not.toBeNull();
+		// é takes 2 bytes in UTF-8.
+		expect(titleError('3b', 'x'.repeat(247) + 'é')).toBeNull();
+		expect(titleError('3b', 'x'.repeat(248) + 'é')).not.toBeNull();
 	});
 
 	it('writes a quoted previous link and the heading', () => {
