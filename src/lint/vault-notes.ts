@@ -44,8 +44,13 @@ export function mainNoteFiles(app: App, mainNotesFolder: string): TFile[] | null
 export function mainNotesFolderProblem(app: App, mainNotesFolder: string): string | null {
 	const folder = mainNotesFolderOf(app, mainNotesFolder);
 	if (folder === undefined) return 'Set the main notes folder in Compass settings first';
-	if (!folder) return `Main notes folder not found: "${mainNotesFolder}"`;
+	if (!folder) return missingFolderMessage(mainNotesFolder);
 	return null;
+}
+
+/** What to tell the user when the main notes folder set doesn't exist. */
+export function missingFolderMessage(mainNotesFolder: string): string {
+	return `Main notes folder not found: "${mainNotesFolder}"`;
 }
 
 /** The main notes folder; null if it doesn't exist, undefined with no folder set. */
