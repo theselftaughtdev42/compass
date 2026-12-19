@@ -1,6 +1,6 @@
 import { MarkdownView, Menu, Notice, TAbstractFile, TFile, TFolder } from 'obsidian';
 import type CompassPlugin from '../main';
-import { mainNoteFiles } from '../lint/vault-notes';
+import { mainNoteFiles, mainNotesFolderProblem } from '../lint/vault-notes';
 import { idsOf } from '../rules/lint';
 import { isFolderSet, isMainNotePath, VAULT_ROOT } from '../utils/folder-path';
 import {
@@ -83,8 +83,9 @@ function addMenuItems(plugin: CompassPlugin, menu: Menu, file: TAbstractFile): v
 
 function runFromPalette(plugin: CompassPlugin, command: NewNoteCommand): void {
 	const folder = plugin.settings.mainNotesFolder;
-	if (!isFolderSet(folder)) {
-		new Notice('Set the main notes folder in Compass settings first');
+	const problem = mainNotesFolderProblem(plugin.app, folder);
+	if (problem) {
+		new Notice(problem);
 		return;
 	}
 	const ids = existingIds(plugin);

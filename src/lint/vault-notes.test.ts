@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, TFolder } from '../test-support/obsidian';
-import { collectMainNotes, isInMainNotesFolder, mainNoteFiles } from './vault-notes';
+import { collectMainNotes, isInMainNotesFolder, mainNoteFiles, mainNotesFolderProblem } from './vault-notes';
 
 interface FakeCache {
 	frontmatter?: Record<string, unknown>;
@@ -155,5 +155,21 @@ describe('isInMainNotesFolder', () => {
 		const { files } = setup();
 		expect(isInMainNotesFolder(files.b as never, 'Main')).toBe(true);
 		expect(isInMainNotesFolder(files.other as never, 'Main')).toBe(false);
+	});
+});
+
+describe('mainNotesFolderProblem', () => {
+	it('asks for a folder when none is set', () => {
+		expect(mainNotesFolderProblem(setup().app, '')).toBe('Set the main notes folder in Compass settings first');
+	});
+
+	it('names a folder that does not exist', () => {
+		expect(mainNotesFolderProblem(setup().app, 'Gone')).toBe('Main notes folder not found: "Gone"');
+	});
+
+	it('is null for a folder that exists, or the vault root', () => {
+		const { app } = setup();
+		expect(mainNotesFolderProblem(app, 'Main')).toBeNull();
+		expect(mainNotesFolderProblem(app, '/')).toBeNull();
 	});
 });

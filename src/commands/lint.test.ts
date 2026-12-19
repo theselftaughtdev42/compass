@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings-defaults';
-import { Platform, TFile, TFolder } from '../test-support/obsidian';
+import { Notice, Platform, TFile, TFolder } from '../test-support/obsidian';
 import { addStatusBarItem } from '../ui/status-bar';
 import { openCompassPanel, registerLint, toggleCompassPanel } from './lint';
 
@@ -150,7 +150,7 @@ function registerSetup() {
 	const commands = new Map<string, () => void>();
 	const cleanups: (() => unknown)[] = [];
 	Object.assign(plugin.app, {
-		vault: { on: on('vault') },
+		vault: { on: on('vault'), getFolderByPath: (path: string) => (path === 'Main' ? new TFolder('Main') : null) },
 		metadataCache: { on: on('metadataCache') },
 	});
 	Object.assign(workspace, { onLayoutReady: (cb: () => void) => (layoutReady = cb) });
@@ -259,6 +259,22 @@ describe('registerLint', () => {
 		expect(lint).toHaveBeenCalled();
 		const view = leaves[0]?.view as { selectTab: ReturnType<typeof vi.fn> };
 		await vi.waitFor(() => expect(view.selectTab).toHaveBeenCalledWith(tab));
+	});
+
+	it.each(['lint-note', 'lint-all-notes'])('%s only shows a notice without a usable main notes folder', async (id) => {
+		for (const [folder, message] of [
+			['', 'Set the main notes folder in Compass settings first'],
+			['Gone', 'Main notes folder not found: "Gone"'],
+		]) {
+			Notice.messages = [];
+			const { plugin, store, commands, leaves } = registerSetup();
+			plugin.settings.mainNotesFolder = folder!;
+			const lint = vi.spyOn(store, 'lint');
+			commands.get(id)?.();
+			await vi.waitFor(() => expect(Notice.messages).toEqual([message]));
+			expect(lint).not.toHaveBeenCalled();
+			expect(leaves).toHaveLength(0);
+		}
 	});
 
 	it('toggle-panel opens the panel without linting', async () => {

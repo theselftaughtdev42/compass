@@ -37,6 +37,22 @@ export function mainNoteFiles(app: App, mainNotesFolder: string): TFile[] | null
 	return folder.children.filter((file): file is TFile => file instanceof TFile && file.extension === 'md');
 }
 
+/**
+ * Why a command that needs the main notes folder can't run, or null if it can: no folder is set,
+ * or the folder set doesn't exist (for example, deleted or renamed outside Obsidian).
+ */
+export function mainNotesFolderProblem(app: App, mainNotesFolder: string): string | null {
+	const folder = mainNotesFolderOf(app, mainNotesFolder);
+	if (folder === undefined) return 'Set the main notes folder in Compass settings first';
+	if (!folder) return missingFolderMessage(mainNotesFolder);
+	return null;
+}
+
+/** What to tell the user when the main notes folder set doesn't exist. */
+export function missingFolderMessage(mainNotesFolder: string): string {
+	return `Main notes folder not found: "${mainNotesFolder}"`;
+}
+
 /** The main notes folder; null if it doesn't exist, undefined with no folder set. */
 function mainNotesFolderOf(app: App, mainNotesFolder: string): TFolder | null | undefined {
 	if (!isFolderSet(mainNotesFolder)) return undefined;

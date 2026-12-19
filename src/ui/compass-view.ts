@@ -1,6 +1,7 @@
 import { debounce, getLanguage, ItemView, Keymap, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { LintTabId, panelState } from '../lint/panel-state';
+import { missingFolderMessage } from '../lint/vault-notes';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
 import { renderGroups, renderIssues } from './lint-tree';
 import { panelId, renderEmptyState, renderToolbar, tabButtonId } from './panel-chrome';
@@ -123,7 +124,7 @@ export class CompassView extends ItemView {
 			case 'missing-folder':
 				renderEmptyState(panel, {
 					icon: 'alert-triangle',
-					text: `Main notes folder not found: "${view.folder}"`,
+					text: missingFolderMessage(view.folder),
 					button: { text: 'Try again', onClick: lint },
 				});
 				return;
