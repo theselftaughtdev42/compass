@@ -50,7 +50,8 @@ export type ObsidianWindow = Window & {
 			getActiveFile(): { path: string } | null;
 		};
 		plugins: { plugins: Record<string, unknown> };
-		vault: { setConfig(key: string, value: unknown): void };
+		vault: { setConfig(key: string, value: unknown): void; getFileByPath(path: string): object | null };
+		fileManager: { renameFile(file: object, newPath: string): Promise<void> };
 		/** Turns mobile emulation on or off, and reloads the window. */
 		emulateMobile(on: boolean): void;
 		isMobile: boolean;

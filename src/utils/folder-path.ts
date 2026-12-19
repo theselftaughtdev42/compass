@@ -20,10 +20,20 @@ export function renamedFolderPath(folder: string, oldPath: string, newPath: stri
 }
 
 /**
- * Whether the file at `path` is a main note: a markdown file inside `mainNotesFolder` (at any depth).
- * With no folder set nothing is a main note; with the vault root every markdown file is.
+ * Whether the file at `path` is a note in `mainNotesFolder` (a markdown file at any depth), which lint reads.
+ * With no folder set nothing is; with the vault root every markdown file is.
  */
-export function isMainNotePath(path: string, mainNotesFolder: string): boolean {
+export function isInMainNotesFolderPath(path: string, mainNotesFolder: string): boolean {
 	if (!isFolderSet(mainNotesFolder) || !path.endsWith('.md')) return false;
 	return mainNotesFolder === VAULT_ROOT || path.startsWith(`${mainNotesFolder}/`);
+}
+
+/**
+ * Whether the file at `path` is a main note: a markdown file at the top level of `mainNotesFolder`.
+ * A note in one of its subfolders isn't (N8). With no folder set nothing is a main note.
+ */
+export function isMainNotePath(path: string, mainNotesFolder: string): boolean {
+	if (!isInMainNotesFolderPath(path, mainNotesFolder)) return false;
+	const parent = path.slice(0, Math.max(path.lastIndexOf('/'), 0));
+	return parent === (mainNotesFolder === VAULT_ROOT ? '' : mainNotesFolder);
 }

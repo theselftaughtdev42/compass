@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, TFolder } from '../test-support/obsidian';
-import { collectMainNotes, isInMainNotesFolder } from './vault-notes';
+import { collectMainNotes, isInMainNotesFolder, mainNoteFiles } from './vault-notes';
 
 interface FakeCache {
 	frontmatter?: Record<string, unknown>;
@@ -79,7 +79,7 @@ describe('collectMainNotes', () => {
 		caches.set(files.b, {});
 		expect(await collectMainNotes(app, 'Main')).toEqual([
 			{ path: 'Main/1-A.md', basename: '1-A', previous: '[[1-Z]]', heading: { text: 'A', level: 2 } },
-			{ path: 'Main/Sub/1a-B.md', basename: '1a-B', previous: undefined, heading: null },
+			{ path: 'Main/Sub/1a-B.md', inSubfolder: true, basename: '1a-B', previous: undefined, heading: null },
 		]);
 	});
 
@@ -88,7 +88,9 @@ describe('collectMainNotes', () => {
 		for (const file of Object.values(files)) caches.set(file, {});
 		const notes = await collectMainNotes(app, '/');
 		expect(notes?.map((n) => n.path)).toEqual(['Main/1-A.md', 'Main/Sub/1a-B.md', 'Other/2-C.md']);
+		expect(notes?.every((n) => n.inSubfolder)).toBe(true);
 	});
+
 
 	it('waits until every note is indexed, not just the next batch', async () => {
 		const { app, files, caches, listenerCount, fire } = setup();
@@ -135,6 +137,16 @@ describe('collectMainNotes', () => {
 		const notes = await pending;
 		expect(listenerCount()).toBe(0);
 		expect(notes?.map((n) => n.basename)).toEqual(['1-A', '1a-B']);
+	});
+});
+
+describe('mainNoteFiles', () => {
+	it('lists only markdown files at the top level of the folder', () => {
+		const { app } = setup();
+		expect(mainNoteFiles(app, 'Main')?.map((f) => f.path)).toEqual(['Main/1-A.md']);
+		expect(mainNoteFiles(app, '/')).toEqual([]);
+		expect(mainNoteFiles(app, 'Missing')).toBeNull();
+		expect(mainNoteFiles(app, '')).toEqual([]);
 	});
 });
 

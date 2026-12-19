@@ -1,6 +1,6 @@
 /**
  * Lint checks for main notes.
- * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N1–N7, optional check O1).
+ * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N1–N8, optional check O1).
  */
 
 import {
@@ -30,7 +30,8 @@ export type LintIssueKind =
 	| 'skipped-branch'
 	| 'missing-previous-link'
 	| 'previous-link-mismatch'
-	| 'title-mismatch';
+	| 'title-mismatch'
+	| 'in-subfolder';
 
 /** Each lint issue kind's glossary name, as shown to the user. */
 export const LINT_ISSUE_NAMES: Record<LintIssueKind, string> = {
@@ -42,13 +43,14 @@ export const LINT_ISSUE_NAMES: Record<LintIssueKind, string> = {
 	'missing-previous-link': 'Missing previous link',
 	'previous-link-mismatch': 'Previous link mismatch',
 	'title-mismatch': 'Title mismatch',
+	'in-subfolder': 'Note in a subfolder',
 };
 
 interface IssueBase<K extends LintIssueKind> {
 	kind: K;
 	/** Spec rule the issue breaks; always `LINT_RULE_IDS[kind]`. */
 	rule: LintRuleId;
-	/** Vault path of the main note with the issue. */
+	/** Vault path of the note with the issue: a main note, or for `in-subfolder` a note in a subfolder. */
 	path: string;
 }
 
@@ -96,7 +98,8 @@ export type LintIssue =
 			uncountedHeading: string | null;
 			/** The title part of the filename; null for a note with no title. */
 			title: string | null;
-	  });
+	  })
+	| IssueBase<'in-subfolder'>;
 
 type IssueOf<K extends LintIssueKind> = Extract<LintIssue, { kind: K }>;
 
@@ -108,9 +111,11 @@ function issue<K extends LintIssueKind>(
 	return { kind, rule: LINT_RULE_IDS[kind], path, ...details } as IssueOf<K>;
 }
 
-/** What the rules need to know about one main note. */
+/** What the rules need to know about one note in the main notes folder. */
 export interface MainNoteInput {
 	path: string;
+	/** In a subfolder of the main notes folder, so not a main note: it gets only N8. */
+	inSubfolder?: boolean;
 	/** Filename without extension, e.g. `3a.1b-Some title`. */
 	basename: string;
 	/** Raw `previous` frontmatter value, e.g. `"[[3a.1a-Other title]]"`. */
@@ -175,7 +180,7 @@ function linkTarget(value: unknown): string | null {
 	return text === '' ? null : text;
 }
 
-/** Lints every main note in `notes` against the others. */
+/** Lints every main note in `notes` against the others. A note in a subfolder gets only N8 and counts for nothing else. */
 export function lintNotes(
 	notes: MainNoteInput[],
 	options: LintOptions = DEFAULT_LINT_OPTIONS,
@@ -186,6 +191,10 @@ export function lintNotes(
 	const byBasename = new Map<string, string[]>();
 
 	for (const note of notes) {
+		if (note.inSubfolder) {
+			issues.push(issue('in-subfolder', note.path, {}));
+			continue;
+		}
 		byBasename.set(note.basename, [...(byBasename.get(note.basename) ?? []), note.path]);
 		const result = idFromBasename(note.basename);
 		if (result.status === 'missing') {

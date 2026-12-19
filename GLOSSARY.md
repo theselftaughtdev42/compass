@@ -5,7 +5,7 @@ Compass helps keep a Dotted Folgezettel Zettelkasten in Obsidian in order: every
 ## Notes
 
 **Main note**:
-A fully formed note in the main notes folder. Every main note must carry a Dotted Folgezettel ID; notes outside the folder are never main notes, whatever their filename.
+A fully formed note at the top level of the main notes folder, which is intended to be flat. Every main note must carry a Dotted Folgezettel ID; notes outside the folder, or in one of its subfolders, are never main notes, whatever their filename.
 _Avoid_: Zettel, permanent note
 
 **Topic head note**:
@@ -95,6 +95,9 @@ A previous link that points somewhere other than the note's predecessor, includi
 
 **Missing ID**:
 A main note whose filename carries no Dotted Folgezettel ID: it doesn't start with a digit.
+
+**Note in a subfolder**:
+A note in a subfolder of the main notes folder, at any depth. It isn't a main note, so it isn't linted: this is the only issue it gets, and it counts for no other note's issues. Applies when the main notes folder is the vault root too.
 
 **Missing previous link**:
 A main note with a predecessor but no previous link. An unquoted `previous: [[3a-Title]]` is not a link. Excused: a standalone note, and a note whose predecessor is a topic head note that doesn't exist (`3a` or `3.a` with no `3`).

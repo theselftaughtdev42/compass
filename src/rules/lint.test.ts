@@ -22,10 +22,12 @@ function note(
 	previous?: unknown,
 	heading?: string | null,
 	level = 1,
+	inSubfolder = false,
 ): MainNoteInput {
 	const text = heading === undefined ? titleFromBasename(basename) : heading;
 	return {
 		path: `Main Notes/${basename}.md`,
+		...(inSubfolder ? { inSubfolder } : {}),
 		basename,
 		previous,
 		heading: text === null ? null : { text, level },
@@ -69,12 +71,12 @@ describe('lintNotes', () => {
 	interface LintExample {
 		rule: string;
 		name: string;
-		notes: { basename: string; previous?: unknown; heading?: string | null; headingLevel?: number }[];
+		notes: { basename: string; previous?: unknown; heading?: string | null; headingLevel?: number; inSubfolder?: boolean }[];
 		options?: Partial<LintOptions>;
 		issues: unknown[];
 	}
 	it.each(examples.lint as LintExample[])('$rule: $name', ({ notes, options, issues }) => {
-		const inputs = notes.map((n) => note(n.basename, n.previous, n.heading, n.headingLevel));
+		const inputs = notes.map((n) => note(n.basename, n.previous, n.heading, n.headingLevel, n.inSubfolder));
 		expect(lint(inputs, { ...DEFAULT_LINT_OPTIONS, ...options })).toEqual(issues);
 	});
 });
