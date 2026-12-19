@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from './main';
 import { CompassSettingTab, DEFAULT_SETTINGS, followMainNotesFolderRenames, normalizeFolderPath } from './settings';
-import { Platform, TFile, TFolder } from './test-support/obsidian';
+import { Platform, TFile, TFolder } from './tests/support/obsidian';
 
 function fakePlugin(settings = {}) {
 	const renames: ((file: unknown, oldPath: string) => void)[] = [];

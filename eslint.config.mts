@@ -13,7 +13,7 @@ export default defineConfig(
 		'main.js',
 		'pnpm-lock.yaml',
 		'tsconfig.json',
-		'e2e/tsconfig.json',
+		'tests/e2e/tsconfig.json',
 		'e2e-results',
 		'.obsidian-cache',
 		'coverage',
@@ -84,7 +84,7 @@ export default defineConfig(
 	},
 	{
 		// e2e tests run in Node and drive a real Obsidian through Playwright; they are never bundled.
-		files: ['e2e/**/*.ts'],
+		files: ['tests/e2e/**/*.ts'],
 		languageOptions: { globals: { ...globals.node } },
 		rules: {
 			'no-console': 'off',
@@ -98,7 +98,7 @@ export default defineConfig(
 	},
 	{
 		// Unit tests and their stand-ins build a test DOM and fake Obsidian; they are never bundled.
-		files: ['src/**/*.test.ts', 'src/test-support/**/*.ts'],
+		files: ['src/**/*.test.ts', 'src/tests/**/*.ts'],
 		rules: {
 			'obsidianmd/prefer-create-el': 'off',
 			'obsidianmd/prefer-window-timers': 'off',

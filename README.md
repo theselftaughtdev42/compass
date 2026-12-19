@@ -37,7 +37,7 @@ The architecture is modelled with [LikeC4](https://likec4.dev) in [`docs/archite
 
 ### Tests and CI
 
-`pnpm test` runs the unit tests and `pnpm run lint` the linter. `pnpm run e2e` runs the end-to-end tests: it builds Compass, starts the real Obsidian app with Compass in a test vault, and drives it with Playwright. On macOS use `pnpm run e2e:docker`, which runs them headless in a Linux container as CI does. See [`e2e/README.md`](e2e/README.md).
+`pnpm test` runs the unit tests and `pnpm run lint` the linter. `pnpm run e2e` runs the end-to-end tests: it builds Compass, starts the real Obsidian app with Compass in a test vault, and drives it with Playwright. On macOS use `pnpm run e2e:docker`, which runs them headless in a Linux container as CI does. See [`tests/e2e/README.md`](tests/e2e/README.md).
 
 CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, a `test` job that builds and tests on each Node version in the matrix, and an `e2e` job that uploads the tests' screenshots. Shared setup lives in `.github/actions/setup`.
 

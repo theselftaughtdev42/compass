@@ -4,7 +4,7 @@ Compass is an Obsidian community plugin. Setup, tests, CI and releases are in `R
 
 ## Proving a change
 
-Prove a change or bug fix in real Obsidian: add or update a `*.e2e.ts` test that does the user's steps, run it with `pnpm run e2e:docker` on macOS (`pnpm run e2e` on Linux). For a bug, run it on `main` too to show it failing first. See `e2e/README.md`.
+Prove a change or bug fix in real Obsidian: add or update a `*.e2e.ts` test that does the user's steps, run it with `pnpm run e2e:docker` on macOS (`pnpm run e2e` on Linux). For a bug, run it on `main` too to show it failing first. See `tests/e2e/README.md`.
 
 ## Architecture model
 

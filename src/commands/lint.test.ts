@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings-defaults';
-import { Notice, Platform, TFile, TFolder } from '../test-support/obsidian';
+import { Notice, Platform, TFile, TFolder } from '../tests/support/obsidian';
 import { addStatusBarItem } from '../ui/status-bar';
 import { openCompassPanel, registerLint, toggleCompassPanel } from './lint';
 

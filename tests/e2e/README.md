@@ -25,12 +25,12 @@ pnpm run e2e -g "previous link"       # one test, by name (works with e2e:docker
 
 ## Write a test
 
-Add a `*.e2e.ts` file in `e2e/`:
+Add a `*.e2e.ts` file in `tests/e2e/`:
 
 ```ts
 import { expect, test } from './support/fixtures';
 
-// Pick a vault from e2e/vaults/ and the plugin settings to start with.
+// Pick a vault from tests/e2e/vaults/ and the plugin settings to start with.
 test.use({ launch: { vault: 'basic', settings: { mainNotesFolder: 'main' } } });
 
 test('what the user does and sees', async ({ obsidian }) => {

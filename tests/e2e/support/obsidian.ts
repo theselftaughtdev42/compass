@@ -22,7 +22,7 @@ const STARTUP_TIMEOUT_MS = 60_000;
 type Remaining = () => number;
 
 export interface LaunchOptions {
-	/** A folder under `e2e/vaults/` to copy. */
+	/** A folder under `tests/e2e/vaults/` to copy. */
 	vault: string;
 	/** The plugin's settings, written to its `data.json` before Obsidian starts. */
 	settings?: Record<string, unknown>;
@@ -140,7 +140,7 @@ export async function waitForPlugin(page: Page, timeout: number): Promise<void> 
 }
 
 function prepareVault({ vault, settings, files }: LaunchOptions, vaultPath: string): void {
-	const source = path.join(REPO_ROOT, 'e2e', 'vaults', vault);
+	const source = path.join(REPO_ROOT, 'tests', 'e2e', 'vaults', vault);
 	if (!existsSync(source)) throw new Error(`No test vault at ${source}`);
 	cpSync(source, vaultPath, { recursive: true });
 	for (const [file, content] of Object.entries(files ?? {})) {

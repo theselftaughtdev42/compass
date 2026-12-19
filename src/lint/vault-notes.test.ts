@@ -1,6 +1,6 @@
 import type { App } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TFile, TFolder } from '../test-support/obsidian';
+import { TFile, TFolder } from '../tests/support/obsidian';
 import { collectMainNotes, isInMainNotesFolder, mainNoteFiles, mainNotesFolderProblem } from './vault-notes';
 
 interface FakeCache {

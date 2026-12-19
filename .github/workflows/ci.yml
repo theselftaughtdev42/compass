@@ -36,7 +36,7 @@ jobs:
             - uses: actions/cache@v4
               with:
                   path: .obsidian-cache
-                  key: obsidian-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('e2e/support/install-obsidian.ts') }}
+                  key: obsidian-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tests/e2e/support/install-obsidian.ts') }}
             - run: pnpm run e2e
             - uses: actions/upload-artifact@v4
               if: always()

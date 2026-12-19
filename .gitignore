@@ -28,7 +28,7 @@ data.json
 .agents/
 .claude/skills/
 
-# Obsidian downloads and e2e results (see e2e/README.md)
+# Obsidian downloads and e2e results (see tests/e2e/README.md)
 .obsidian-cache/
 e2e-results/
 coverage
