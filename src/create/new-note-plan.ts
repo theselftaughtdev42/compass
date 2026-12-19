@@ -7,6 +7,7 @@ import {
 	DottedFolgezettelId,
 	formatId,
 	isStandalone,
+	MAX_ROOT,
 	nextOf,
 	parseId,
 } from '../rules/dotted-folgezettel-id';
@@ -47,11 +48,13 @@ export function planBranch(basename: string, existingIds: ReadonlySet<string>): 
 
 /**
  * The first note of a new chain: the highest root in use plus one, never filling a gap, and chain 0
- * doesn't count. Its predecessor is a bare root, so it gets no previous link.
+ * doesn't count. Its predecessor is a bare root, so it gets no previous link. Refused once the highest
+ * root is the largest one (R1).
  */
-export function planNewChain(existingIds: ReadonlySet<string>): NewNotePlan & { ok: true } {
+export function planNewChain(existingIds: ReadonlySet<string>): NewNotePlan {
 	let highest = 0;
 	for (const text of existingIds) highest = Math.max(highest, parseId(text)?.root ?? 0);
+	if (highest >= MAX_ROOT) return refuse(`${highest} is the largest root, so no chain can come after it`);
 	return { ok: true, id: `${highest + 1}a`, previous: null };
 }
 
