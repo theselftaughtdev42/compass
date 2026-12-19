@@ -5,6 +5,7 @@
 
 export abstract class TAbstractFile {
 	name: string;
+	parent: TFolder | null = null;
 	constructor(public path: string) {
 		this.name = path.slice(path.lastIndexOf('/') + 1);
 	}
@@ -27,6 +28,7 @@ export class TFolder extends TAbstractFile {
 		public children: TAbstractFile[] = [],
 	) {
 		super(path);
+		for (const child of children) child.parent = this;
 	}
 }
 

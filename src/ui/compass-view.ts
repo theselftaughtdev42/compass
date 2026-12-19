@@ -170,14 +170,20 @@ export class CompassView extends ItemView {
 			renderIssues(panel.createDiv({ cls: 'compass-lint-issues' }), report.issues, addNoteLink);
 			return;
 		}
-		const { unsortable, sorted, idFirstHint } = report;
+		const { unsortable, sorted, subfolder, idFirstHint } = report;
+		// Sections get a header only when there is more than one of them.
+		const headed = [unsortable, sorted, subfolder].filter((groups) => groups.length > 0).length > 1;
 		if (unsortable.length > 0) {
 			panel.createDiv({ cls: 'compass-lint-section', text: 'Notes without a valid ID' });
 			if (idFirstHint) panel.createDiv({ cls: 'compass-lint-hint', text: idFirstHint });
 			renderGroups(panel, unsortable, addNoteLink);
-			if (sorted.length > 0) panel.createDiv({ cls: 'compass-lint-section', text: 'Notes with a valid ID' });
 		}
+		if (headed && sorted.length > 0) panel.createDiv({ cls: 'compass-lint-section', text: 'Notes with a valid ID' });
 		renderGroups(panel, sorted, addNoteLink);
+		if (subfolder.length > 0) {
+			if (headed) panel.createDiv({ cls: 'compass-lint-section', text: 'Notes in a subfolder' });
+			renderGroups(panel, subfolder, addNoteLink);
+		}
 	}
 
 	/** Whether the active file is a main note from the run. */

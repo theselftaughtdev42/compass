@@ -141,6 +141,7 @@ describe('buildReport', () => {
 			scopeName: 'All notes',
 			unsortable: [],
 			sorted: [],
+			subfolder: [],
 			issues: [],
 			issueCount: 0,
 			noteCount: 0,
@@ -148,6 +149,19 @@ describe('buildReport', () => {
 			idFirstHint: null,
 			elsewhereHint: null,
 		});
+	});
+
+	it('lists notes in a subfolder in their own section, by path, last', () => {
+		const sub = (basename: string): MainNoteInput => ({ ...note(basename), path: `Main/Sub/${basename}.md`, inSubfolder: true });
+		const r = report([sub('Loose'), sub('3a-A'), note('3b-B', '3a-A')]);
+		expect(r.subfolder.map((g) => [g.name, ...g.issues.map((i) => `${i.name}: ${text(i.detailParts)} · ${i.rule}`)])).toEqual([
+			['3a-A', "Note in a subfolder: isn't linted; move it to the top level of the main notes folder to lint it · N8"],
+			['Loose', "Note in a subfolder: isn't linted; move it to the top level of the main notes folder to lint it · N8"],
+		]);
+		expect(r.unsortable).toEqual([]);
+		expect(r.sorted.map((g) => g.name)).toEqual(['3b-B']);
+		expect(r.issues.at(-1)?.kind).toBe('in-subfolder');
+		expect(r.idFirstHint).toBeNull();
 	});
 
 	describe('idFirstHint', () => {

@@ -50,6 +50,8 @@ export interface LintReport {
 	unsortable: NoteGroup[];
 	/** Notes with a valid ID, in Dotted Folgezettel order (R11). */
 	sorted: NoteGroup[];
+	/** Notes in a subfolder of the main notes folder, which aren't linted (N8), by path. */
+	subfolder: NoteGroup[];
 	/** Every lint issue, in the order the groups list them: for a single-note scope, the note's. */
 	issues: ReportIssue[];
 	issueCount: number;
@@ -91,6 +93,7 @@ export function buildReport(
 	for (const issue of issues) byPath.set(issue.path, [...(byPath.get(issue.path) ?? []), issue]);
 
 	const unsortable: NoteGroup[] = [];
+	const subfolder: NoteGroup[] = [];
 	const sorted: { group: NoteGroup; id: DottedFolgezettelId }[] = [];
 	for (const [path, noteIssues] of byPath) {
 		const name = nameOf(path);
@@ -100,17 +103,19 @@ export function buildReport(
 			issues: [...noteIssues].sort(byRule).map((issue) => reportIssue(issue, nameOf)),
 		};
 		const id = idFromBasename(name);
-		if (id.status === 'ok') sorted.push({ group, id: id.id });
+		if (noteIssues.some(isInSubfolder)) subfolder.push(group);
+		else if (id.status === 'ok') sorted.push({ group, id: id.id });
 		else unsortable.push(group);
 	}
 
 	unsortable.sort((a, b) => compareText(a.path, b.path));
+	subfolder.sort((a, b) => compareText(a.path, b.path));
 	sorted.sort((a, b) => compareIds(a.id, b.id) || compareText(a.group.path, b.group.path));
 
 	const summary = countText(issues.length, scope.kind === 'all' ? byPath.size : undefined);
 	const elsewhere =
 		scope.kind === 'note' && issues.length > 0
-			? [...new Set(allIssues.map((i) => i.path))].filter(
+			? [...new Set(allIssues.filter((i) => !isInSubfolder(i)).map((i) => i.path))].filter(
 					(path) => path !== scope.path && !hasValidId(nameOf(path)),
 				).length
 			: 0;
@@ -120,7 +125,8 @@ export function buildReport(
 		scopeName,
 		unsortable,
 		sorted: sortedGroups,
-		issues: [...unsortable, ...sortedGroups].flatMap((group) => group.issues),
+		subfolder,
+		issues: [...unsortable, ...sortedGroups, ...subfolder].flatMap((group) => group.issues),
 		issueCount: issues.length,
 		noteCount: byPath.size,
 		summary,
@@ -194,6 +200,8 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 			if (issue.heading === null) return [`no heading, should be "${issue.title ?? ''}"`];
 			if (issue.title === null) return [`heading "${issue.heading}", but the filename has no title`];
 			return [`heading "${issue.heading}" should be "${issue.title}"`];
+		case 'in-subfolder':
+			return ["isn't linted; move it to the top level of the main notes folder to lint it"];
 	}
 }
 
@@ -230,6 +238,10 @@ function list(items: DetailPart[], conjunction: 'and' | 'or'): DetailPart[] {
 /** Whether a filename starts with a valid ID: the same test that splits `unsortable` from `sorted`. */
 function hasValidId(basename: string): boolean {
 	return idFromBasename(basename).status === 'ok';
+}
+
+function isInSubfolder(issue: LintIssue): boolean {
+	return issue.kind === 'in-subfolder';
 }
 
 function byRule(a: LintIssue, b: LintIssue): number {

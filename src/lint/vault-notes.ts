@@ -1,52 +1,60 @@
-import { App, TFile, Vault } from 'obsidian';
+import { App, TFile, TFolder, Vault } from 'obsidian';
 import { MainNoteInput } from '../rules/lint';
-import { isFolderSet, isMainNotePath, VAULT_ROOT } from '../utils/folder-path';
+import { isFolderSet, isInMainNotesFolderPath, VAULT_ROOT } from '../utils/folder-path';
 
 /** How long to wait for the metadata cache before linting with what it has. */
 const CACHE_WAIT_MS = 3000;
 
 /**
- * Every markdown file in the main notes folder, with `previous` and the first
- * heading read from the metadata cache, or null if the folder doesn't exist. Reads nothing with no folder set.
+ * Every markdown file in the main notes folder, at any depth, with `previous` and the first heading read
+ * from the metadata cache, or null if the folder doesn't exist. Reads nothing with no folder set.
+ * Notes in a subfolder are marked `inSubfolder`: lint only flags them (N8).
  */
 export async function collectMainNotes(
 	app: App,
 	mainNotesFolder: string,
 ): Promise<MainNoteInput[] | null> {
-	const files = mainNoteFiles(app, mainNotesFolder);
-	if (!files) return null;
-
-	// Right after startup some notes may not be indexed yet; linting them would
-	// report a missing previous link that is really there.
-	await indexed(app, files);
-
-	return files.map((file) => toInput(app, file));
-}
-
-/** Every markdown file in the main notes folder, or null if the folder doesn't exist. None with no folder set. */
-export function mainNoteFiles(app: App, mainNotesFolder: string): TFile[] | null {
-	// Walk only the main notes folder rather than listing every file in the vault.
-	if (!isFolderSet(mainNotesFolder)) return [];
-	const folder = mainNotesFolder === VAULT_ROOT ? app.vault.getRoot() : app.vault.getFolderByPath(mainNotesFolder);
+	const folder = mainNotesFolderOf(app, mainNotesFolder);
+	if (folder === undefined) return [];
 	if (!folder) return null;
 	const files: TFile[] = [];
 	Vault.recurseChildren(folder, (file) => {
 		if (file instanceof TFile && file.extension === 'md') files.push(file);
 	});
-	return files;
+
+	// Right after startup some notes may not be indexed yet; linting them would
+	// report a missing previous link that is really there.
+	await indexed(app, files);
+
+	return files.map((file) => toInput(app, file, file.parent !== folder));
 }
 
-/** Whether `file` is a main note: a markdown file inside the main notes folder (at any depth). */
+/** Every main note: each markdown file at the top level of the main notes folder. Null if the folder doesn't exist. */
+export function mainNoteFiles(app: App, mainNotesFolder: string): TFile[] | null {
+	const folder = mainNotesFolderOf(app, mainNotesFolder);
+	if (folder === undefined) return [];
+	if (!folder) return null;
+	return folder.children.filter((file): file is TFile => file instanceof TFile && file.extension === 'md');
+}
+
+/** The main notes folder; null if it doesn't exist, undefined with no folder set. */
+function mainNotesFolderOf(app: App, mainNotesFolder: string): TFolder | null | undefined {
+	if (!isFolderSet(mainNotesFolder)) return undefined;
+	return mainNotesFolder === VAULT_ROOT ? app.vault.getRoot() : app.vault.getFolderByPath(mainNotesFolder);
+}
+
+/** Whether lint reads `file`: a markdown file inside the main notes folder, at any depth. */
 export function isInMainNotesFolder(file: TFile, mainNotesFolder: string): boolean {
-	return isMainNotePath(file.path, mainNotesFolder);
+	return isInMainNotesFolderPath(file.path, mainNotesFolder);
 }
 
-function toInput(app: App, file: TFile): MainNoteInput {
+function toInput(app: App, file: TFile, inSubfolder: boolean): MainNoteInput {
 	const cache = app.metadataCache.getFileCache(file);
 	const frontmatter = cache?.frontmatter as { previous?: unknown } | undefined;
 	const first = cache?.headings?.[0];
 	return {
 		path: file.path,
+		...(inSubfolder ? { inSubfolder } : {}),
 		basename: file.basename,
 		previous: frontmatter?.previous,
 		heading: first ? { text: first.heading.trim(), level: first.level } : null,

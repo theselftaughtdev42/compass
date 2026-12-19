@@ -394,6 +394,34 @@
 			]
 		},
 		{
+			"rule": "N8",
+			"name": "flags a note in a subfolder and applies no other rule to it",
+			"notes": [
+				{ "basename": "Loose", "inSubfolder": true },
+				{ "basename": "3c-C", "previous": "[[3a-A]]", "heading": "Other", "inSubfolder": true }
+			],
+			"options": { "titleHeading": "required" },
+			"issues": [
+				["Loose", "in-subfolder", {}],
+				["3c-C", "in-subfolder", {}]
+			]
+		},
+		{
+			"rule": "N8",
+			"name": "does not count a note in a subfolder for other notes' rules",
+			"notes": [
+				{ "basename": "3-Topic" },
+				{ "basename": "3-Copy", "inSubfolder": true },
+				{ "basename": "3a-A", "inSubfolder": true },
+				{ "basename": "3b-B", "previous": "[[3a-A]]" }
+			],
+			"issues": [
+				["3-Copy", "in-subfolder", {}],
+				["3a-A", "in-subfolder", {}],
+				["3b-B", "orphan", { "predecessorId": "3a" }]
+			]
+		},
+		{
 			"rule": "O1",
 			"name": "does not check headings when off",
 			"notes": [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMainNotePath, renamedFolderPath } from './folder-path';
+import { isInMainNotesFolderPath, isMainNotePath, renamedFolderPath } from './folder-path';
 
 describe('renamedFolderPath', () => {
 	it.each([
@@ -15,15 +15,31 @@ describe('renamedFolderPath', () => {
 	});
 });
 
-describe('isMainNotePath', () => {
+describe('isInMainNotesFolderPath', () => {
 	it.each([
 		['Main/3a.md', 'Main', true],
 		['Main/Sub/3a.md', 'Main', true],
 		['Main/image.png', 'Main', false],
 		['Main2/3a.md', 'Main', false],
-		['Inbox/3a.md', 'Main', false],
 		['3a.md', '/', true],
 		['Main/3a.md', '/', true],
+		['Main/3a.md', '', false],
+	])('%j in %j is %j', (path, folder, expected) => {
+		expect(isInMainNotesFolderPath(path, folder)).toBe(expected);
+	});
+});
+
+describe('isMainNotePath', () => {
+	it.each([
+		['Main/3a.md', 'Main', true],
+		['Main/Sub/3a.md', 'Main', false],
+		['Notes/Main/3a.md', 'Notes/Main', true],
+		['Notes/Main/Sub/3a.md', 'Notes/Main', false],
+		['Main/image.png', 'Main', false],
+		['Main2/3a.md', 'Main', false],
+		['Inbox/3a.md', 'Main', false],
+		['3a.md', '/', true],
+		['Main/3a.md', '/', false],
 		['3a.md', '', false],
 		['Main/3a.md', '', false],
 	])('%j in %j is %j', (path, folder, expected) => {

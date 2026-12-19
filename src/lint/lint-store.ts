@@ -1,7 +1,7 @@
 /** The plugin's one lint run, kept free of `obsidian` imports so it can be tested. */
 import { LintIssue, lintNotes, MainNoteInput } from '../rules/lint';
 import { LintOptions } from '../rules/title-heading';
-import { isFolderSet, isMainNotePath } from '../utils/folder-path';
+import { isFolderSet, isInMainNotesFolderPath } from '../utils/folder-path';
 
 /** How long an automatic re-lint waits after the last change. */
 export const AUTO_LINT_MS = 1000;
@@ -117,10 +117,10 @@ export class LintStore {
 		if (this.autoLint) void this.lint();
 	}
 
-	/** Takes note of a changed file at each of `paths`; only main notes count. */
+	/** Takes note of a changed file at each of `paths`; only notes in the main notes folder, at any depth, count. */
 	mainNoteChanged(...paths: string[]): void {
 		const { mainNotesFolder } = this.deps.settings();
-		if (!paths.some((path) => isMainNotePath(path, mainNotesFolder))) return;
+		if (!paths.some((path) => isInMainNotesFolderPath(path, mainNotesFolder))) return;
 		this.changes++;
 		this.outOfDate();
 	}
