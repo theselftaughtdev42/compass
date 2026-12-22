@@ -1,4 +1,4 @@
-// Mutation testing: `pnpm run mutation`. See README → Development → Tests and CI.
+// Mutation testing: `pnpm run mutation`. See CONTRIBUTING.md → Tests and CI.
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
 	// Named explicitly: pnpm's layout hides them from Stryker's default '@stryker-mutator/*' lookup.
