@@ -31,4 +31,4 @@ Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-huma
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Two contexts: the Dotted Folgezettel standard (`docs/spec/GLOSSARY.md`) and the Compass plugin (root `GLOSSARY.md`), listed in `GLOSSARY-MAP.md`. ADRs are in `docs/adr/`. See `docs/agents/domain.md`.
