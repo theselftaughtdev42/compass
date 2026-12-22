@@ -106,7 +106,9 @@ describe('titles and content', () => {
 	it.each(['a/b', 'a:b', 'a#b', 'a^b', 'a[b', 'a]b', 'a|b', 'a"b', 'a\\b', 'a*b', 'a?b', 'a<b', 'a>b'])(
 		'rejects "%s"',
 		(title) => {
-			expect(titleError('3b', title)).not.toBeNull();
+			expect(titleError('3b', title)).toBe(
+				'A title can\'t contain any of these characters: \\ / : * ? " < > | # ^ [ ]',
+			);
 		},
 	);
 
