@@ -30,7 +30,7 @@ export function isInMainNotesFolderPath(path: string, mainNotesFolder: string): 
 
 /**
  * Whether the file at `path` is a main note: a markdown file at the top level of `mainNotesFolder`.
- * A note in one of its subfolders isn't (N8). With no folder set nothing is a main note.
+ * A note in one of its subfolders isn't (N5). With no folder set nothing is a main note.
  */
 export function isMainNotePath(path: string, mainNotesFolder: string): boolean {
 	if (!isInMainNotesFolderPath(path, mainNotesFolder)) return false;

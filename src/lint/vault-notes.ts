@@ -8,7 +8,7 @@ const CACHE_WAIT_MS = 3000;
 /**
  * Every markdown file in the main notes folder, at any depth, with `previous` and the first heading read
  * from the metadata cache, or null if the folder doesn't exist. Reads nothing with no folder set.
- * Notes in a subfolder are marked `inSubfolder`: lint only flags them (N8).
+ * Notes in a subfolder are marked `inSubfolder`: lint only flags them (N5).
  */
 export async function collectMainNotes(
 	app: App,

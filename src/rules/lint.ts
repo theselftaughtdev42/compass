@@ -1,7 +1,7 @@
 /**
  * Lint checks for main notes: the ID, folder and title-heading rules.
- * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N1–N4 and N8, optional check O1).
- * The previous link rules (N5–N7) are Compass's own: see src/compass-rules/lint.ts.
+ * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N1–N5, optional check O1).
+ * The previous link rules (C1–C3) are Compass's own: see src/compass-rules/lint.ts.
  */
 
 import {
@@ -93,7 +93,7 @@ function issue<K extends CoreLintIssueKind>(
 /** What the rules need to know about one note in the main notes folder. */
 export interface MainNoteInput {
 	path: string;
-	/** In a subfolder of the main notes folder, so not a main note: it gets only N8. */
+	/** In a subfolder of the main notes folder, so not a main note: it gets only N5. */
 	inSubfolder?: boolean;
 	/** Filename without extension, e.g. `3a.1b-Some title`. */
 	basename: string;
@@ -129,7 +129,7 @@ export function idsOf(basenames: Iterable<string>): Set<string> {
 	return ids;
 }
 
-/** Lints every main note in `notes` against the others. A note in a subfolder gets only N8 and counts for nothing else. */
+/** Lints every main note in `notes` against the others. A note in a subfolder gets only N5 and counts for nothing else. */
 export function lintNotes(
 	notes: MainNoteInput[],
 	options: LintOptions = DEFAULT_LINT_OPTIONS,

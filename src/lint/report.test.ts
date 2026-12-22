@@ -61,12 +61,12 @@ describe('buildReport', () => {
 			sorted: [
 				['3b-B', 'Duplicate ID: ID also used by 3b-Other · N2'],
 				['3b-Other', 'Duplicate ID: ID also used by 3b-B · N2'],
-				['3c-C', 'Missing previous link: should link to 3b-B or 3b-Other · N6'],
+				['3c-C', 'Missing previous link: should link to 3b-B or 3b-Other · C2'],
 				['3c.1-Dotted', `Skipped branch: "3c1", the first note of the earlier branch, doesn't exist yet · N4`],
 				['3e-E', `Orphan: predecessor "3d" doesn't exist · N3`],
-				['3f-F', 'Previous link mismatch: links to 3c-C, should link to 3e-E, or rename this note if its parent moved · N7'],
+				['3f-F', 'Previous link mismatch: links to 3c-C, should link to 3e-E, or rename this note if its parent moved · C3'],
 				['3g-G', 'Title mismatch: heading "Gee" should be "G" · O1'],
-				['4-Root', 'Previous link mismatch: links to 3-Topic, but a bare root has no predecessor · N7'],
+				['4-Root', 'Previous link mismatch: links to 3-Topic, but a bare root has no predecessor · C3'],
 			],
 		});
 	});
@@ -77,7 +77,7 @@ describe('buildReport', () => {
 			[
 				'3c-C',
 				`Orphan: predecessor "3b" doesn't exist · N3`,
-				'Missing previous link: should link to "3b" · N6',
+				'Missing previous link: should link to "3b" · C2',
 			],
 		]);
 	});
@@ -87,7 +87,7 @@ describe('buildReport', () => {
 		expect(lines(report(notes)).sorted).toEqual([
 			[
 				'3b-B',
-				"Missing previous link: should link to 3a-A; quote the [[link]] in the previous property · N6",
+				"Missing previous link: should link to 3a-A; quote the [[link]] in the previous property · C2",
 			],
 		]);
 	});
@@ -95,7 +95,7 @@ describe('buildReport', () => {
 	it('lists every previous link target in a mismatch', () => {
 		const r = report([note('3-Topic'), note('3a-A', ['3-Topic', 'Elsewhere'])]);
 		expect(lines(r).sorted).toEqual([
-			['3a-A', 'Previous link mismatch: links to 3-Topic and "Elsewhere", should link to 3-Topic · N7'],
+			['3a-A', 'Previous link mismatch: links to 3-Topic and "Elsewhere", should link to 3-Topic · C3'],
 		]);
 	});
 
@@ -124,14 +124,14 @@ describe('buildReport', () => {
 	it('puts issues within a note in rule order', () => {
 		const r = report([note('3-A'), note('3-B'), note('3a.1-X'), note('3a.1-Y', 'Nowhere')]);
 		const y = r.sorted.find((g) => g.name === '3a.1-Y');
-		expect(y?.issues.map((i) => i.rule)).toEqual(['N2', 'N3', 'N4', 'N7']);
+		expect(y?.issues.map((i) => i.rule)).toEqual(['N2', 'N3', 'N4', 'C3']);
 	});
 
 	it('puts issues within a note in rule order, whatever order they come in', () => {
 		const notes = [note('3-A'), note('3-B'), note('3a.1-X'), note('3a.1-Y', 'Nowhere')];
 		const r = buildReport(notes, lintMainNotes(notes, TITLE_HEADING_ON).reverse(), ALL_NOTES);
 		const y = r.sorted.find((g) => g.name === '3a.1-Y');
-		expect(y?.issues.map((i) => i.rule)).toEqual(['N2', 'N3', 'N4', 'N7']);
+		expect(y?.issues.map((i) => i.rule)).toEqual(['N2', 'N3', 'N4', 'C3']);
 	});
 
 	it('words a malformed ID in a filename with no title', () => {
@@ -174,8 +174,8 @@ describe('buildReport', () => {
 		const sub = (basename: string): CompassNoteInput => ({ ...note(basename), path: `Main/Sub/${basename}.md`, inSubfolder: true });
 		const r = report([sub('Loose'), sub('3a-A'), note('3b-B', '3a-A')]);
 		expect(r.subfolder.map((g) => [g.name, ...g.issues.map((i) => `${i.name}: ${text(i.detailParts)} · ${i.rule}`)])).toEqual([
-			['3a-A', "Note in a subfolder: isn't linted; move it to the top level of the main notes folder to lint it · N8"],
-			['Loose', "Note in a subfolder: isn't linted; move it to the top level of the main notes folder to lint it · N8"],
+			['3a-A', "Note in a subfolder: isn't linted; move it to the top level of the main notes folder to lint it · N5"],
+			['Loose', "Note in a subfolder: isn't linted; move it to the top level of the main notes folder to lint it · N5"],
 		]);
 		expect(r.unsortable).toEqual([]);
 		expect(r.sorted.map((g) => g.name)).toEqual(['3b-B']);

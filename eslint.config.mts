@@ -37,14 +37,14 @@ export default defineConfig(
 	{
 		rules: {
 			// Keep the plugin's own name capitalized in UI text, e.g. "Toggle Compass panel",
-			// the spec's rule IDs (N1–N7, O1) as written, and the main notes folder placeholder,
+			// the spec's rule IDs (N1–N5, C1–C3, O1) as written, and the main notes folder placeholder,
 			// which is a literal folder name.
 			'obsidianmd/ui/sentence-case': [
 				'warn',
 				{
 					enforceCamelCaseLower: true,
 					brands: [...DEFAULT_BRANDS, 'Compass'],
-					ignoreWords: ['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'O1'],
+					ignoreWords: ['N1', 'N2', 'N3', 'N4', 'N5', 'C1', 'C2', 'C3', 'O1'],
 					ignoreRegex: ['^main$'],
 				},
 			],

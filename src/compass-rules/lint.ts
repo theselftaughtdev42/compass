@@ -1,6 +1,6 @@
 /**
  * Compass's own lint rules: the previous link rules, which exist so Obsidian's graph shows sequences.
- * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N5–N7).
+ * Source of truth: docs/spec/compass-rules.md (C1–C3).
  * Runs after the core lint over the same notes, using the rules module's ID helpers.
  */
 
@@ -9,7 +9,7 @@ import { idFromBasename, MainNoteInput } from '../rules/lint';
 
 export type CompassLintIssueKind = 'missing-previous-link' | 'previous-link-mismatch';
 
-export type CompassLintRuleId = 'N6' | 'N7';
+export type CompassLintRuleId = 'C2' | 'C3';
 
 /** Each Compass lint issue kind's glossary name, as shown to the user. */
 export const COMPASS_LINT_ISSUE_NAMES: Record<CompassLintIssueKind, string> = {
@@ -19,14 +19,14 @@ export const COMPASS_LINT_ISSUE_NAMES: Record<CompassLintIssueKind, string> = {
 
 /** The note rule each Compass lint issue kind breaks. */
 export const COMPASS_LINT_RULE_IDS: Record<CompassLintIssueKind, CompassLintRuleId> = {
-	'missing-previous-link': 'N6',
-	'previous-link-mismatch': 'N7',
+	'missing-previous-link': 'C2',
+	'previous-link-mismatch': 'C3',
 };
 
 /** One-line summary of each Compass rule, for the rule ID badge tooltip. */
 export const COMPASS_LINT_RULE_SUMMARIES: Record<CompassLintRuleId, string> = {
-	N6: 'Every note with a predecessor, outside chain 0, has a previous link.',
-	N7: "A note's previous link points to its predecessor, except in chain 0.",
+	C2: 'Every note with a predecessor, outside chain 0, has a previous link.',
+	C3: "A note's previous link points to its predecessor, except in chain 0.",
 };
 
 /** A main note as Compass lints it: the core input plus its `previous` property. */
@@ -50,7 +50,7 @@ export type CompassLintIssue =
 			predecessorId: string;
 			/** Main notes with the predecessor's ID; empty if it doesn't exist. */
 			predecessorPaths: string[];
-			/** Whether `previous` holds an unquoted `[[...]]`, which isn't a link (N5). */
+			/** Whether `previous` holds an unquoted `[[...]]`, which isn't a link (C1). */
 			unquoted: boolean;
 	  })
 	| (IssueBase<'previous-link-mismatch'> & {
@@ -58,7 +58,7 @@ export type CompassLintIssue =
 			predecessorId: string | null;
 			/** Main notes with the predecessor's ID; empty if it doesn't exist. */
 			predecessorPaths: string[];
-			/** Every previous link target, as read by N5: no alias, heading, folder or `.md`. */
+			/** Every previous link target, as read by C1: no alias, heading, folder or `.md`. */
 			targets: string[];
 			/** Main notes the targets resolve to; empty if none do. */
 			targetPaths: string[];
@@ -105,7 +105,7 @@ function linkTarget(value: unknown): string | null {
 }
 
 /**
- * Checks every main note's previous link against its predecessor (N6, N7). A note in a subfolder,
+ * Checks every main note's previous link against its predecessor (C2, C3). A note in a subfolder,
  * a note with a missing or malformed ID and a standalone note get no issues; a note in a subfolder
  * is never a predecessor or a link target.
  */
@@ -125,7 +125,7 @@ export function lintPreviousLinks(notes: CompassNoteInput[]): CompassLintIssue[]
 	const issues: CompassLintIssue[] = [];
 	for (const note of mainNotes) {
 		const parsed = idFromBasename(note.basename);
-		// A standalone note has no place in a sequence, so N6 and N7 don't apply.
+		// A standalone note has no place in a sequence, so C2 and C3 don't apply.
 		if (parsed.status !== 'ok' || isStandalone(parsed.id)) continue;
 		const predecessor = predecessorOf(parsed.id);
 		const predecessorKey = predecessor ? formatId(predecessor) : null;

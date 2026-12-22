@@ -243,7 +243,7 @@
 			]
 		},
 		{
-			"rule": "N8",
+			"rule": "N5",
 			"name": "flags a note in a subfolder and applies no other rule to it",
 			"notes": [
 				{ "basename": "Loose", "inSubfolder": true },
@@ -256,7 +256,7 @@
 			]
 		},
 		{
-			"rule": "N8",
+			"rule": "N5",
 			"name": "does not count a note in a subfolder for other notes' rules",
 			"notes": [
 				{ "basename": "3-Topic" },
