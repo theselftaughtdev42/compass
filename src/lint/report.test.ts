@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lintNotes, MainNoteInput } from '../rules/lint';
 import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from '../rules/title-heading';
-import { ALL_NOTES, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
+import { ALL_NOTES, basenameOf, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
 
 /** Builds a note whose heading is its title unless given. */
 function note(
@@ -107,6 +107,11 @@ describe('buildReport', () => {
 		]);
 	});
 
+	it('lists three or more notes as "a, b and c"', () => {
+		const r = report([note('3-A'), note('3-B'), note('3-C'), note('3-D')]);
+		expect(lines(r).sorted[0]).toEqual(['3-A', 'Duplicate ID: ID also used by 3-B, 3-C and 3-D · N2']);
+	});
+
 	it('orders notes by Dotted Folgezettel ID (R11)', () => {
 		const ids = ['10', '3za', '9a', '3a.1', '3z', '3a1', '3a..1', '3a2', '3a'];
 		// Every note is a duplicate, so each one has an issue.
@@ -119,6 +124,19 @@ describe('buildReport', () => {
 		const r = report([note('3-A'), note('3-B'), note('3a.1-X'), note('3a.1-Y', 'Nowhere')]);
 		const y = r.sorted.find((g) => g.name === '3a.1-Y');
 		expect(y?.issues.map((i) => i.rule)).toEqual(['N2', 'N3', 'N4', 'N7']);
+	});
+
+	it('puts issues within a note in rule order, whatever order they come in', () => {
+		const notes = [note('3-A'), note('3-B'), note('3a.1-X'), note('3a.1-Y', 'Nowhere')];
+		const r = buildReport(notes, lintNotes(notes, TITLE_HEADING_ON).reverse(), ALL_NOTES);
+		const y = r.sorted.find((g) => g.name === '3a.1-Y');
+		expect(y?.issues.map((i) => i.rule)).toEqual(['N2', 'N3', 'N4', 'N7']);
+	});
+
+	it('words a malformed ID in a filename with no title', () => {
+		expect(lines(report([note('3A')])).unsortable).toEqual([
+			['3A', `Malformed ID: "3A" isn't a valid Dotted Folgezettel ID · N1`],
+		]);
 	});
 
 	it('gives each issue its rule summary and an empty actions list', () => {
@@ -243,6 +261,11 @@ describe('buildReport', () => {
 				);
 				expect(report(withIdIssues).elsewhereHint).toBeNull();
 			});
+
+			it('leaves out notes in a subfolder, which have no ID issues', () => {
+				const sub: MainNoteInput = { ...note('Loose'), path: 'Main/Sub/Loose.md', inSubfolder: true };
+				expect(report([...notes, sub], scope('3d-D')).elsewhereHint).toBeNull();
+			});
 		});
 	});
 });
@@ -308,6 +331,12 @@ describe('detailParts', () => {
 		const sub: MainNoteInput = { ...note('3-T'), heading: { text: 'Section', level: 2 } };
 		const r = report([sub]);
 		expect(partsOf(r, '3-T')).toEqual([['first heading "Section" isn\'t a # heading, should be "# T"']]);
+	});
+});
+
+describe('basenameOf', () => {
+	it('drops the folder and only a final .md extension', () => {
+		expect(basenameOf('Main/Sub/3a-Notes.md files.md')).toBe('3a-Notes.md files');
 	});
 });
 
