@@ -7,52 +7,62 @@ Dotted Folgezettel is a flavour of classic Folgezettel. Classic IDs alternate nu
 ## Features
 
 - **Compass panel**: select the compass icon in the ribbon, or run **Compass: Toggle panel**, to see lint issues for the open note (**This note**) or for every main note (**All notes**).
-- **Lint checks**: missing, malformed and duplicate IDs; orphans and skipped branches; missing or mismatched previous links; and, optionally, headings that don't match the note's title.
+- **Lint checks**: missing, malformed and duplicate IDs; orphans and skipped branches; missing or mismatched previous links; and, optionally, headings that don't match the note's title. See the [note rules](docs/spec/dotted-folgezettel-ids.md#5-note-rules) for what each check flags.
 - **New notes**: right-click a main note in the file explorer, or run the command on the open note, for **New next note** (on a last note: `3a` → `3b`), **New branch** (once the next note exists: `3a` → `3a1`, or the next free `3a.1`) and **New chain** (the next unused root: `5a`). Compass picks the ID, asks for a title and adds the previous link.
 - **Lint automatically**: on by default, Compass re-lints when a main note or setting changes. Turn it off to lint only with **Compass: Lint note** or **Compass: Lint all notes**.
 
 ## Install
 
-Copy `main.js`, `manifest.json` and `styles.css` to `<Vault>/.obsidian/plugins/compass/`, reload Obsidian, then turn on Compass in **Settings → Community plugins**. Set your main notes folder in **Settings → Compass**: Compass reads only that folder and lints nothing until it is set. Enter `/` to use the whole vault. The folder is flat: notes in its subfolders aren't linted, and each one gets a *Note in a subfolder* issue saying so.
+In Obsidian, open **Settings → Community plugins → Browse**, search for Compass, then select **Install** and **Enable**.
 
-## Development
+To install by hand, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/theselftaughtdev42/compass/releases/latest), copy them to `<Vault>/.obsidian/plugins/compass/`, reload Obsidian, then turn on Compass in **Settings → Community plugins**.
 
-```bash
-pnpm install
-pnpm dlx skills@1.10.1 install --frozen-lockfile   # agent skills from skills-lock.json, into .agents/skills/ (gitignored)
-pnpm run dev
+Then set your main notes folder in **Settings → Compass**: Compass reads only that folder and lints nothing until it is set. Enter `/` to use the whole vault. The folder is flat: notes in its subfolders aren't linted, and each one gets a *Note in a subfolder* issue saying so.
+
+## Quick start
+
+A main notes folder might hold:
+
+```text
+Main/
+├── 0-Loose idea.md
+├── 1-Topic.md
+├── 1a-First idea.md
+├── 1a1-Detail on the first idea.md
+├── 1a.1-Another line off the first idea.md
+└── 1b-Next idea.md
 ```
 
-To try a build in a vault elsewhere on your machine, set `COMPASS_VAULT` to the vault's path, in your shell or in a `.env` file at the repo root (gitignored; copy `.env.example` to start):
+- **Main note**: a note at the top level of the main notes folder. Its filename is `<ID>-<title>`, or just `<ID>`.
+- **ID**: a Dotted Folgezettel ID fixes the note's place in the sequence. `1` is an optional topic head note that introduces chain 1. `1a` is the first note in the chain and `1b` comes after it. `1a1` starts a branch off `1a`, and `1a.1` starts a second, separate branch off it.
+- **Previous link**: every note in a chain links to its predecessor, the note directly before it, in a `previous` property. `1a1-Detail on the first idea.md` starts:
 
-```bash
-COMPASS_VAULT=/path/to/vault
-```
+  ```yaml
+  ---
+  previous: "[[1a-First idea]]"
+  ---
+  ```
 
-Each build then copies `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/compass/`. Separate several vaults with `:` (`;` on Windows). A path without a `.obsidian` folder is skipped. Install the [Hot Reload](https://github.com/pjeby/hot-reload) plugin in the vault to reload Compass after each build.
+- **Standalone note**: a note in chain 0, like `0-Loose idea`, has no place in a sequence yet, so it needs no previous link.
 
-### Architecture
+**New next note**, **New branch** and **New chain** pick the ID and add the previous link for you.
 
-The architecture is modelled with [LikeC4](https://likec4.dev) in [`docs/architecture/`](docs/architecture/). Run `pnpm run architecture:preview` to browse the diagrams (needs Node 22.23.3 or later).
+## Settings
 
-### Tests and CI
+In **Settings → Compass** you set the main notes folder, choose whether Compass lints automatically and shows its issue count in the status bar, and turn on optional checks, such as matching each note's heading to its title.
 
-`pnpm test` runs the unit tests and `pnpm run lint` the linter. `pnpm run e2e` runs the end-to-end tests: it builds Compass, starts the real Obsidian app with Compass in a test vault, and drives it with Playwright. On macOS use `pnpm run e2e:docker`, which runs them headless in a Linux container as CI does. See [`tests/e2e/README.md`](tests/e2e/README.md).
+## Platform
 
-`pnpm run mutation` runs mutation testing with [StrykerJS](https://stryker-mutator.io) (needs Node 22 or later) over the rules, the lint logic, the new-note plan and the utils. It prints a summary of the mutants the unit tests miss, and writes an HTML report to `reports/mutation/index.html` (gitignored). A full run takes several minutes; to run it on one file, pass `--mutate`:
+Works on desktop and mobile, with Obsidian 1.13.0 or later. The status bar count is desktop only.
 
-```bash
-pnpm run mutation --mutate src/utils/folder-path.ts
-```
+## Support
 
-To keep a mutant that can't or shouldn't be killed, disable it inline with a reason, e.g. `// Stryker disable next-line EqualityOperator: <reason>`.
+Report bugs and ideas in [GitHub Issues](https://github.com/theselftaughtdev42/compass/issues).
 
-CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, a `test` job that builds and tests on each Node version in the matrix, and an `e2e` job that uploads the tests' screenshots. Shared setup lives in `.github/actions/setup`.
+## Contributing
 
-### Releases
+Setup, tests, CI and releases are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-1. Run `pnpm version <patch|minor|major>`. It updates `package.json`, `manifest.json` and `versions.json`, commits, and tags without a leading `v` (`tagVersionPrefix` in `pnpm-workspace.yaml`).
-2. Push with `git push --follow-tags`. `.github/workflows/release.yml` builds, attests `main.js` and `styles.css`, and creates a **draft** release with `main.js`, `manifest.json` and `styles.css`. The workflow needs **Settings → Actions → General → Workflow permissions** set to **Read and write**.
-3. Publish the draft by hand.
+## License
 
-Obsidian reads `manifest.json` on the default branch to find the latest version, then downloads the assets from the release whose tag matches that `version` exactly.
+[0BSD](LICENSE)

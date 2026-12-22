@@ -33,6 +33,6 @@ data.json
 e2e-results/
 coverage
 
-# Mutation testing (see README)
+# Mutation testing (see CONTRIBUTING.md)
 .stryker-tmp/
 reports/

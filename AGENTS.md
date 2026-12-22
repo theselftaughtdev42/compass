@@ -1,6 +1,6 @@
 # Compass
 
-Compass is an Obsidian community plugin. Setup, tests, CI and releases are in `README.md` under **Development**. For Obsidian's plugin API, guidelines and submission rules, use the `obsidian` skill.
+Compass is an Obsidian community plugin. Setup, tests, CI and releases are in `CONTRIBUTING.md`. For Obsidian's plugin API, guidelines and submission rules, use the `obsidian` skill.
 
 ## Proving a change
 
