@@ -144,7 +144,7 @@ describe('R11 alphabetical listing', () => {
 		const order = listing(suffixes);
 		expect([...order].reverse().map(id).sort(compareIds).map(formatId)).toEqual(order);
 
-		// Sibling branches of one note may list in either order, so each suffix gets its own list.
+		// Branches off the same note may list in either order, so each suffix gets its own list.
 		for (const suffix of suffixes) {
 			const order = listing([suffix]);
 			// Every neighbouring pair gets each title pair, starting from an even or an odd position.
