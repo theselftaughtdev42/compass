@@ -51,7 +51,7 @@ export interface LintReport {
 	unsortable: NoteGroup[];
 	/** Notes with a valid ID, in Dotted Folgezettel order (R11). */
 	sorted: NoteGroup[];
-	/** Notes in a subfolder of the main notes folder, which aren't linted (N8), by path. */
+	/** Notes in a subfolder of the main notes folder, which aren't linted (N5), by path. */
 	subfolder: NoteGroup[];
 	/** Every lint issue, in the order the groups list them: for a single-note scope, the note's. */
 	issues: ReportIssue[];
@@ -103,7 +103,7 @@ export function buildReport(
 			issues: [...noteIssues].sort(byRule).map((issue) => reportIssue(issue, nameOf)),
 		};
 		const id = idFromBasename(name);
-		// Stryker disable next-line MethodExpression: a note in a subfolder gets only its N8 issue, so some and every agree.
+		// Stryker disable next-line MethodExpression: a note in a subfolder gets only its N5 issue, so some and every agree.
 		if (noteIssues.some(isInSubfolder)) subfolder.push(group);
 		else if (id.status === 'ok') sorted.push({ group, id: id.id });
 		else unsortable.push(group);

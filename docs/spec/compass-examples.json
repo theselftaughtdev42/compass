@@ -23,7 +23,7 @@
 	],
 	"lint": [
 		{
-			"rule": "N5–N7",
+			"rule": "C1–C3",
 			"name": "passes a well-formed sequence",
 			"options": { "titleHeading": "required" },
 			"notes": [
@@ -36,7 +36,7 @@
 			"issues": []
 		},
 		{
-			"rule": "N6",
+			"rule": "C2",
 			"name": "flags a missing previous link",
 			"notes": [
 				{ "basename": "3a-A" },
@@ -47,7 +47,7 @@
 			]
 		},
 		{
-			"rule": "N6",
+			"rule": "C2",
 			"name": "requires a previous link on the first note when the topic head exists",
 			"notes": [
 				{ "basename": "3-Head" },
@@ -58,7 +58,7 @@
 			]
 		},
 		{
-			"rule": "N6",
+			"rule": "C2",
 			"name": "does not require a previous link on a bare root",
 			"notes": [
 				{ "basename": "3-Head" }
@@ -66,7 +66,7 @@
 			"issues": []
 		},
 		{
-			"rule": "N6",
+			"rule": "C2",
 			"name": "does not require a previous link when the predecessor is a missing bare root",
 			"notes": [
 				{ "basename": "3a-A" },
@@ -75,7 +75,7 @@
 			"issues": []
 		},
 		{
-			"rule": "N5",
+			"rule": "C1",
 			"name": "accepts a previous link stored as a list",
 			"notes": [
 				{ "basename": "3a-A" },
@@ -84,7 +84,7 @@
 			"issues": []
 		},
 		{
-			"rule": "N5",
+			"rule": "C1",
 			"name": "treats an unquoted wikilink as no link",
 			"notes": [
 				{ "basename": "3a-A" },
@@ -95,7 +95,7 @@
 			]
 		},
 		{
-			"rule": "N5",
+			"rule": "C1",
 			"name": "treats an unquoted wikilink in a list property as no link",
 			"notes": [
 				{ "basename": "3a-A" },
@@ -106,7 +106,7 @@
 			]
 		},
 		{
-			"rule": "N7",
+			"rule": "C3",
 			"name": "flags a previous link pointing to the wrong note",
 			"notes": [
 				{ "basename": "3a-A" },
@@ -118,7 +118,7 @@
 			]
 		},
 		{
-			"rule": "N7",
+			"rule": "C3",
 			"name": "flags a link carrying the right ID but not the existing predecessor's filename",
 			"notes": [
 				{ "basename": "3a-A" },
@@ -129,7 +129,7 @@
 			]
 		},
 		{
-			"rule": "N7",
+			"rule": "C3",
 			"name": "flags a previous link on a note with no predecessor",
 			"notes": [
 				{ "basename": "3-Head", "previous": "[[2-Other]]" }
@@ -139,7 +139,7 @@
 			]
 		},
 		{
-			"rule": "N7",
+			"rule": "C3",
 			"name": "flags more than one previous link",
 			"notes": [
 				{ "basename": "3-Head" },
@@ -151,7 +151,7 @@
 			]
 		},
 		{
-			"rule": "N7",
+			"rule": "C3",
 			"name": "accepts a link carrying the ID of a missing topic head",
 			"notes": [
 				{ "basename": "3a-A", "previous": "[[3-Head]]" }
@@ -159,7 +159,7 @@
 			"issues": []
 		},
 		{
-			"rule": "N7",
+			"rule": "C3",
 			"name": "accepts a link carrying the ID of a missing predecessor",
 			"notes": [
 				{ "basename": "3c-C", "previous": "[[3b-Gone]]" }
@@ -169,7 +169,7 @@
 			]
 		},
 		{
-			"rule": "N7",
+			"rule": "C3",
 			"name": "flags a link carrying another ID when the predecessor is missing",
 			"notes": [
 				{ "basename": "3c-C", "previous": "[[3a-A]]" }
@@ -180,7 +180,7 @@
 			]
 		},
 		{
-			"rule": "N7",
+			"rule": "C3",
 			"name": "accepts a link to any note sharing the predecessor's ID",
 			"notes": [
 				{ "basename": "3a-A" },
@@ -193,7 +193,7 @@
 			]
 		},
 		{
-			"rule": "N3, N6",
+			"rule": "N3, C2",
 			"name": "names a missing predecessor that is not linked",
 			"notes": [
 				{ "basename": "3a-A", "previous": "[[3-Head]]" },
@@ -205,7 +205,7 @@
 			]
 		},
 		{
-			"rule": "N3, N4, N6, N7",
+			"rule": "N3, N4, C2, C3",
 			"name": "does not lint a standalone note's place in a sequence",
 			"notes": [
 				{ "basename": "0-Head", "previous": "[[3-Other]]" },
@@ -218,7 +218,7 @@
 			"issues": []
 		},
 		{
-			"rule": "N6, N7, N8",
+			"rule": "N5, C2, C3",
 			"name": "does not check the previous link of a note in a subfolder",
 			"notes": [
 				{ "basename": "Loose", "inSubfolder": true },
@@ -231,7 +231,7 @@
 			]
 		},
 		{
-			"rule": "N7, N8",
+			"rule": "N5, C3",
 			"name": "does not count a note in a subfolder as a predecessor or link target",
 			"notes": [
 				{ "basename": "3-Topic" },
@@ -246,7 +246,7 @@
 			]
 		},
 		{
-			"rule": "N1, N3, N7",
+			"rule": "N1, N3, C3",
 			"name": "lets a malformed ID cause knock-on issues in the notes that follow it",
 			"notes": [
 				{ "basename": "3A-Title" },
@@ -262,7 +262,7 @@
 			]
 		},
 		{
-			"rule": "N1, N6, N7",
+			"rule": "N1, C2, C3",
 			"name": "does not check the previous link of a note with a missing or malformed ID",
 			"notes": [
 				{ "basename": "3-Head" },

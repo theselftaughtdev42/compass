@@ -55,9 +55,9 @@ function lint(
 	});
 }
 
-// Rule numbers refer to docs/spec/dotted-folgezettel-ids.md.
+// Rule numbers refer to docs/spec/compass-rules.md, which extends docs/spec/dotted-folgezettel-ids.md.
 
-describe('N5 previous link value', () => {
+describe('C1 previous link value', () => {
 	it.each(examples.previousLinks as [unknown, string[]][])('%j → %j', (value, expected) => {
 		expect(previousLinkTargets(value)).toEqual(expected);
 	});
@@ -78,7 +78,7 @@ describe('lintMainNotes', () => {
 });
 
 describe('rule IDs', () => {
-	const spec = readFileSync(new URL('../../docs/spec/dotted-folgezettel-ids.md', import.meta.url), 'utf8');
+	const spec = readFileSync(new URL('../../docs/spec/compass-rules.md', import.meta.url), 'utf8');
 	const section = (rule: CompassLintRuleId) =>
 		spec.split(/^### /m).find((s) => s.startsWith(`${rule}. `)) ?? '';
 
@@ -94,6 +94,6 @@ describe('rule IDs', () => {
 	});
 
 	it('lists every rule in spec order', () => {
-		expect(Object.keys(LINT_RULE_SUMMARIES)).toEqual(['N1', 'N2', 'N3', 'N4', 'N6', 'N7', 'N8', 'O1']);
+		expect(Object.keys(LINT_RULE_SUMMARIES)).toEqual(['N1', 'N2', 'N3', 'N4', 'N5', 'C2', 'C3', 'O1']);
 	});
 });
