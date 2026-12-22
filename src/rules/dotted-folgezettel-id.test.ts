@@ -121,26 +121,38 @@ describe('R11 alphabetical listing', () => {
 		['3a..2.zz', 'number'],
 	];
 
+	// Titles that would reverse the order if they were compared before the IDs.
+	const titlePairs = [
+		['', ''],
+		['-Zebra', '-Apple'],
+		['-9 lives', ''],
+		['', '-Apple'],
+	];
+
 	it.each(branches)('lists the branch %s… in value order', (stem, kind) => {
-		const other = kind === 'letter' ? ['1', '10', '.1', '..1', '1a', '1.za'] : ['a', 'za', '.a', '..a', 'a1', 'zz.10'];
+		// Descendants of a note, in R11 order.
+		const suffixes = kind === 'letter' ? ['1', '1a', '1.za', '10', '.1', '..1'] : ['a', 'a1', 'za', 'zz.10', '.a', '..a'];
 		const note = (value: number) => stem + (kind === 'letter' ? valueToLetters(value) : String(value));
 		const parent = stem.replace(/\.+$/, '');
-		const before = (a: string, b: string) => {
-			expect(parseId(a), a).not.toBeNull();
-			expect(parseId(b), b).not.toBeNull();
-			// Titles that would reverse the order if they were compared too early.
-			for (const [titleA, titleB] of [['', ''], ['-Zebra', '-Apple'], ['-9 lives', ''], ['', '-Apple']]) {
-				expect(collator.compare(a + titleA, b + titleB), `${a}${titleA} before ${b}${titleB}`).toBeLessThan(0);
-			}
+		const listing = (suffixesOfEach: string[]) => {
+			const order = [parent];
+			for (let value = 1; value <= 80; value++) order.push(note(value), ...suffixesOfEach.map((s) => note(value) + s));
+			order.push(note(81));
+			return order;
 		};
 
-		before(parent, note(1));
-		for (let value = 1; value <= 80; value++) {
-			const next = note(value + 1);
-			before(note(value), next);
-			for (const suffix of other) {
-				before(note(value), note(value) + suffix);
-				before(note(value) + suffix, next);
+		const order = listing(suffixes);
+		expect([...order].reverse().map(id).sort(compareIds).map(formatId)).toEqual(order);
+
+		// Sibling branches of one note may list in either order, so each suffix gets its own list.
+		for (const suffix of suffixes) {
+			const order = listing([suffix]);
+			// Every neighbouring pair gets each title pair, starting from an even or an odd position.
+			for (const [titleA, titleB] of titlePairs) {
+				for (const offset of [0, 1]) {
+					const titled = order.map((text, i) => text + ((i + offset) % 2 === 0 ? titleA : titleB));
+					expect([...titled].reverse().sort((a, b) => collator.compare(a, b))).toEqual(titled);
+				}
 			}
 		}
 	});
