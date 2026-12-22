@@ -443,6 +443,21 @@ describe('LintStore', () => {
 		expect(collect).toHaveBeenCalledTimes(1);
 	});
 
+	it('drops a lint in flight when disposed, even once a later lint starts', async () => {
+		const { store, held, holdCollects } = setup();
+		holdCollects(true);
+		const inFlight = store.lint();
+		await settle();
+		store.dispose();
+		const later = store.lint();
+		await settle();
+		held[0]?.();
+		await inFlight;
+		expect(store.run).toBeNull();
+		held[1]?.();
+		await later;
+	});
+
 	it('stops telling listeners when disposed', () => {
 		const { store, changes } = setup();
 		store.dispose();
