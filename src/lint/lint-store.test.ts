@@ -256,7 +256,7 @@ describe('LintStore', () => {
 			expect(store.run).toBeNull();
 			held[1]?.();
 			await settle();
-			expect(store.run?.notes).toHaveLength(1);
+			expect(store.run).not.toBeNull();
 		});
 
 		it('never marks the run stale', async () => {

@@ -157,7 +157,7 @@ export class LintStore {
 	/** Cancels any pending re-lint, drops any lint in flight and stops all listeners. */
 	dispose(): void {
 		this.disposed = true;
-		// Stryker disable next-line UpdateOperator: either way the lint in flight no longer matches, and no lint starts after dispose.
+		// Stryker disable next-line UpdateOperator: either way the lint in flight no longer matches, and nothing calls `lint()` after dispose: Obsidian removes the commands and views that do on unload.
 		this.started++;
 		this.cancel();
 		this.listeners.clear();
