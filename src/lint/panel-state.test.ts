@@ -56,6 +56,12 @@ describe('panelState', () => {
 		expect(state({ tab: 'note', mainNoteActive: false, store: { stale: true } }).showStale).toBe(true);
 	});
 
+	it('hides the stale notice before the first run, even when stale', () => {
+		for (const autoLint of [true, false]) {
+			expect(state({ autoLint, store: { run: null, stale: true } }).showStale).toBe(false);
+		}
+	});
+
 	it('shows the re-run button with Lint automatically off or a stale run', () => {
 		expect(state().showRerun).toBe(false);
 		expect(state({ autoLint: false }).showRerun).toBe(true);
