@@ -13,7 +13,7 @@ export function isFolderSet(mainNotesFolder: string): boolean {
  * or null if the rename doesn't touch it. Paths are vault-relative; see {@link VAULT_ROOT} and {@link NO_FOLDER}.
  */
 export function renamedFolderPath(folder: string, oldPath: string, newPath: string): string | null {
-	if (!isFolderSet(folder) || folder === VAULT_ROOT || oldPath === '') return null;
+	if (!isFolderSet(folder) || folder === VAULT_ROOT) return null;
 	if (folder === oldPath) return newPath;
 	if (folder.startsWith(`${oldPath}/`)) return newPath + folder.slice(oldPath.length);
 	return null;
