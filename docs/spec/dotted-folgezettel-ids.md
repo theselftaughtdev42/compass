@@ -12,7 +12,7 @@ This is the source of truth for the Dotted Folgezettel standard. Its rules come 
 
 A tool MAY extend the standard with rules of its own, under another letter.
 
-Terms follow `GLOSSARY.md`. Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. A lint example's note has its title as its `#` heading unless it gives one (`null` for no heading, `headingLevel` for a lower heading), and uses the default options unless it gives `options`. A note marked `inSubfolder` sits in a subfolder of the main notes folder (N5). If you change a rule, update this file and its examples.
+Terms follow [`GLOSSARY.md`](GLOSSARY.md). Every example is also in [`examples.json`](examples.json), which the test suite runs, so the examples here cannot drift from the code. A lint example's note has its title as its `#` heading unless it gives one (`null` for no heading, `headingLevel` for a lower heading), and uses the default options unless it gives `options`. A note marked `inSubfolder` sits in a subfolder of the main notes folder (N5). If you change a rule, update this file and its examples.
 
 The key words MUST, MUST NOT and MAY are used as in RFC 2119.
 
@@ -137,7 +137,7 @@ The IDs of notes within a branch are also in this order under a numeric-aware al
 
 ## 5. Note rules
 
-These rules apply to main notes: the Markdown files at the top level of the main notes folder (N5). Each one that a note breaks is a lint issue, named as in `GLOSSARY.md`. One note can have several issues. A note with a missing or malformed ID gets no other issues, because the other rules need its ID.
+These rules apply to main notes: the Markdown files at the top level of the main notes folder (N5). Each one that a note breaks is a lint issue, named as in [`GLOSSARY.md`](GLOSSARY.md). One note can have several issues. A note with a missing or malformed ID gets no other issues, because the other rules need its ID.
 
 Every note in chain 0 is a **standalone note**: it has no wider context yet, so it has no place in a sequence. N3 and N4 don't apply to it, whatever its ID. N1, N2 and any optional check that is on still do.
 
