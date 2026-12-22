@@ -111,6 +111,17 @@ describe('LintStore', () => {
 		expect(store.missingFolder).toBeNull();
 	});
 
+	it('clears the stale flag and tells listeners once the main notes folder is unset', async () => {
+		const { store, settings, changes } = setup({ autoLint: false });
+		await store.lint();
+		store.mainNoteChanged('Main/1-One.md');
+		changes.mockClear();
+		settings.mainNotesFolder = '';
+		await store.lint();
+		expect(store.stale).toBe(false);
+		expect(changes).toHaveBeenCalledTimes(1);
+	});
+
 	it("doesn't lint on a change before the first lint", async () => {
 		const { store, collect } = setup();
 		store.mainNoteChanged('Main/1-One.md');
@@ -215,6 +226,39 @@ describe('LintStore', () => {
 			expect(store.missingFolder).toBeNull();
 		});
 
+		it('re-lints after a main note changes while the main notes folder is missing', async () => {
+			const { store, vault, collect } = setup();
+			vault.folderExists = false;
+			await store.lint();
+			vault.folderExists = true;
+			store.mainNoteChanged('Main/1-One.md');
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(2);
+			expect(store.missingFolder).toBeNull();
+		});
+
+		it('tells listeners once Lint automatically is turned on', () => {
+			const { store, settings, changes } = setup({ autoLint: false });
+			settings.autoLint = true;
+			store.autoLintChanged();
+			expect(changes).toHaveBeenCalledTimes(1);
+		});
+
+		it('drops a lint in flight once a setting change queues a re-lint', async () => {
+			const { store, held, holdCollects } = setup();
+			holdCollects(true);
+			const inFlight = store.lint();
+			await settle();
+			store.settingsChanged();
+			await afterDebounce();
+			held[0]?.();
+			await inFlight;
+			expect(store.run).toBeNull();
+			held[1]?.();
+			await settle();
+			expect(store.run?.notes).toHaveLength(1);
+		});
+
 		it('never marks the run stale', async () => {
 			const { store } = setup();
 			await store.lint();
@@ -275,6 +319,15 @@ describe('LintStore', () => {
 			expect(collect).toHaveBeenCalledTimes(1);
 			expect(store.missingFolder).toBe('Main');
 			expect(store.stale).toBe(false);
+		});
+
+		it("doesn't tell listeners again when a main note changes on a stale run", async () => {
+			const { store, changes } = setup({ autoLint: false });
+			await store.lint();
+			store.mainNoteChanged('Main/1-One.md');
+			changes.mockClear();
+			store.mainNoteChanged('Main/1-One.md');
+			expect(changes).not.toHaveBeenCalled();
 		});
 
 		it('keeps a current run current once Lint automatically is turned off', async () => {
@@ -388,6 +441,13 @@ describe('LintStore', () => {
 		store.dispose();
 		await afterDebounce();
 		expect(collect).toHaveBeenCalledTimes(1);
+	});
+
+	it('stops telling listeners when disposed', () => {
+		const { store, changes } = setup();
+		store.dispose();
+		store.settingsChanged({ affectsResults: false });
+		expect(changes).not.toHaveBeenCalled();
 	});
 
 	it('schedules no re-lint for a setting change after it is disposed', async () => {
