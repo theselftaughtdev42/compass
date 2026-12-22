@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lintNotes, MainNoteInput } from '../rules/lint';
+import { lintMainNotes } from '../compass-rules/combined-lint';
+import { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from '../rules/title-heading';
 import { ALL_NOTES, basenameOf, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
 
@@ -8,7 +9,7 @@ function note(
 	basename: string,
 	previous?: string | string[],
 	heading: string | null = titleFromBasename(basename),
-): MainNoteInput {
+): CompassNoteInput {
 	const link = (t: string) => `[[${t}]]`;
 	return {
 		path: `Main/${basename}.md`,
@@ -20,8 +21,8 @@ function note(
 
 const TITLE_HEADING_ON: LintOptions = { ...DEFAULT_LINT_OPTIONS, titleHeading: 'required' };
 
-function report(notes: MainNoteInput[], scope: LintScope = ALL_NOTES): LintReport {
-	return buildReport(notes, lintNotes(notes, TITLE_HEADING_ON), scope);
+function report(notes: CompassNoteInput[], scope: LintScope = ALL_NOTES): LintReport {
+	return buildReport(notes, lintMainNotes(notes, TITLE_HEADING_ON), scope);
 }
 
 const text = (parts: DetailPart[]) => parts.map((p) => (typeof p === 'string' ? p : p.name)).join('');
@@ -128,7 +129,7 @@ describe('buildReport', () => {
 
 	it('puts issues within a note in rule order, whatever order they come in', () => {
 		const notes = [note('3-A'), note('3-B'), note('3a.1-X'), note('3a.1-Y', 'Nowhere')];
-		const r = buildReport(notes, lintNotes(notes, TITLE_HEADING_ON).reverse(), ALL_NOTES);
+		const r = buildReport(notes, lintMainNotes(notes, TITLE_HEADING_ON).reverse(), ALL_NOTES);
 		const y = r.sorted.find((g) => g.name === '3a.1-Y');
 		expect(y?.issues.map((i) => i.rule)).toEqual(['N2', 'N3', 'N4', 'N7']);
 	});
@@ -170,7 +171,7 @@ describe('buildReport', () => {
 	});
 
 	it('lists notes in a subfolder in their own section, by path, last', () => {
-		const sub = (basename: string): MainNoteInput => ({ ...note(basename), path: `Main/Sub/${basename}.md`, inSubfolder: true });
+		const sub = (basename: string): CompassNoteInput => ({ ...note(basename), path: `Main/Sub/${basename}.md`, inSubfolder: true });
 		const r = report([sub('Loose'), sub('3a-A'), note('3b-B', '3a-A')]);
 		expect(r.subfolder.map((g) => [g.name, ...g.issues.map((i) => `${i.name}: ${text(i.detailParts)} · ${i.rule}`)])).toEqual([
 			['3a-A', "Note in a subfolder: isn't linted; move it to the top level of the main notes folder to lint it · N8"],
@@ -263,7 +264,7 @@ describe('buildReport', () => {
 			});
 
 			it('leaves out notes in a subfolder, which have no ID issues', () => {
-				const sub: MainNoteInput = { ...note('Loose'), path: 'Main/Sub/Loose.md', inSubfolder: true };
+				const sub: CompassNoteInput = { ...note('Loose'), path: 'Main/Sub/Loose.md', inSubfolder: true };
 				expect(report([...notes, sub], scope('3d-D')).elsewhereHint).toBeNull();
 			});
 		});
@@ -328,7 +329,7 @@ describe('detailParts', () => {
 	});
 
 	it('words a first heading that is not a # heading', () => {
-		const sub: MainNoteInput = { ...note('3-T'), heading: { text: 'Section', level: 2 } };
+		const sub: CompassNoteInput = { ...note('3-T'), heading: { text: 'Section', level: 2 } };
 		const r = report([sub]);
 		expect(partsOf(r, '3-T')).toEqual([['first heading "Section" isn\'t a # heading, should be "# T"']]);
 	});

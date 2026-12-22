@@ -10,6 +10,7 @@ export default {
 	// The logic only: rules, lint logic, new-note plan and utils. UI, commands, plugin entry and settings are left out.
 	mutate: [
 		'src/rules/**/*.ts',
+		'src/compass-rules/**/*.ts',
 		'src/lint/**/*.ts',
 		'src/create/new-note-plan.ts',
 		'src/utils/**/*.ts',

@@ -1,5 +1,5 @@
 import { App, TFile, TFolder, Vault } from 'obsidian';
-import { MainNoteInput } from '../rules/lint';
+import { CompassNoteInput } from '../compass-rules/lint';
 import { isFolderSet, isInMainNotesFolderPath, VAULT_ROOT } from '../utils/folder-path';
 
 /** How long to wait for the metadata cache before linting with what it has. */
@@ -13,7 +13,7 @@ const CACHE_WAIT_MS = 3000;
 export async function collectMainNotes(
 	app: App,
 	mainNotesFolder: string,
-): Promise<MainNoteInput[] | null> {
+): Promise<CompassNoteInput[] | null> {
 	const folder = mainNotesFolderOf(app, mainNotesFolder);
 	if (folder === undefined) return [];
 	if (!folder) return null;
@@ -64,7 +64,7 @@ export function isInMainNotesFolder(file: TFile, mainNotesFolder: string): boole
 	return isInMainNotesFolderPath(file.path, mainNotesFolder);
 }
 
-function toInput(app: App, file: TFile, inSubfolder: boolean): MainNoteInput {
+function toInput(app: App, file: TFile, inSubfolder: boolean): CompassNoteInput {
 	const cache = app.metadataCache.getFileCache(file);
 	const frontmatter = cache?.frontmatter as { previous?: unknown } | undefined;
 	const first = cache?.headings?.[0];

@@ -1,25 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import examples from '../../docs/spec/examples.json';
-import {
-	idFromBasename,
-	idsOf,
-	LINT_ISSUE_NAMES,
-	LintIssueKind,
-	lintNotes,
-	MainNoteInput,
-	previousLinkTargets,
-} from './lint';
-import { LINT_RULE_IDS, LINT_RULE_SUMMARIES, LintRuleId } from './rule-ids';
+import { CORE_LINT_ISSUE_NAMES, CoreLintIssueKind, idFromBasename, idsOf, lintNotes, MainNoteInput } from './lint';
+import { CORE_LINT_RULE_IDS, CORE_LINT_RULE_SUMMARIES, CoreLintRuleId } from './rule-ids';
 import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from './title-heading';
 
-/**
- * Builds a note; `previous` is the raw property value, as in examples.json.
- * Its heading is its title unless given (null for no heading), at `level` (default 1).
- */
+/** Builds a note. Its heading is its title unless given (null for no heading), at `level` (default 1). */
 function note(
 	basename: string,
-	previous?: unknown,
 	heading?: string | null,
 	level = 1,
 	inSubfolder = false,
@@ -29,13 +17,12 @@ function note(
 		path: `Main Notes/${basename}.md`,
 		...(inSubfolder ? { inSubfolder } : {}),
 		basename,
-		previous,
 		heading: text === null ? null : { text, level },
 	};
 }
 
 const basenameOf = (path: string) => path.replace(/^Main Notes\/|\.md$/g, '');
-const PATH_FIELDS = ['sharedWith', 'predecessorPaths', 'targetPaths'];
+const PATH_FIELDS = ['sharedWith'];
 
 /** Lint issues as in examples.json: [basename, kind, details], paths as basenames. */
 function lint(
@@ -43,7 +30,7 @@ function lint(
 	options?: LintOptions,
 ): [string, string, Record<string, unknown>][] {
 	return lintNotes(notes, options).map(({ kind, rule, path, ...details }) => {
-		expect(rule).toBe(LINT_RULE_IDS[kind]);
+		expect(rule).toBe(CORE_LINT_RULE_IDS[kind]);
 		const shown: Record<string, unknown> = { ...details };
 		for (const field of PATH_FIELDS) {
 			const paths = shown[field];
@@ -61,41 +48,40 @@ describe('N1 filename', () => {
 	});
 });
 
-describe('N5 previous link value', () => {
-	it.each(examples.previousLinks as [unknown, string[]][])('%j → %j', (value, expected) => {
-		expect(previousLinkTargets(value)).toEqual(expected);
-	});
-});
-
 describe('lintNotes', () => {
 	interface LintExample {
 		rule: string;
 		name: string;
-		notes: { basename: string; previous?: unknown; heading?: string | null; headingLevel?: number; inSubfolder?: boolean }[];
+		notes: { basename: string; heading?: string | null; headingLevel?: number; inSubfolder?: boolean }[];
 		options?: Partial<LintOptions>;
 		issues: unknown[];
 	}
 	it.each(examples.lint as LintExample[])('$rule: $name', ({ notes, options, issues }) => {
-		const inputs = notes.map((n) => note(n.basename, n.previous, n.heading, n.headingLevel, n.inSubfolder));
+		const inputs = notes.map((n) => note(n.basename, n.heading, n.headingLevel, n.inSubfolder));
 		expect(lint(inputs, { ...DEFAULT_LINT_OPTIONS, ...options })).toEqual(issues);
 	});
 });
 
 describe('rule IDs', () => {
 	const spec = readFileSync(new URL('../../docs/spec/dotted-folgezettel-ids.md', import.meta.url), 'utf8');
-	const section = (rule: LintRuleId) =>
+	const section = (rule: CoreLintRuleId) =>
 		spec.split(/^### /m).find((s) => s.startsWith(`${rule}. `)) ?? '';
 
-	it.each(Object.entries(LINT_RULE_IDS) as [LintIssueKind, LintRuleId][])(
+	it.each(Object.entries(CORE_LINT_RULE_IDS) as [CoreLintIssueKind, CoreLintRuleId][])(
 		'%s → %s, as the spec names it',
 		(kind, rule) => {
-			expect(section(rule).toLowerCase()).toContain(`*${LINT_ISSUE_NAMES[kind].toLowerCase()}*`);
+			expect(section(rule).toLowerCase()).toContain(`*${CORE_LINT_ISSUE_NAMES[kind].toLowerCase()}*`);
 		},
 	);
 
-	it.each(Object.values(LINT_RULE_IDS))('%s has a one-line summary', (rule) => {
-		expect(LINT_RULE_SUMMARIES[rule]).toMatch(/^[^\n]+$/);
+	it.each(Object.values(CORE_LINT_RULE_IDS))('%s has a one-line summary', (rule) => {
+		expect(CORE_LINT_RULE_SUMMARIES[rule]).toMatch(/^[^\n]+$/);
 	});
+});
+
+it('reads no previous property', () => {
+	const withPrevious = { ...note('3b-B'), previous: '[[Nowhere]]' };
+	expect(lintNotes([note('3a-A'), withPrevious])).toEqual([]);
 });
 
 describe('idsOf', () => {

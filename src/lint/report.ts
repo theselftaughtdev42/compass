@@ -4,8 +4,9 @@
  */
 
 import { compareIds, DottedFolgezettelId } from '../rules/dotted-folgezettel-id';
-import { idFromBasename, LINT_ISSUE_NAMES, LintIssue, LintIssueKind, MainNoteInput } from '../rules/lint';
-import { LINT_RULE_SUMMARIES, LintRuleId } from '../rules/rule-ids';
+import { LINT_ISSUE_NAMES, LINT_RULE_SUMMARIES, LintIssue, LintIssueKind, LintRuleId } from '../compass-rules/combined-lint';
+import { CompassNoteInput } from '../compass-rules/lint';
+import { idFromBasename } from '../rules/lint';
 
 /** A fix the panel can offer for a lint issue. None exist yet (#6). */
 export type LintAction = never;
@@ -74,7 +75,7 @@ const RULE_ORDER = Object.keys(LINT_RULE_SUMMARIES) as LintRuleId[];
  * keeps only that note's issues; they were still found against every note.
  */
 export function buildReport(
-	notes: MainNoteInput[],
+	notes: CompassNoteInput[],
 	allIssues: LintIssue[],
 	scope: LintScope,
 ): LintReport {

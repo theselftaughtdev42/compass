@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LintIssue } from '../rules/lint';
+import { LintIssue } from '../compass-rules/combined-lint';
 import { LintRun } from './lint-store';
 import { StatusBarStateInput, statusBarLabel, statusBarState } from './status-bar-state';
 

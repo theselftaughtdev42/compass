@@ -6,6 +6,7 @@ views {
   style compass.lint-store { color green; icon bootstrap:database }
   style compass.vault-notes { color green; icon bootstrap:journals }
   style compass.note-rules { color green; icon bootstrap:rulers }
+  style compass.compass-rules { color green; icon bootstrap:link-45deg }
   style compass.lint-report { color green; icon bootstrap:list-ul }
   style compass.compass-panel { color amber; icon bootstrap:layout-sidebar-reverse; shape browser }
   style compass.status-bar { color amber; icon bootstrap:info-square }
@@ -47,7 +48,7 @@ views {
       color green
       opacity 10%
       border dashed
-      include compass.lint-store, compass.vault-notes, compass.note-rules, compass.lint-report
+      include compass.lint-store, compass.vault-notes, compass.compass-rules, compass.note-rules, compass.lint-report
     }
 
     // Calls back to Wiring run against the left-to-right flow, so draw them
@@ -91,7 +92,8 @@ views {
     }
     compass.lint-store -> compass.vault-notes 'collects main notes using'
     compass.vault-notes -> obsidian 'walks the main notes folder, reads the metadata cache using'
-    compass.lint-store -> compass.note-rules 'lints the main notes using'
+    compass.lint-store -> compass.compass-rules 'lints the main notes using'
+    compass.compass-rules -> compass.note-rules 'runs the core lint, then checks previous links using'
     parallel {
       compass.compass-panel <- compass.lint-store 'notifies of the new lint run'
       compass.status-bar <- compass.lint-store 'notifies of the new lint run'

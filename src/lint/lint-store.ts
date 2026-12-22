@@ -1,5 +1,6 @@
 /** The plugin's one lint run, kept free of `obsidian` imports so it can be tested. */
-import { LintIssue, lintNotes, MainNoteInput } from '../rules/lint';
+import { LintIssue, lintMainNotes } from '../compass-rules/combined-lint';
+import { CompassNoteInput } from '../compass-rules/lint';
 import { LintOptions } from '../rules/title-heading';
 import { isFolderSet, isInMainNotesFolderPath } from '../utils/folder-path';
 
@@ -8,7 +9,7 @@ export const AUTO_LINT_MS = 1000;
 
 /** One lint of the whole main notes folder. */
 export interface LintRun {
-	notes: MainNoteInput[];
+	notes: CompassNoteInput[];
 	issues: LintIssue[];
 	/** The main notes folder the run linted. */
 	mainNotesFolder: string;
@@ -27,7 +28,7 @@ export interface LintSettings {
 /** What the store needs from the plugin. */
 export interface LintStoreDeps {
 	/** The main notes in `folder`, or null if the folder doesn't exist. */
-	collect(folder: string): Promise<MainNoteInput[] | null>;
+	collect(folder: string): Promise<CompassNoteInput[] | null>;
 	settings(): LintSettings;
 }
 
@@ -98,7 +99,7 @@ export class LintStore {
 		const notes = await this.deps.collect(folder);
 		if (id !== this.started) return;
 		if (notes) {
-			const issues = lintNotes(notes, options);
+			const issues = lintMainNotes(notes, options);
 			this.latestRun = { notes, issues, mainNotesFolder: folder, ranAt: Date.now() };
 			this.missing = null;
 		} else {
