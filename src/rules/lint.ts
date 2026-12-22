@@ -174,7 +174,9 @@ function linkTarget(value: unknown): string | null {
 	if (typeof value !== 'string') return null;
 	let text = value.trim();
 	const wiki = /^\[\[([^\]]*)\]\]$/.exec(text);
+	// Stryker disable next-line StringLiteral: a match always has group 1
 	if (wiki) text = wiki[1] ?? '';
+	// Stryker disable next-line StringLiteral: split always returns at least one part
 	text = text.split('|')[0]?.split('#')[0]?.trim() ?? '';
 	text = text.slice(text.lastIndexOf('/') + 1).replace(/\.md$/i, '');
 	return text === '' ? null : text;
@@ -284,11 +286,11 @@ function linkMatchesPredecessor(
 	predecessorKey: string | null,
 	predecessorNotes: MainNoteInput[],
 ): boolean {
-	if (predecessorKey === null) return false;
 	if (predecessorNotes.length > 0) {
 		return predecessorNotes.some((n) => n.basename === target);
 	}
-	// Predecessor doesn't exist: the link can only mirror its ID.
+	// Predecessor doesn't exist: the link can only mirror its ID. No predecessor
+	// (null key) matches no link.
 	const linked = idFromBasename(target);
 	return linked.status === 'ok' && formatId(linked.id) === predecessorKey;
 }

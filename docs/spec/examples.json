@@ -117,7 +117,8 @@
 		["3a.", "malformed"],
 		["Some note-with dash", "missing"],
 		["-Title", "missing"],
-		["Some note", "missing"]
+		["Some note", "missing"],
+		["Some note 3", "missing"]
 	],
 	"previousLinks": [
 		["[[3a-Title]]", ["3a-Title"]],
@@ -127,6 +128,10 @@
 		["[[Main Notes/3a-Title.md|alias]]", ["3a-Title"]],
 		["Main Notes/3a-Title.md", ["3a-Title"]],
 		["3a-Title", ["3a-Title"]],
+		[" [[3a-Title]] ", ["3a-Title"]],
+		["[[3a-Title | alias]]", ["3a-Title"]],
+		["[[3a-Notes.md files]]", ["3a-Notes.md files"]],
+		["[[3a-A]] [[3b-B]]", ["[[3a-A]] [[3b-B]]"]],
 		["", []],
 		["[[]]", []],
 		[null, []],
@@ -278,6 +283,17 @@
 			]
 		},
 		{
+			"rule": "N5",
+			"name": "treats an unquoted wikilink in a list property as no link",
+			"notes": [
+				{ "basename": "3a-A" },
+				{ "basename": "3b-B", "previous": [[["3a-A"]], null] }
+			],
+			"issues": [
+				["3b-B", "missing-previous-link", { "predecessorId": "3a", "predecessorPaths": ["3a-A"], "unquoted": true }]
+			]
+		},
+		{
 			"rule": "N7",
 			"name": "flags a previous link pointing to the wrong note",
 			"notes": [
@@ -338,6 +354,30 @@
 			],
 			"issues": [
 				["3c-C", "orphan", { "predecessorId": "3b" }]
+			]
+		},
+		{
+			"rule": "N7",
+			"name": "flags a link carrying another ID when the predecessor is missing",
+			"notes": [
+				{ "basename": "3c-C", "previous": "[[3a-A]]" }
+			],
+			"issues": [
+				["3c-C", "orphan", { "predecessorId": "3b" }],
+				["3c-C", "previous-link-mismatch", { "predecessorId": "3b", "predecessorPaths": [], "targets": ["3a-A"], "targetPaths": [] }]
+			]
+		},
+		{
+			"rule": "N7",
+			"name": "accepts a link to any note sharing the predecessor's ID",
+			"notes": [
+				{ "basename": "3a-A" },
+				{ "basename": "3a-Other" },
+				{ "basename": "3b-B", "previous": "[[3a-Other]]" }
+			],
+			"issues": [
+				["3a-A", "duplicate-id", { "sharedWith": ["3a-Other"] }],
+				["3a-Other", "duplicate-id", { "sharedWith": ["3a-A"] }]
 			]
 		},
 		{
