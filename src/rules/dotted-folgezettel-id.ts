@@ -25,6 +25,7 @@ const ROOT_PATTERN = /^(0|[1-9]\d{0,14})/;
 
 /** The largest root within its 15-digit limit (R1). */
 export const MAX_ROOT = 999_999_999_999_999;
+// Stryker disable next-line Regex: parseId drops a match's length from the front, so text skipped before a match is read again and fails.
 const SEGMENT_PATTERN = /^(\.*)(z{0,14}[a-z]|[1-9]\d{0,14})/;
 
 /** Parses an ID such as `3a.1b`. Returns null if it breaks the syntax rules. */
@@ -39,9 +40,11 @@ export function parseId(text: string): DottedFolgezettelId | null {
 	while (rest.length > 0) {
 		const match = SEGMENT_PATTERN.exec(rest);
 		if (!match) return null;
+		// Stryker disable next-line StringLiteral: both groups always take part in a match, so neither is undefined.
 		const dots = match[1] ?? '';
+		// Stryker disable next-line StringLiteral: both groups always take part in a match, so neither is undefined.
 		const body = match[2] ?? '';
-		const kind: SegmentKind = /\d/.test(body.charAt(0)) ? 'number' : 'letter';
+		const kind: SegmentKind = /\d/.test(body) ? 'number' : 'letter';
 		if (kind !== expected) return null;
 		segments.push({
 			kind,
@@ -132,11 +135,9 @@ export function requiredEarlierBranchOf(id: DottedFolgezettelId): DottedFolgezet
 /** Depth-first order, dotted branches after undotted ones, letters by value. */
 export function compareIds(a: DottedFolgezettelId, b: DottedFolgezettelId): number {
 	if (a.root !== b.root) return a.root - b.root;
-	const length = Math.min(a.segments.length, b.segments.length);
-	for (let i = 0; i < length; i++) {
-		const sa = a.segments[i];
+	for (const [i, sa] of a.segments.entries()) {
 		const sb = b.segments[i];
-		if (!sa || !sb) break;
+		if (!sb) break;
 		if (sa.dots !== sb.dots) return sa.dots - sb.dots;
 		if (sa.value !== sb.value) return sa.value - sb.value;
 	}

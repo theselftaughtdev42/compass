@@ -37,6 +37,10 @@ describe('R1–R4 syntax', () => {
 		expect(parseId(text)).toBeNull();
 	});
 
+	it('R1: rejects text that only contains an ID after its start', () => {
+		expect(parseId('xa1')).toBeNull();
+	});
+
 	it('R2: treats a multi-letter run as one segment', () => {
 		expect(id('3za').segments).toEqual([{ kind: 'letter', value: 27, dots: 0 }]);
 	});
