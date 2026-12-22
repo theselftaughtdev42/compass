@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import examples from '../../docs/spec/compass-examples.json';
-import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from '../rules/title-heading';
+import { CORE_LINT_RULE_IDS, DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from 'dotted-folgezettel';
 import { LINT_RULE_SUMMARIES, lintMainNotes } from './combined-lint';
 import {
 	COMPASS_LINT_ISSUE_NAMES,
@@ -12,7 +12,6 @@ import {
 	CompassNoteInput,
 	previousLinkTargets,
 } from './lint';
-import { CORE_LINT_RULE_IDS } from '../rules/rule-ids';
 
 /**
  * Builds a note; `previous` is the raw property value, as in compass-examples.json.
@@ -55,7 +54,7 @@ function lint(
 	});
 }
 
-// Rule numbers refer to docs/spec/compass-rules.md, which extends docs/spec/dotted-folgezettel-ids.md.
+// Rule numbers refer to docs/spec/compass-rules.md, which extends packages/core/spec/dotted-folgezettel-ids.md.
 
 describe('C1 previous link value', () => {
 	it.each(examples.previousLinks as [unknown, string[]][])('%j → %j', (value, expected) => {

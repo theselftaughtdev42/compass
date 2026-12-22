@@ -6,7 +6,7 @@ How the engineering skills should consume this repo's domain documentation when 
 
 This repo has two contexts. **`GLOSSARY-MAP.md`** at the repo root lists them:
 
-- **Dotted Folgezettel**: the standard. Its glossary, **`docs/spec/GLOSSARY.md`**, sits next to its spec (`docs/spec/dotted-folgezettel-ids.md`) and defines the standard's terms (main note, Dotted Folgezettel ID, segment, chain, predecessor, orphan, …) in language that says nothing about Obsidian.
+- **Dotted Folgezettel**: the standard, the `dotted-folgezettel` package in `packages/core`. Its glossary, **`packages/core/spec/GLOSSARY.md`**, sits next to its spec (`packages/core/spec/dotted-folgezettel-ids.md`) and defines the standard's terms (main note, Dotted Folgezettel ID, segment, chain, predecessor, orphan, …) in language that says nothing about Obsidian.
 - **Compass**: the plugin. The root **`GLOSSARY.md`** defines only Compass's own terms (lint run, lint store, stale, previous link, …) and refers to the standard's glossary for the rest. Its rules are in `docs/spec/compass-rules.md`.
 
 Read each glossary relevant to the topic: usually both, since Compass's terms build on the standard's. Also read the ADRs in **`docs/adr/`** that touch the area you're about to work in; they cover both contexts.
@@ -20,13 +20,16 @@ Read each glossary relevant to the topic: usually both, since Compass's terms bu
 ├── docs/
 │   ├── adr/               ← decisions for both contexts
 │   └── spec/
-│       ├── GLOSSARY.md    ← the standard's terms
-│       ├── dotted-folgezettel-ids.md
 │       └── compass-rules.md
-└── src/
+├── packages/core/         ← the standard (package dotted-folgezettel)
+│   ├── spec/
+│   │   ├── GLOSSARY.md    ← the standard's terms
+│   │   └── dotted-folgezettel-ids.md
+│   └── src/
+└── src/                   ← the plugin
 ```
 
-A term is defined in one glossary only. A term of the standard (it would hold for any tool applying it) goes in `docs/spec/GLOSSARY.md`; a term that exists only because of Compass or Obsidian goes in the root `GLOSSARY.md`. When the standard moves into its own package (ADR 0002), its spec and glossary move together.
+A term is defined in one glossary only. A term of the standard (it would hold for any tool applying it) goes in `packages/core/spec/GLOSSARY.md`; a term that exists only because of Compass or Obsidian goes in the root `GLOSSARY.md`.
 
 ## Use the glossary's vocabulary
 

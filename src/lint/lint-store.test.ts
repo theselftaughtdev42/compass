@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompassNoteInput } from '../compass-rules/lint';
-import { DEFAULT_LINT_OPTIONS } from '../rules/title-heading';
+import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 import { AUTO_LINT_MS, LintSettings, LintStore } from './lint-store';
 
 function note(basename: string): CompassNoteInput {

@@ -184,6 +184,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      dotted-folgezettel:
+        specifier: workspace:*
+        version: link:packages/core
     devDependencies:
       '@eslint/js':
         specifier: ^9.39.4
@@ -236,6 +240,27 @@ importers:
       typescript-eslint:
         specifier: ^8.59.1
         version: 8.59.2(eslint@9.39.4(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@22.19.17)(happy-dom@21.0.4)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@7.2.0)
+
+  packages/core:
+    devDependencies:
+      '@stryker-mutator/core':
+        specifier: ^10.2.0
+        version: 10.2.0(@types/node@22.19.17)
+      '@stryker-mutator/typescript-checker':
+        specifier: ^10.2.0
+        version: 10.2.0(@stryker-mutator/core@10.2.0(@types/node@22.19.17))(typescript@5.9.3)
+      '@stryker-mutator/vitest-runner':
+        specifier: ^10.2.0
+        version: 10.2.0(@stryker-mutator/core@10.2.0(@types/node@22.19.17))(vitest@3.2.7(@types/node@22.19.17)(happy-dom@21.0.4)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@7.2.0))
+      '@types/node':
+        specifier: ^22.15.17
+        version: 22.19.17
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@22.19.17)(happy-dom@21.0.4)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@7.2.0)

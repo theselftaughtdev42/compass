@@ -1,6 +1,6 @@
 /**
- * What a new main note gets: its ID and previous link, or why it can't be made; then its filename and
- * content. Pure, so it stays easy to test. Rules are in docs/spec/dotted-folgezettel-ids.md (R6–R8).
+ * What a new main note gets: its ID and the note it follows, or why it can't be made; then its filename and
+ * heading. Pure, so it stays easy to test. Rules are in spec/dotted-folgezettel-ids.md (R6–R8).
  */
 import {
 	branchOf,
@@ -10,10 +10,14 @@ import {
 	MAX_ROOT,
 	nextOf,
 	parseId,
-} from '../rules/dotted-folgezettel-id';
-import { idFromBasename } from '../rules/lint';
+} from './dotted-folgezettel-id';
+import { idFromBasename } from './lint';
 
-/** A new note's ID and the filename (without `.md`) its previous link points to, or why it can't be made. */
+/**
+ * A new note's ID and `previous`, the filename (without `.md`) of the note it follows in its sequence, or
+ * why it can't be made. `previous` is null when the note follows no note: a new chain, or a note made from a
+ * standalone note.
+ */
 export type NewNotePlan = { ok: true; id: string; previous: string | null } | { ok: false; reason: string };
 
 /**
@@ -27,7 +31,7 @@ export function planNextNote(basename: string, existingIds: ReadonlySet<string>)
 	if (!next) return refuse(`${formatId(id)} has no next ID`);
 	const nextId = formatId(next);
 	if (existingIds.has(nextId)) return refuse(`${nextId} already exists`);
-	return { ok: true, id: nextId, previous: previousLink(id, basename) };
+	return { ok: true, id: nextId, previous: previousOf(id, basename) };
 }
 
 /**
@@ -42,13 +46,13 @@ export function planBranch(basename: string, existingIds: ReadonlySet<string>): 
 	if (next && !existingIds.has(formatId(next))) return refuse('No next note yet: add a next note instead');
 	for (let extra = 0; ; extra++) {
 		const branchId = formatId(branchOf(id, extra));
-		if (!existingIds.has(branchId)) return { ok: true, id: branchId, previous: previousLink(id, basename) };
+		if (!existingIds.has(branchId)) return { ok: true, id: branchId, previous: previousOf(id, basename) };
 	}
 }
 
 /**
  * The first note of a new chain: the highest root in use plus one, never filling a gap, and chain 0
- * doesn't count. Its predecessor is a bare root, so it gets no previous link. Refused once the highest
+ * doesn't count. Its predecessor is a bare root, so it follows no note. Refused once the highest
  * root is the largest one (R1).
  */
 export function planNewChain(existingIds: ReadonlySet<string>): NewNotePlan {
@@ -89,13 +93,10 @@ export function newNoteBasename(id: string, title: string): string {
 	return trimmed === '' ? id : `${id}-${trimmed}`;
 }
 
-/** The new note's text: a quoted previous link if it has one, then a `# <title>` heading if wanted. */
-export function newNoteContent(previous: string | null, heading: string | null): string {
-	const parts: string[] = [];
-	if (previous !== null) parts.push(`---\nprevious: ${JSON.stringify(`[[${previous}]]`)}\n---\n`);
-	const title = heading?.trim() ?? '';
-	if (title !== '') parts.push(`# ${title}\n`);
-	return parts.join('');
+/** The new note's `# <title>` heading line, or an empty string for a blank or absent title. */
+export function newNoteHeading(title: string | null): string {
+	const trimmed = title?.trim() ?? '';
+	return trimmed === '' ? '' : `# ${trimmed}\n`;
 }
 
 function noteId(basename: string): DottedFolgezettelId | null {
@@ -103,8 +104,8 @@ function noteId(basename: string): DottedFolgezettelId | null {
 	return parsed.status === 'ok' ? parsed.id : null;
 }
 
-/** A standalone note has no place in a sequence, so a note made from one gets no previous link. */
-function previousLink(id: DottedFolgezettelId, basename: string): string | null {
+/** A standalone note has no place in a sequence, so a note made from one follows no note. */
+function previousOf(id: DottedFolgezettelId, basename: string): string | null {
 	return isStandalone(id) ? null : basename;
 }
 

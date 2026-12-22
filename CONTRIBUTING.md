@@ -22,19 +22,24 @@ Each build then copies `main.js`, `manifest.json` and `styles.css` to `<vault>/.
 
 The architecture is modelled with [LikeC4](https://likec4.dev) in [`docs/architecture/`](docs/architecture/). Run `pnpm run architecture:preview` to browse the diagrams (needs Node 22.23.3 or later).
 
+## Packages
+
+The repo is a pnpm workspace. The plugin is the root package. The Dotted Folgezettel standard is the `dotted-folgezettel` package in [`packages/core`](packages/core), with its spec, examples and glossary in [`packages/core/spec`](packages/core/spec). It has no Obsidian dependency and is private: the plugin depends on it through `workspace:*`, imports it only by its package name, and esbuild bundles it into `main.js`. ADR 0002 has the split. The root scripts below cover both packages; to run one of core's on its own, use `pnpm --filter dotted-folgezettel <script>`.
+
 ## Tests and CI
 
-`pnpm test` runs the unit tests and `pnpm run lint` the linter. `pnpm run e2e` runs the end-to-end tests: it builds Compass, starts the real Obsidian app with Compass in a test vault, and drives it with Playwright. On macOS use `pnpm run e2e:docker`, which runs them headless in a Linux container as CI does. See [`tests/e2e/README.md`](tests/e2e/README.md).
+`pnpm test` runs the unit tests of both packages and `pnpm run lint` the linter. `pnpm run e2e` runs the end-to-end tests: it builds Compass, starts the real Obsidian app with Compass in a test vault, and drives it with Playwright. On macOS use `pnpm run e2e:docker`, which runs them headless in a Linux container as CI does. See [`tests/e2e/README.md`](tests/e2e/README.md).
 
-`pnpm run mutation` runs mutation testing with [StrykerJS](https://stryker-mutator.io) (needs Node 22 or later) over the rules, the lint logic, the new-note plan and the utils. It prints a summary of the mutants the unit tests miss, and writes an HTML report to `reports/mutation/index.html` (gitignored). A full run takes several minutes; to run it on one file, pass `--mutate`:
+`pnpm run mutation` runs mutation testing with [StrykerJS](https://stryker-mutator.io) (needs Node 22 or later): first over the plugin's Compass rules, lint logic, new-note content and utils, then over the standard in `packages/core`. Each prints a summary of the mutants the unit tests miss, and writes an HTML report to `reports/mutation/index.html` in its package (gitignored). A full run takes several minutes; to run it on one file, run the package's own script with `--mutate`:
 
 ```bash
-pnpm run mutation --mutate src/utils/folder-path.ts
+pnpm run mutation:plugin --mutate src/utils/folder-path.ts
+pnpm --filter dotted-folgezettel run mutation --mutate src/lint.ts
 ```
 
 To keep a mutant that can't or shouldn't be killed, disable it inline with a reason, e.g. `// Stryker disable next-line EqualityOperator: <reason>`.
 
-CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, a `test` job that builds and tests on each Node version in the matrix, and an `e2e` job that uploads the tests' screenshots. Shared setup lives in `.github/actions/setup`.
+CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, a `test` job that builds and tests both packages on each Node version in the matrix, and an `e2e` job that uploads the tests' screenshots. Shared setup lives in `.github/actions/setup`.
 
 ## Releases
 

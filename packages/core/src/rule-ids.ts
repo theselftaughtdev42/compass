@@ -1,6 +1,6 @@
 /**
  * Spec rule IDs for each core lint issue kind.
- * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N1–N5, optional check O1).
+ * Source of truth: spec/dotted-folgezettel-ids.md (note rules N1–N5, optional check O1).
  */
 
 import type { CoreLintIssueKind } from './lint';

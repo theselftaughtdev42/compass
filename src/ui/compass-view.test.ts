@@ -5,7 +5,7 @@ import { texts } from '../tests/support/dom';
 import type { TFile as ObsidianFile, WorkspaceLeaf } from 'obsidian';
 import { LintSettings, LintStore } from '../lint/lint-store';
 import type { CompassNoteInput } from '../compass-rules/lint';
-import { DEFAULT_LINT_OPTIONS } from '../rules/title-heading';
+import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 import { TFile } from '../tests/support/obsidian';
 import { CompassView } from './compass-view';
 

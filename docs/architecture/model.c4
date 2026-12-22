@@ -34,13 +34,8 @@ model {
       link ../../src/utils/folder-path.ts
     }
 
-    note-rules = component 'Note rules' {
-      description 'Pure Dotted Folgezettel ID parsing and the core lint: the ID, folder and title-heading rules'
-      link ../../src/rules/
-    }
-
     compass-rules = component 'Compass rules' {
-      description 'Compass\'s own lint rules, the previous link checks, and the combined lint: core lint issues plus Compass lint issues'
+      description 'Compass\'s own lint rules, the previous link checks, and the combined lint: the standard\'s lint issues plus Compass lint issues'
       link ../../src/compass-rules/
     }
 
@@ -64,13 +59,12 @@ model {
     }
 
     note-creation = component 'Note creation' {
-      description 'New next note, New branch and New chain: picks the new note\'s ID, asks for its title, creates and opens it'
+      description 'New next note, New branch and New chain: asks for the new note\'s title, writes its previous link and heading, creates and opens it'
       link ../../src/create/
     }
 
     plugin -> note-creation 'registers'
     note-creation -> vault-notes 'lists main notes using'
-    note-creation -> note-rules 'works out the next and branch IDs using'
     note-creation -> plugin 'reads the main notes folder and title heading settings from'
 
     plugin -> settings 'loads settings and adds the settings tab using'
@@ -81,22 +75,29 @@ model {
 
     settings -> plugin 'saves changed settings through'
     settings -> vault-notes 'follows main notes folder renames using'
-    settings -> note-rules 'reads title heading modes from'
 
     lint-store -> vault-notes 'checks which changed files are main notes using'
     lint-store -> compass-rules 'lints main notes using'
 
     vault-notes -> compass-rules 'builds main note inputs for'
 
-    compass-rules -> note-rules 'runs the core lint, then checks previous links using the ID helpers of'
 
-    lint-report -> note-rules 'reads Dotted Folgezettel IDs from'
     lint-report -> compass-rules 'reads lint issue names and rule summaries from'
 
     compass-panel -> lint-store 'shows the lint run from'
     compass-panel -> lint-report 'groups lint issues using'
     status-bar -> lint-store 'shows the lint run state from'
     status-bar -> plugin 'reads the status bar setting from'
+  }
+
+  dotted-folgezettel = system 'Dotted Folgezettel' {
+    description '''
+      The standard as a package with no Obsidian dependency: ID parsing and sequence calculations, the lint for the N and O rules, new-note planning, and the path checks that tell main notes from notes in subfolders.
+
+      Bundled into Compass\'s script by esbuild; other tools can use the same rules.
+    '''
+    link ../../packages/core/
+    link ../../packages/core/spec/dotted-folgezettel-ids.md
   }
 
   obsidian = external-system 'Obsidian' {
@@ -107,11 +108,18 @@ model {
   user -> compass 'reviews lint issues, creates notes, changes settings using'
   user -> obsidian 'edits notes using'
 
+  compass -> dotted-folgezettel 'parses IDs, lints main notes and plans new notes using'
   compass -> obsidian 'reads the metadata cache from'
   compass -> obsidian 'listens to note events from'
   compass -> obsidian 'adds the panel, commands and status bar to'
   compass -> obsidian 'saves settings to'
   compass -> obsidian 'creates and opens notes using'
+
+  compass.note-creation -> dotted-folgezettel 'plans the next note, branch or new chain and checks its title using'
+  compass.settings -> dotted-folgezettel 'reads title heading modes from'
+  compass.vault-notes -> dotted-folgezettel 'tells main notes from notes in subfolders using'
+  compass.compass-rules -> dotted-folgezettel 'runs the standard\'s lint, then checks previous links using the ID helpers of'
+  compass.lint-report -> dotted-folgezettel 'reads Dotted Folgezettel IDs from'
 
   compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, shows notices, saves settings using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames using'

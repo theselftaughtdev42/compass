@@ -1,9 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import examples from '../../docs/spec/examples.json';
-import { CORE_LINT_ISSUE_NAMES, CoreLintIssueKind, idFromBasename, idsOf, lintNotes, MainNoteInput } from './lint';
-import { CORE_LINT_RULE_IDS, CORE_LINT_RULE_SUMMARIES, CoreLintRuleId } from './rule-ids';
-import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from './title-heading';
+import examples from '../spec/examples.json';
+import {
+	CORE_LINT_ISSUE_NAMES,
+	CORE_LINT_RULE_IDS,
+	CORE_LINT_RULE_SUMMARIES,
+	CoreLintIssueKind,
+	CoreLintRuleId,
+	DEFAULT_LINT_OPTIONS,
+	idFromBasename,
+	idsOf,
+	lintNotes,
+	LintOptions,
+	MainNoteInput,
+	TITLE_HEADING_MODES,
+	titleFromBasename,
+} from 'dotted-folgezettel';
 
 /** Builds a note. Its heading is its title unless given (null for no heading), at `level` (default 1). */
 function note(
@@ -40,7 +52,7 @@ function lint(
 	});
 }
 
-// Rule numbers refer to docs/spec/dotted-folgezettel-ids.md.
+// Rule numbers refer to spec/dotted-folgezettel-ids.md.
 
 describe('N1 filename', () => {
 	it.each(examples.filenames)('%s → %s', (basename, status) => {
@@ -63,13 +75,14 @@ describe('lintNotes', () => {
 });
 
 describe('rule IDs', () => {
-	const spec = readFileSync(new URL('../../docs/spec/dotted-folgezettel-ids.md', import.meta.url), 'utf8');
+	const spec = readFileSync(new URL('../spec/dotted-folgezettel-ids.md', import.meta.url), 'utf8');
 	const section = (rule: CoreLintRuleId) =>
 		spec.split(/^### /m).find((s) => s.startsWith(`${rule}. `)) ?? '';
 
 	it.each(Object.entries(CORE_LINT_RULE_IDS) as [CoreLintIssueKind, CoreLintRuleId][])(
 		'%s → %s, as the spec names it',
 		(kind, rule) => {
+			expect(CORE_LINT_ISSUE_NAMES[kind]).toMatch(/\w/);
 			expect(section(rule).toLowerCase()).toContain(`*${CORE_LINT_ISSUE_NAMES[kind].toLowerCase()}*`);
 		},
 	);
@@ -87,5 +100,12 @@ it('reads no previous property', () => {
 describe('idsOf', () => {
 	it('keeps the valid IDs, as written by formatId, and skips the rest', () => {
 		expect(idsOf(['3a-Title', '3b', 'Some note', '3A-Upper'])).toEqual(new Set(['3a', '3b']));
+	});
+});
+
+describe('lint options', () => {
+	it('offers each O1 mode, with O1 off by default', () => {
+		expect(TITLE_HEADING_MODES).toEqual(['off', 'if-present', 'required']);
+		expect(DEFAULT_LINT_OPTIONS.titleHeading).toBe('off');
 	});
 });

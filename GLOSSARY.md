@@ -2,7 +2,7 @@
 
 Compass helps keep a Dotted Folgezettel Zettelkasten in Obsidian in order: every main note has a place in a sequence, and that sequence follows fixed rules.
 
-This glossary holds Compass's own terms. The standard's terms (main note, Dotted Folgezettel ID, chain, predecessor, lint issue, orphan, …) are in the [Dotted Folgezettel glossary](docs/spec/GLOSSARY.md). Rule IDs C1–C3 refer to the [Compass rules](docs/spec/compass-rules.md).
+This glossary holds Compass's own terms. The standard's terms (main note, Dotted Folgezettel ID, chain, predecessor, lint issue, orphan, …) are in the [Dotted Folgezettel glossary](packages/core/spec/GLOSSARY.md). Rule IDs C1–C3 refer to the [Compass rules](docs/spec/compass-rules.md).
 
 ## Previous links
 
