@@ -39,6 +39,14 @@ The architecture is modelled with [LikeC4](https://likec4.dev) in [`docs/archite
 
 `pnpm test` runs the unit tests and `pnpm run lint` the linter. `pnpm run e2e` runs the end-to-end tests: it builds Compass, starts the real Obsidian app with Compass in a test vault, and drives it with Playwright. On macOS use `pnpm run e2e:docker`, which runs them headless in a Linux container as CI does. See [`tests/e2e/README.md`](tests/e2e/README.md).
 
+`pnpm run mutation` runs mutation testing with [StrykerJS](https://stryker-mutator.io) (needs Node 22 or later) over the rules, the lint logic, the new-note plan and the utils. It prints a summary of the mutants the unit tests miss, and writes an HTML report to `reports/mutation/index.html` (gitignored). A full run takes several minutes; to run it on one file, pass `--mutate`:
+
+```bash
+pnpm run mutation --mutate src/utils/folder-path.ts
+```
+
+To keep a mutant that can't or shouldn't be killed, disable it inline with a reason, e.g. `// Stryker disable next-line EqualityOperator: <reason>`.
+
 CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: a `lint` job, a `test` job that builds and tests on each Node version in the matrix, and an `e2e` job that uploads the tests' screenshots. Shared setup lives in `.github/actions/setup`.
 
 ### Releases

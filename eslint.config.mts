@@ -17,6 +17,8 @@ export default defineConfig(
 		'e2e-results',
 		'.obsidian-cache',
 		'coverage',
+		'.stryker-tmp',
+		'reports',
 	]),
 	{
 		languageOptions: {
@@ -25,7 +27,7 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['eslint.config.mts', 'vitest.config.ts'],
+					allowDefaultProject: ['eslint.config.mts', 'vitest.config.ts', 'stryker.config.mjs'],
 				},
 				tsconfigRootDir: import.meta.dirname,
 			},
