@@ -531,6 +531,17 @@
 		},
 		{
 			"rule": "O1",
+			"name": "still flags a heading that is neither the title nor the filename when the ID is allowed",
+			"options": { "titleHeading": "required", "allowIdInHeading": true },
+			"notes": [
+				{ "basename": "3-Head", "heading": "Other" }
+			],
+			"issues": [
+				["3-Head", "title-mismatch", { "heading": "Other", "uncountedHeading": null, "title": "Head" }]
+			]
+		},
+		{
+			"rule": "O1",
 			"name": "accepts a note with no title and no heading",
 			"options": { "titleHeading": "required" },
 			"notes": [
