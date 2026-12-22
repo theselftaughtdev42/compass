@@ -1,7 +1,7 @@
 /**
  * Lint checks for main notes: the ID, folder and title-heading rules.
- * Source of truth: docs/spec/dotted-folgezettel-ids.md (note rules N1–N5, optional check O1).
- * The previous link rules (C1–C3) are Compass's own: see src/compass-rules/lint.ts.
+ * Source of truth: spec/dotted-folgezettel-ids.md (note rules N1–N5, optional check O1).
+ * Tools that apply the standard can add rules of their own after it, over the same notes.
  */
 
 import {

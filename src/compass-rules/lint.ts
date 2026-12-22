@@ -1,11 +1,10 @@
 /**
  * Compass's own lint rules: the previous link rules, which exist so Obsidian's graph shows sequences.
  * Source of truth: docs/spec/compass-rules.md (C1–C3).
- * Runs after the core lint over the same notes, using the rules module's ID helpers.
+ * Runs after the standard's lint over the same notes, using its ID helpers (package dotted-folgezettel).
  */
 
-import { formatId, isBareRoot, isStandalone, predecessorOf } from '../rules/dotted-folgezettel-id';
-import { idFromBasename, MainNoteInput } from '../rules/lint';
+import { formatId, idFromBasename, isBareRoot, isStandalone, MainNoteInput, predecessorOf } from 'dotted-folgezettel';
 
 export type CompassLintIssueKind = 'missing-previous-link' | 'previous-link-mismatch';
 

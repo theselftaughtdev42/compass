@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lintOptionsFrom } from './settings-defaults';
-import { DEFAULT_LINT_OPTIONS } from './rules/title-heading';
+import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 
 describe('lintOptionsFrom', () => {
 	it('gives the defaults with no saved data', () => {

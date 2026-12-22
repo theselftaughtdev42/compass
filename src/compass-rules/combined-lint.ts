@@ -3,9 +3,15 @@
  * Its issues are a plain union of the two; there's no registry.
  */
 
-import { CORE_LINT_ISSUE_NAMES, CoreLintIssue, CoreLintIssueKind, lintNotes } from '../rules/lint';
-import { CORE_LINT_RULE_SUMMARIES, CoreLintRuleId } from '../rules/rule-ids';
-import { LintOptions } from '../rules/title-heading';
+import {
+	CORE_LINT_ISSUE_NAMES,
+	CORE_LINT_RULE_SUMMARIES,
+	CoreLintIssue,
+	CoreLintIssueKind,
+	CoreLintRuleId,
+	lintNotes,
+	LintOptions,
+} from 'dotted-folgezettel';
 import {
 	COMPASS_LINT_ISSUE_NAMES,
 	COMPASS_LINT_RULE_SUMMARIES,

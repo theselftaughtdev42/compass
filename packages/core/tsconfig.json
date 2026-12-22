@@ -1,0 +1,21 @@
+{
+	"compilerOptions": {
+		"module": "ESNext",
+		"target": "ES2021",
+		"strict": true,
+		"noImplicitReturns": true,
+		"noFallthroughCasesInSwitch": true,
+		"noUncheckedIndexedAccess": true,
+		"moduleResolution": "node",
+		"isolatedModules": true,
+		"resolveJsonModule": true,
+		"skipLibCheck": true,
+		"forceConsistentCasingInFileNames": true,
+		"allowSyntheticDefaultImports": true,
+		"lib": ["ES2021"],
+		"types": ["node"],
+		// Tests import the package by its name, as any consumer would.
+		"paths": { "dotted-folgezettel": ["./src/index.ts"] }
+	},
+	"include": ["src/**/*.ts", "test/**/*.ts"]
+}

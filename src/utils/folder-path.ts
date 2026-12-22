@@ -1,3 +1,5 @@
+import { isMainNoteInFolder, isNoteInFolder } from 'dotted-folgezettel';
+
 /** The main notes folder setting when no folder is set: nothing is read or linted. */
 export const NO_FOLDER = '';
 /** The main notes folder setting for the whole vault. */
@@ -24,8 +26,7 @@ export function renamedFolderPath(folder: string, oldPath: string, newPath: stri
  * With no folder set nothing is; with the vault root every markdown file is.
  */
 export function isInMainNotesFolderPath(path: string, mainNotesFolder: string): boolean {
-	if (!isFolderSet(mainNotesFolder) || !path.endsWith('.md')) return false;
-	return mainNotesFolder === VAULT_ROOT || path.startsWith(`${mainNotesFolder}/`);
+	return isFolderSet(mainNotesFolder) && isNoteInFolder(path, standardFolder(mainNotesFolder));
 }
 
 /**
@@ -33,7 +34,10 @@ export function isInMainNotesFolderPath(path: string, mainNotesFolder: string): 
  * A note in one of its subfolders isn't (N5). With no folder set nothing is a main note.
  */
 export function isMainNotePath(path: string, mainNotesFolder: string): boolean {
-	if (!isInMainNotesFolderPath(path, mainNotesFolder)) return false;
-	const parent = path.slice(0, Math.max(path.lastIndexOf('/'), 0));
-	return parent === (mainNotesFolder === VAULT_ROOT ? '' : mainNotesFolder);
+	return isFolderSet(mainNotesFolder) && isMainNoteInFolder(path, standardFolder(mainNotesFolder));
+}
+
+/** The folder as the standard's path checks take it: `''` for the vault root. */
+function standardFolder(mainNotesFolder: string): string {
+	return mainNotesFolder === VAULT_ROOT ? '' : mainNotesFolder;
 }

@@ -1,6 +1,6 @@
 /**
  * Dotted Folgezettel ID syntax and sequence rules.
- * Source of truth: docs/spec/dotted-folgezettel-ids.md (rule numbers R1–R11).
+ * Source of truth: spec/dotted-folgezettel-ids.md (rule numbers R1–R11).
  */
 
 export type SegmentKind = 'number' | 'letter';

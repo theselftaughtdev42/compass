@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
 	newNoteBasename,
-	newNoteContent,
+	newNoteHeading,
 	planBranch,
 	planNewChain,
 	planNextNote,
 	titleError,
-} from './new-note-plan';
+} from 'dotted-folgezettel';
 
 const ids = (...list: string[]) => new Set(list);
 
@@ -132,10 +132,9 @@ describe('titles and content', () => {
 		expect(titleError('3b', 'x'.repeat(248) + 'é')).not.toBeNull();
 	});
 
-	it('writes a quoted previous link and the heading', () => {
-		expect(newNoteContent('3a-A', 'B')).toBe('---\nprevious: "[[3a-A]]"\n---\n# B\n');
-		expect(newNoteContent(null, null)).toBe('');
-		expect(newNoteContent(null, ' ')).toBe('');
-		expect(newNoteContent('3a', null)).toBe('---\nprevious: "[[3a]]"\n---\n');
+	it('writes a trimmed `#` heading, or nothing for a blank or absent title', () => {
+		expect(newNoteHeading(' B ')).toBe('# B\n');
+		expect(newNoteHeading(null)).toBe('');
+		expect(newNoteHeading(' ')).toBe('');
 	});
 });

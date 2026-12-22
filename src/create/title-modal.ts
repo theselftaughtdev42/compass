@@ -1,5 +1,5 @@
 import { App, Modal, Setting, TextComponent } from 'obsidian';
-import { titleError } from './new-note-plan';
+import { titleError } from 'dotted-folgezettel';
 
 /**
  * Asks for a new note's title, showing the ID it will get. `create` gets the trimmed title, blank for

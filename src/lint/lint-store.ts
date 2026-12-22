@@ -1,7 +1,7 @@
 /** The plugin's one lint run, kept free of `obsidian` imports so it can be tested. */
 import { LintIssue, lintMainNotes } from '../compass-rules/combined-lint';
 import { CompassNoteInput } from '../compass-rules/lint';
-import { LintOptions } from '../rules/title-heading';
+import { LintOptions } from 'dotted-folgezettel';
 import { isFolderSet, isInMainNotesFolderPath } from '../utils/folder-path';
 
 /** How long an automatic re-lint waits after the last change. */

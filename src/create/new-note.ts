@@ -1,16 +1,9 @@
 import { MarkdownView, Menu, Notice, TAbstractFile, TFile, TFolder } from 'obsidian';
 import type CompassPlugin from '../main';
+import { idsOf, newNoteBasename, NewNotePlan, planBranch, planNewChain, planNextNote } from 'dotted-folgezettel';
 import { mainNoteFiles, mainNotesFolderProblem } from '../lint/vault-notes';
-import { idsOf } from '../rules/lint';
 import { isFolderSet, isMainNotePath, VAULT_ROOT } from '../utils/folder-path';
-import {
-	newNoteBasename,
-	newNoteContent,
-	NewNotePlan,
-	planBranch,
-	planNewChain,
-	planNextNote,
-} from './new-note-plan';
+import { newNoteContent } from './new-note-content';
 import { TitleModal } from './title-modal';
 
 /** A command that makes a note from a main note, or from the main notes folder. */

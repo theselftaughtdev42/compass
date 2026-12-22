@@ -1,6 +1,6 @@
 import { App, normalizePath, Platform, PluginSettingTab, SettingDefinitionItem, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
-import { TITLE_HEADING_MODES, type TitleHeadingMode } from './rules/title-heading';
+import { TITLE_HEADING_MODES, type TitleHeadingMode } from 'dotted-folgezettel';
 import type { CompassSettings } from './settings-defaults';
 import { NO_FOLDER, renamedFolderPath, VAULT_ROOT } from './utils/folder-path';
 

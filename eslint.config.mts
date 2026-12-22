@@ -17,8 +17,11 @@ export default defineConfig(
 		'e2e-results',
 		'.obsidian-cache',
 		'coverage',
+		'packages/*/coverage',
 		'.stryker-tmp',
+		'packages/*/.stryker-tmp',
 		'reports',
+		'packages/*/reports',
 	]),
 	{
 		languageOptions: {
@@ -27,7 +30,13 @@ export default defineConfig(
 			},
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ['eslint.config.mts', 'vitest.config.ts', 'stryker.config.mjs'],
+					allowDefaultProject: [
+						'eslint.config.mts',
+						'vitest.config.ts',
+						'stryker.config.mjs',
+						'packages/core/vitest.config.ts',
+						'packages/core/stryker.config.mjs',
+					],
 				},
 				tsconfigRootDir: import.meta.dirname,
 			},
@@ -50,6 +59,7 @@ export default defineConfig(
 			],
 			// Plugin review can't resolve the types of Obsidian's `moment`, so anything built on it
 			// reads as `any` and fails the no-unsafe-* rules there, though it passes here.
+			// The plugin uses the standard only through its package entry, never by a path into packages/core.
 			'no-restricted-imports': [
 				'error',
 				{
@@ -58,6 +68,12 @@ export default defineConfig(
 							name: 'obsidian',
 							importNames: ['moment'],
 							message: 'Plugin review sees moment as `any`. Format dates with Intl instead.',
+						},
+					],
+					patterns: [
+						{
+							group: ['**/packages/core', '**/packages/core/**', 'dotted-folgezettel/**'],
+							message: "Import the standard from 'dotted-folgezettel', its package entry.",
 						},
 					],
 				},
@@ -76,13 +92,30 @@ export default defineConfig(
 		},
 	},
 	{
+		// The standard says nothing about Obsidian, so its package never imports it.
+		files: ['packages/core/**/*.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [{ name: 'obsidian', message: 'The Dotted Folgezettel standard has no Obsidian dependency.' }],
+				},
+			],
+		},
+	},
+	{
 		// Tests run in Node under vitest, never bundled into the plugin.
-		files: ['src/**/*.test.ts'],
+		files: ['src/**/*.test.ts', 'packages/core/test/**/*.ts'],
 		rules: {
 			'obsidianmd/no-nodejs-modules': 'off',
 			// Node has no `window`, so tests stand one in with the (fake) global timers.
 			'obsidianmd/prefer-window-timers': 'off',
 		},
+	},
+	{
+		// The standard's tests import it by its own package name, as a consumer would; vitest resolves it by alias.
+		files: ['packages/core/test/**/*.ts'],
+		rules: { 'import/no-extraneous-dependencies': 'off' },
 	},
 	{
 		// e2e tests run in Node and drive a real Obsidian through Playwright; they are never bundled.
@@ -100,7 +133,7 @@ export default defineConfig(
 	},
 	{
 		// Unit tests and their stand-ins build a test DOM and fake Obsidian; they are never bundled.
-		files: ['src/**/*.test.ts', 'src/tests/**/*.ts'],
+		files: ['src/**/*.test.ts', 'src/tests/**/*.ts', 'packages/core/test/**/*.ts'],
 		rules: {
 			'obsidianmd/prefer-create-el': 'off',
 			'obsidianmd/prefer-window-timers': 'off',

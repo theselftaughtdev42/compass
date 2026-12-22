@@ -2,9 +2,9 @@
 
 Status: draft.
 
-Compass extends the [Dotted Folgezettel standard](dotted-folgezettel-ids.md) with rules of its own, which exist because of Obsidian. Its main notes link to their predecessor in a `previous` property, so Obsidian's graph view shows each sequence. The **C rules** (C1–C3) check those links. Compass lints main notes against the standard's N rules and any O rules that are on, then against these.
+Compass extends the [Dotted Folgezettel standard](../../packages/core/spec/dotted-folgezettel-ids.md) with rules of its own, which exist because of Obsidian. Its main notes link to their predecessor in a `previous` property, so Obsidian's graph view shows each sequence. The **C rules** (C1–C3) check those links. Compass lints main notes against the standard's N rules and any O rules that are on, then against these.
 
-This is the source of truth for the C rules and for the order Compass reports lint issues in. Rule numbers R, N and O refer to the standard, and terms follow the [Compass glossary](../../GLOSSARY.md) and the [standard's glossary](GLOSSARY.md). Every example is also in [`compass-examples.json`](compass-examples.json), which the test suite runs together with the standard's lint, so the examples here cannot drift from the code. Its lint examples follow the standard's conventions, and a note gives its `previous` value as YAML parses it. If you change a rule, update this file and its examples.
+This is the source of truth for the C rules and for the order Compass reports lint issues in. Rule numbers R, N and O refer to the standard, and terms follow the [Compass glossary](../../GLOSSARY.md) and the [standard's glossary](../../packages/core/spec/GLOSSARY.md). Every example is also in [`compass-examples.json`](compass-examples.json), which the test suite runs together with the standard's lint, so the examples here cannot drift from the code. Its lint examples follow the standard's conventions, and a note gives its `previous` value as YAML parses it. If you change a rule, update this file and its examples.
 
 The key words MUST, MUST NOT and MAY are used as in RFC 2119.
 

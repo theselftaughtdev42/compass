@@ -7,17 +7,28 @@ export default {
 	vitest: { configFile: 'vitest.config.ts' },
 	checkers: ['typescript'],
 	tsconfigFile: 'tsconfig.json',
-	// The logic only: rules, lint logic, new-note plan and utils. UI, commands, plugin entry and settings are left out.
+	// The plugin's logic only: Compass rules, lint logic, new-note content and utils. UI, commands, plugin entry and
+	// settings are left out. The standard has its own config in packages/core; `pnpm run mutation` runs both.
 	mutate: [
-		'src/rules/**/*.ts',
 		'src/compass-rules/**/*.ts',
 		'src/lint/**/*.ts',
-		'src/create/new-note-plan.ts',
+		'src/create/new-note-content.ts',
 		'src/utils/**/*.ts',
 		'!src/**/*.test.ts',
 	],
-	// Copy only what the unit tests need (they read spec examples from docs/spec) into Stryker's sandbox; node_modules is linked, not copied.
-	ignorePatterns: ['/*', '!/src', '!/package.json', '!/tsconfig.json', '!/vitest.config.ts', '!/docs', '/docs/*', '!/docs/spec'],
+	// Copy only what the unit tests need into Stryker's sandbox: they read the Compass rules and examples from docs/spec,
+	// and the root vitest config names packages/core as a project. node_modules is linked, not copied.
+	ignorePatterns: [
+		'/*',
+		'!/src',
+		'!/packages',
+		'!/package.json',
+		'!/tsconfig.json',
+		'!/vitest.config.ts',
+		'!/docs',
+		'/docs/*',
+		'!/docs/spec',
+	],
 	reporters: ['clear-text', 'html', 'progress'],
 	htmlReporter: { fileName: 'reports/mutation/index.html' },
 	thresholds: { high: 80, low: 60, break: null },

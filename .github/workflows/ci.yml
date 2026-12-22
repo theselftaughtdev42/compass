@@ -61,6 +61,7 @@ jobs:
                       architecture:
                           - 'docs/architecture/**'
                           - 'package.json'
+                          - 'packages/*/package.json'
                           - 'pnpm-lock.yaml'
 
     architecture:

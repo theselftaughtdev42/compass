@@ -31,4 +31,4 @@ Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-huma
 
 ### Domain docs
 
-Two contexts: the Dotted Folgezettel standard (`docs/spec/GLOSSARY.md`) and the Compass plugin (root `GLOSSARY.md`), listed in `GLOSSARY-MAP.md`. ADRs are in `docs/adr/`. See `docs/agents/domain.md`.
+Two contexts: the Dotted Folgezettel standard (the `dotted-folgezettel` package in `packages/core`, glossary `packages/core/spec/GLOSSARY.md`) and the Compass plugin (root `GLOSSARY.md`), listed in `GLOSSARY-MAP.md`. ADRs are in `docs/adr/`. See `docs/agents/domain.md`.

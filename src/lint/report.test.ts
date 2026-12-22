@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lintMainNotes } from '../compass-rules/combined-lint';
 import { CompassNoteInput } from '../compass-rules/lint';
-import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from '../rules/title-heading';
+import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from 'dotted-folgezettel';
 import { ALL_NOTES, basenameOf, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
 
 /** Builds a note whose heading is its title unless given. */

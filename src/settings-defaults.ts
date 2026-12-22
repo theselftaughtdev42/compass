@@ -1,5 +1,5 @@
 /** Settings shape and defaults, kept free of `obsidian` imports so they stay pure and easy to test. */
-import { DEFAULT_LINT_OPTIONS, LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from './rules/title-heading';
+import { DEFAULT_LINT_OPTIONS, LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from 'dotted-folgezettel';
 
 /** The plugin's saved settings: the lint options (O1) plus how and where Compass lints. */
 export interface CompassSettings extends LintOptions {

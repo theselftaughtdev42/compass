@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import examples from '../../docs/spec/examples.json';
+import examples from '../spec/examples.json';
 import {
 	branchOf,
 	compareIds,
@@ -11,9 +11,9 @@ import {
 	predecessorOf,
 	requiredEarlierBranchOf,
 	valueToLetters,
-} from './dotted-folgezettel-id';
+} from 'dotted-folgezettel';
 
-// Rule numbers refer to docs/spec/dotted-folgezettel-ids.md.
+// Rule numbers refer to spec/dotted-folgezettel-ids.md.
 
 type Pair = [string, string | null];
 
