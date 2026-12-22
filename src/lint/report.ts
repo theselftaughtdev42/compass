@@ -68,7 +68,6 @@ export interface LintReport {
 export const ID_FIRST_HINT = 'Fix these first: they may be the cause of other issues listed below';
 
 const RULE_ORDER = Object.keys(LINT_RULE_SUMMARIES) as LintRuleId[];
-const KIND_ORDER = Object.keys(LINT_ISSUE_NAMES) as LintIssueKind[];
 
 /**
  * Builds the report for `allIssues`, found by linting `notes`. A single-note scope
@@ -103,6 +102,7 @@ export function buildReport(
 			issues: [...noteIssues].sort(byRule).map((issue) => reportIssue(issue, nameOf)),
 		};
 		const id = idFromBasename(name);
+		// Stryker disable next-line MethodExpression: a note in a subfolder gets only its N8 issue, so some and every agree.
 		if (noteIssues.some(isInSubfolder)) subfolder.push(group);
 		else if (id.status === 'ok') sorted.push({ group, id: id.id });
 		else unsortable.push(group);
@@ -195,8 +195,10 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 		}
 		case 'title-mismatch':
 			if (issue.uncountedHeading !== null) {
+				// Stryker disable next-line StringLiteral: a note with no title and no counted heading matches O1, so `title` isn't null here.
 				return [`first heading "${issue.uncountedHeading}" isn't a # heading, should be "# ${issue.title ?? ''}"`];
 			}
+			// Stryker disable next-line StringLiteral: a note with no title and no heading matches O1, so `title` isn't null here.
 			if (issue.heading === null) return [`no heading, should be "${issue.title ?? ''}"`];
 			if (issue.title === null) return [`heading "${issue.heading}", but the filename has no title`];
 			return [`heading "${issue.heading}" should be "${issue.title}"`];
@@ -208,6 +210,7 @@ function detailOf(issue: LintIssue, nameOf: (path: string) => string): DetailPar
 /** The note a previous link target names, if exactly one main note has that name. */
 function targetRef(target: string, targetNotes: NoteRef[]): DetailPart {
 	const [only, ...rest] = targetNotes.filter((n) => n.name === target);
+	// Stryker disable next-line ConditionalExpression: main notes are the files of one folder, so no two share a name.
 	return only && rest.length === 0 ? only : quoted(target);
 }
 
@@ -244,11 +247,9 @@ function isInSubfolder(issue: LintIssue): boolean {
 	return issue.kind === 'in-subfolder';
 }
 
+/** Only N1 has two kinds, and a note has at most one of them, so the rule decides the order. */
 function byRule(a: LintIssue, b: LintIssue): number {
-	return (
-		RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule) ||
-		KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)
-	);
+	return RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule);
 }
 
 /** Filename without folder or `.md` extension. */
@@ -257,6 +258,7 @@ export function basenameOf(path: string): string {
 }
 
 function compareText(a: string, b: string): number {
+	// Stryker disable next-line EqualityOperator,ConditionalExpression: the paths compared are unique, and sort only checks for a negative result.
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
