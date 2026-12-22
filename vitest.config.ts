@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	resolve: {
@@ -6,6 +6,8 @@ export default defineConfig({
 		alias: { obsidian: '/src/tests/support/obsidian.ts' },
 	},
 	test: {
+		// A mutation run that fails leaves its sandbox, a copy of the tests, in .stryker-tmp.
+		exclude: [...configDefaults.exclude, '.stryker-tmp/**'],
 		coverage: {
 			provider: 'v8',
 			include: ['src/**/*.ts'],
