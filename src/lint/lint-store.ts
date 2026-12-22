@@ -121,6 +121,7 @@ export class LintStore {
 	mainNoteChanged(...paths: string[]): void {
 		const { mainNotesFolder } = this.deps.settings();
 		if (!paths.some((path) => isInMainNotesFolderPath(path, mainNotesFolder))) return;
+		// Stryker disable next-line UpdateOperator: `changes` is only compared for inequality, so counting down works the same.
 		this.changes++;
 		this.outOfDate();
 	}
@@ -131,6 +132,7 @@ export class LintStore {
 	 */
 	settingsChanged({ affectsResults = true }: { affectsResults?: boolean } = {}): void {
 		if (affectsResults) {
+			// Stryker disable next-line UpdateOperator: `changes` is only compared for inequality, so counting down works the same.
 			this.changes++;
 			if (this.autoLint) this.schedule();
 			else this.markStale();
