@@ -4,12 +4,12 @@ import '../tests/support/dom';
 import { texts } from '../tests/support/dom';
 import type { TFile as ObsidianFile, WorkspaceLeaf } from 'obsidian';
 import { LintSettings, LintStore } from '../lint/lint-store';
-import type { MainNoteInput } from '../rules/lint';
+import type { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from '../rules/title-heading';
 import { TFile } from '../tests/support/obsidian';
 import { CompassView } from './compass-view';
 
-function note(basename: string, previous?: string): MainNoteInput {
+function note(basename: string, previous?: string): CompassNoteInput {
 	return { path: `Main/${basename}.md`, basename, previous, heading: null };
 }
 

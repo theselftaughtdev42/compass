@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MainNoteInput } from '../rules/lint';
+import { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from '../rules/title-heading';
 import { AUTO_LINT_MS, LintSettings, LintStore } from './lint-store';
 
-function note(basename: string): MainNoteInput {
+function note(basename: string): CompassNoteInput {
 	return { path: `Main/${basename}.md`, basename, previous: undefined, heading: null };
 }
 

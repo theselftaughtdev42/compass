@@ -35,8 +35,13 @@ model {
     }
 
     note-rules = component 'Note rules' {
-      description 'Pure Dotted Folgezettel ID parsing and lint issue detection'
+      description 'Pure Dotted Folgezettel ID parsing and the core lint: the ID, folder and title-heading rules'
       link ../../src/rules/
+    }
+
+    compass-rules = component 'Compass rules' {
+      description 'Compass\'s own lint rules, the previous link checks, and the combined lint: core lint issues plus Compass lint issues'
+      link ../../src/compass-rules/
     }
 
     lint-report = component 'Lint report' {
@@ -79,11 +84,14 @@ model {
     settings -> note-rules 'reads title heading modes from'
 
     lint-store -> vault-notes 'checks which changed files are main notes using'
-    lint-store -> note-rules 'lints main notes using'
+    lint-store -> compass-rules 'lints main notes using'
 
-    vault-notes -> note-rules 'builds main note inputs for'
+    vault-notes -> compass-rules 'builds main note inputs for'
 
-    lint-report -> note-rules 'reads Dotted Folgezettel IDs and lint issue names from'
+    compass-rules -> note-rules 'runs the core lint, then checks previous links using the ID helpers of'
+
+    lint-report -> note-rules 'reads Dotted Folgezettel IDs from'
+    lint-report -> compass-rules 'reads lint issue names and rule summaries from'
 
     compass-panel -> lint-store 'shows the lint run from'
     compass-panel -> lint-report 'groups lint issues using'
