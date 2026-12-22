@@ -10,6 +10,8 @@ describe('renamedFolderPath', () => {
 		['Main', 'Inbox', 'Later', null],
 		['', 'Main', 'Other', null],
 		['/', 'Main', 'Other', null],
+		['', '', 'Other', null],
+		['/', '/', 'Other', null],
 	])('%j after %j → %j is %j', (folder, oldPath, newPath, expected) => {
 		expect(renamedFolderPath(folder, oldPath, newPath)).toBe(expected);
 	});
