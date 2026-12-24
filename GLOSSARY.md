@@ -7,12 +7,25 @@ This glossary holds Compass's own terms. The standard's terms (main note, Dotted
 ## Previous links
 
 **Previous link**:
-A link in a main note's `previous` property pointing to its predecessor, kept so Obsidian's graph shows sequences. It mirrors the ID and never overrides it. A standalone note's previous link is left unchecked until the note moves into a chain (C1).
+A link in a main note's `previous` property pointing to its predecessor, kept so Obsidian's graph shows sequences. It mirrors the ID and never overrides it.
+
+## Sleeping notes
+
+**Sleeping folder**:
+The folder the user sets to hold their sleeping notes, in its subfolders too. A main note is never asleep, even when the main notes folder is inside the Sleeping folder.
+
+**Sleeping note**:
+A note, complete or not, that the user has set aside in the Sleeping folder because it has no justified place among the main notes yet. It isn't a main note, so it has no ID and is never linted. It stops sleeping when it is established. An inbox note differs: it hasn't been dealt with yet.
+_Avoid_: Standalone note, waiting note
+
+**Put to sleep**:
+To move a note that isn't a main note into the Sleeping folder, changing nothing else about it.
+_Avoid_: Archive, park
 
 ## Similar notes and places
 
 **Similar note**:
-A main note whose meaning is close to a given note's, as measured by Compass, whether or not they share words, links or tags. The given note can be any note in the vault except one already in a chain. Similarity is not a relationship: only the user decides that two notes are related, by linking them or putting them in the same chain.
+A main note or sleeping note whose meaning is close to a given note's, as measured by Compass, whether or not they share words, links or tags. The given note can be any note in the vault except one already in a chain. Similarity is not a relationship: only the user decides that two notes are related, by linking them or putting them in the same chain.
 _Avoid_: Related note, match, neighbour
 
 **Similarity**:
@@ -20,11 +33,11 @@ How close two notes are in meaning, shown to the user as strong or weak.
 _Avoid_: Closeness, relatedness
 
 **Place**:
-A position in the main notes a note could take: the next note after a last note, a branch, the start of a new chain, or the next free ID in chain 0.
+A position in the main notes a note could take: the next note after a last note, a branch, or the start of a new chain. A sleeping note has none.
 _Avoid_: Location, slot
 
 **Establish**:
-To turn an existing note into a main note at a place the user picked: it gets the place's ID and previous link, and moves into the main notes folder. A standalone note is established again when it moves into a chain. Making a note that didn't exist before is creating, not establishing.
+To turn an existing note into a main note at a place the user picked: it gets the place's ID and previous link, and moves into the main notes folder. Making a note that didn't exist before is creating, not establishing.
 _Avoid_: File, place (as a verb), promote
 
 ## Linting
@@ -44,7 +57,7 @@ _Avoid_: Dirty
 Compass reports the standard's lint issues and these two of its own.
 
 **Missing previous link**:
-A main note with a predecessor but no previous link. An unquoted `previous: [[3a-Title]]` is not a link. Excused: a standalone note, and a note whose predecessor is a topic head note that doesn't exist (`3a` or `3.a` with no `3`) (C2).
+A main note with a predecessor but no previous link. An unquoted `previous: [[3a-Title]]` is not a link. Excused: a note whose predecessor is a topic head note that doesn't exist (`3a` or `3.a` with no `3`) (C2).
 
 **Previous link mismatch**:
-A previous link that points somewhere other than the note's predecessor, including a note that has a previous link but no predecessor. A standalone note's previous link is never a mismatch (C3).
+A previous link that points somewhere other than the note's predecessor, including a note that has a previous link but no predecessor (C3).

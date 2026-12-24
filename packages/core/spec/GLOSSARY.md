@@ -14,9 +14,6 @@ _Avoid_: Zettel, permanent note
 **Topic head note**:
 An optional main note whose ID is a bare root (e.g. `3`). It introduces a chain (R1).
 
-**Standalone note**:
-A main note in chain 0. It has no wider context yet, so it has no place in a sequence: it never needs a predecessor, so it is never an orphan or a skipped branch. Its place starts to count once it moves into a chain.
-
 ## Dotted Folgezettel IDs
 
 **Dotted Folgezettel**:
@@ -36,9 +33,6 @@ The first segment of a Dotted Folgezettel ID, always a number. It names the chai
 **Chain**:
 All main notes whose IDs share the same root.
 _Avoid_: Topic, tree
-
-**Chain 0**:
-The catch-all chain (root `0`) for main notes that don't have a wider context yet. Its notes are standalone notes, so an unrelated note never needs a root of its own.
 
 **Next note**:
 The note directly after a given note in its sequence: its last segment one higher (`3a` → `3b`). A bare root's next note is the first note of its chain (`3` → `3a`). A segment at its largest value has none (R6).
