@@ -131,7 +131,7 @@ model {
   compass.compass-rules -> dotted-folgezettel 'runs the standard\'s lint, then checks previous links using the ID helpers of'
   compass.lint-report -> dotted-folgezettel 'reads Dotted Folgezettel IDs from'
 
-  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, shows notices, saves settings using'
+  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames using'
   compass.vault-notes -> obsidian 'walks the main notes folder, reads the metadata cache using'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'

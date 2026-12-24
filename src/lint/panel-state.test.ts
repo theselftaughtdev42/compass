@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { LintRun } from './lint-store';
-import { PanelStateInput, panelState } from './panel-state';
+import { PanelStateInput, panelView } from './panel-state';
 
 const RUN: LintRun = { notes: [], issues: [], mainNotesFolder: 'Main' };
 
 /** The panel's view with a run, on **All notes**, unless given. */
 function view(input: Partial<Omit<PanelStateInput, 'store'>> & { store?: Partial<PanelStateInput['store']> } = {}) {
-	return panelState({
+	return panelView({
 		tab: 'all',
 		mainNoteActive: true,
 		...input,
@@ -14,7 +14,7 @@ function view(input: Partial<Omit<PanelStateInput, 'store'>> & { store?: Partial
 	});
 }
 
-describe('panelState', () => {
+describe('panelView', () => {
 	it('asks for a main notes folder when none is set, over everything', () => {
 		expect(view({ store: { folderIsSet: false, run: null } })).toEqual({ kind: 'no-folder' });
 	});

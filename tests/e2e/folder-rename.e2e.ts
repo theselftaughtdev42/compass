@@ -1,26 +1,10 @@
-import { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
+import { folderMenu, renameFolder } from './support/file-explorer';
 
 // Archive/ is a folder to move the main notes folder into.
 test.use({
 	launch: { vault: 'basic', settings: { mainNotesFolder: 'main' }, files: { 'Archive/Index.md': '# Archive\n' } },
 });
-
-/** Right-clicks a folder in the file explorer and selects a menu item. */
-async function folderMenu(page: Page, folder: string, item: string): Promise<void> {
-	await page.locator(`.nav-folder-title[data-path="${folder}"]`).click({ button: 'right' });
-	await page.locator('.menu-item', { hasText: item }).click();
-}
-
-/** Renames a folder in the file explorer, as a user would. */
-async function renameFolder(page: Page, folder: string, name: string): Promise<void> {
-	await folderMenu(page, folder, 'Rename');
-	const title = page.locator(`.nav-folder-title[data-path="${folder}"] .nav-folder-title-content`);
-	await expect(title).toHaveAttribute('contenteditable', 'true');
-	await page.keyboard.press('ControlOrMeta+a');
-	await page.keyboard.insertText(name);
-	await page.keyboard.press('Enter');
-}
 
 test.describe('with a Sleeping folder', () => {
 	test.use({

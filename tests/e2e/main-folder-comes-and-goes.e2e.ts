@@ -1,6 +1,7 @@
 import { mkdirSync, rmdirSync } from 'node:fs';
 import path from 'node:path';
 import { Page } from '@playwright/test';
+import { renameFolder } from './support/file-explorer';
 import { expect, test } from './support/fixtures';
 import type { Obsidian } from './support/fixtures';
 import { ObsidianWindow } from './support/obsidian';
@@ -51,13 +52,7 @@ test.describe('main notes folder at the top of the vault', () => {
 		await expectMissing(obsidian, 'main');
 		await obsidian.screenshot('3-empty-folder-deleted');
 
-		await page.locator('.nav-folder-title[data-path="Spare"]').click({ button: 'right' });
-		await page.locator('.menu-item', { hasText: 'Rename' }).click();
-		const title = page.locator('.nav-folder-title[data-path="Spare"] .nav-folder-title-content');
-		await expect(title).toHaveAttribute('contenteditable', 'true');
-		await page.keyboard.press('ControlOrMeta+a');
-		await page.keyboard.insertText('main');
-		await page.keyboard.press('Enter');
+		await renameFolder(page, 'Spare', 'main');
 		await expectClean(obsidian);
 		await obsidian.screenshot('4-back-by-rename');
 	});

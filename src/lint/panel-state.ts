@@ -35,7 +35,7 @@ export type PanelView =
 	| { kind: 'no-active-note'; run: LintRun }
 	| { kind: 'results'; run: LintRun };
 
-export function panelState({ store, tab, mainNoteActive }: PanelStateInput): PanelView {
+export function panelView({ store, tab, mainNoteActive }: PanelStateInput): PanelView {
 	const { run, folderIsSet, missingFolder } = store;
 	if (!folderIsSet) return { kind: 'no-folder' };
 	if (missingFolder !== null) return { kind: 'missing-folder', folder: missingFolder };

@@ -1,6 +1,6 @@
 import { debounce, ItemView, Keymap, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
-import { LintTabId, panelState } from '../lint/panel-state';
+import { LintTabId, panelView } from '../lint/panel-state';
 import { missingFolderMessage } from '../lint/vault-notes';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
 import { renderGroups, renderIssues } from './lint-tree';
@@ -97,7 +97,7 @@ export class CompassView extends ItemView {
 		root.empty();
 		root.addClass('compass-lint');
 		this.linkedPaths.clear();
-		const view = panelState({
+		const view = panelView({
 			store: this.store,
 			tab: this.selected,
 			mainNoteActive: this.mainNoteActive(),

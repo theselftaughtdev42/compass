@@ -25,7 +25,7 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 	// Not during onload: wait for the layout, so startup stays light and skips the `create` event
 	// Obsidian fires for every file as it loads the vault.
 	app.workspace.onLayoutReady(() => {
-		watchMainNotes(plugin, store);
+		watchPaths(plugin, store);
 		store.layoutReady();
 	});
 
@@ -52,14 +52,13 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 }
 
 /** Tells the store about every file or folder created, deleted, renamed or re-indexed; it picks out what counts. */
-function watchMainNotes(plugin: CompassPlugin, store: LintStore): void {
+function watchPaths(plugin: CompassPlugin, store: LintStore): void {
 	const { vault, metadataCache } = plugin.app;
-	const changed = (...paths: string[]) => store.pathsChanged(...paths);
-	plugin.registerEvent(vault.on('create', (file: TAbstractFile) => changed(file.path)));
-	plugin.registerEvent(vault.on('delete', (file) => changed(file.path)));
-	plugin.registerEvent(vault.on('rename', (file, oldPath) => changed(file.path, oldPath)));
+	plugin.registerEvent(vault.on('create', (file: TAbstractFile) => store.pathsChanged(file.path)));
+	plugin.registerEvent(vault.on('delete', (file) => store.pathsChanged(file.path)));
+	plugin.registerEvent(vault.on('rename', (file, oldPath) => store.pathsChanged(file.path, oldPath)));
 	// Not vault `modify`: by `changed` the frontmatter the lint reads is already re-parsed.
-	plugin.registerEvent(metadataCache.on('changed', (file) => changed(file.path)));
+	plugin.registerEvent(metadataCache.on('changed', (file) => store.pathsChanged(file.path)));
 }
 
 /** Reveals the Compass panel on `tab`. */
