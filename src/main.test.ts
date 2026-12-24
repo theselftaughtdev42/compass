@@ -83,6 +83,15 @@ describe('setSetting', () => {
 		expect(store.settingsChanged).toHaveBeenCalledWith({ affectsResults: false });
 	});
 
+	it.each(['is still in progress', 'fails'])('tells the store about the change while saving %s', async (how) => {
+		const { plugin } = await load();
+		const failure = new Error('disk full');
+		plugin.saveData = () => (how === 'fails' ? Promise.reject(failure) : new Promise(() => {}));
+		const saving = plugin.setSetting('titleHeading', 'required');
+		expect(store.settingsChanged).toHaveBeenCalledWith({ affectsResults: true });
+		if (how === 'fails') await expect(saving).rejects.toBe(failure);
+	});
+
 	it('leaves a saved "Lint automatically: off" in the settings file, for devices that still read it', async () => {
 		const { plugin, saved } = await load({ autoLint: false });
 		await plugin.setSetting('mainNotesFolder', 'Main');

@@ -44,8 +44,10 @@ export default class CompassPlugin extends Plugin {
 
 	/** Saves settings and tells the lint store; pass `affectsResults: false` for a setting the lint doesn't read. */
 	async saveSettings({ affectsResults = true }: { affectsResults?: boolean } = {}) {
-		await this.saveData(this.settings);
+		const saved = this.saveData(this.settings);
+		// Before the save finishes: the settings have already changed in memory, whether or not it succeeds.
 		this.lintStore.settingsChanged({ affectsResults });
+		await saved;
 	}
 
 	/** Saves one setting and tells the lint store in the way that setting needs. */

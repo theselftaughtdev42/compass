@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 import { NoteFolders } from '../utils/folder-path';
-import { AUTO_LINT_MS, LintSettings, LintStore } from './lint-store';
+import { AUTO_LINT_MS, INDEX_WAIT_MS, LintSettings, LintStore } from './lint-store';
 
 function note(basename: string): CompassNoteInput {
 	return { path: `Main/${basename}.md`, basename, previous: undefined, heading: null };
@@ -28,6 +28,8 @@ function setup(overrides: Partial<LintSettings> = {}) {
 	const store = new LintStore({ collect, settings: () => settings });
 	const changes = vi.fn();
 	store.onChange(changes);
+	const states = vi.fn();
+	store.onStateChange(states);
 	/** Reports the layout ready and lets the first lint finish. */
 	const ready = async () => {
 		store.layoutReady();
@@ -46,6 +48,7 @@ function setup(overrides: Partial<LintSettings> = {}) {
 		vault,
 		collect,
 		changes,
+		states,
 		held,
 		holdCollects: (on: boolean) => (hold = on),
 	};
@@ -367,35 +370,51 @@ describe('LintStore', () => {
 			['a note in a subfolder', 'Zettel/Main/Sub/Idea.md'],
 			['the main notes folder', 'Zettel/Main'],
 			['a folder above it', 'Zettel'],
-		])('is pending from a change to %s until the re-lint finishes, and tells listeners', async (_, path) => {
-			const { store, changes, ready } = setup({ mainNotesFolder: 'Zettel/Main' });
+		])('is pending from a change to %s until the re-lint finishes, and tells state listeners', async (_, path) => {
+			const { store, changes, states, ready } = setup({ mainNotesFolder: 'Zettel/Main' });
 			await ready();
 			changes.mockClear();
+			states.mockClear();
 			store.pathsChanged(path);
 			expect(store.state).toBe('pending');
-			expect(changes).toHaveBeenCalledTimes(1);
+			expect(states).toHaveBeenCalledTimes(1);
+			// Surfaces showing the run have nothing new to show yet.
+			expect(changes).not.toHaveBeenCalled();
 			await afterDebounce();
 			expect(store.state).toBe('clean');
-			expect(changes).toHaveBeenCalledTimes(2);
+			expect(states).toHaveBeenCalledTimes(2);
+			expect(changes).toHaveBeenCalledTimes(1);
 		});
 
-		it('tells listeners it is pending once for a burst of changes', async () => {
-			const { store, changes, ready } = setup();
+		it('tells state listeners it is pending once for a burst of changes', async () => {
+			const { store, states, ready } = setup();
 			await ready();
-			changes.mockClear();
+			states.mockClear();
 			store.pathsChanged('Main/1-One.md');
 			store.pathsChanged('Main/2-Two.md');
-			expect(changes).toHaveBeenCalledTimes(1);
+			expect(states).toHaveBeenCalledTimes(1);
 		});
 
 		it('is pending from a setting change the lint reads until the re-lint finishes', async () => {
 			const { store, ready } = setup();
 			await ready();
 			const seen: string[] = [];
-			store.onChange(() => seen.push(store.state));
+			store.onStateChange(() => seen.push(store.state));
 			store.settingsChanged();
 			await afterDebounce();
 			expect(seen).toEqual(['pending', 'clean']);
+		});
+
+		it('stops telling a state listener once it unsubscribes, or the store is disposed', async () => {
+			const { store, states, ready } = setup();
+			const listener = vi.fn();
+			store.onStateChange(listener)();
+			await ready();
+			expect(listener).not.toHaveBeenCalled();
+			states.mockClear();
+			store.dispose();
+			store.pathsChanged('Main/1-One.md');
+			expect(states).not.toHaveBeenCalled();
 		});
 
 		it('stays pending after a change during a lint until the follow-up lint finishes', async () => {
@@ -430,6 +449,80 @@ describe('LintStore', () => {
 			await ready();
 			expect(store.state).toBe('no-usable-folder');
 		});
+
+		it('is pending from a write to a main note, without linting or redrawing until it is re-indexed', async () => {
+			const { store, collect, changes, states, ready } = setup();
+			await ready();
+			changes.mockClear();
+			states.mockClear();
+			store.fileWritten('Main/1-One.md');
+			expect(store.state).toBe('pending');
+			expect(states).toHaveBeenCalledTimes(1);
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(1);
+			expect(changes).not.toHaveBeenCalled();
+			store.pathsChanged('Main/1-One.md');
+			await afterDebounce();
+			expect(store.state).toBe('clean');
+			expect(collect).toHaveBeenCalledTimes(2);
+			expect(states).toHaveBeenCalledTimes(2);
+		});
+
+		it('gives up waiting for a re-index that never comes', async () => {
+			const { store, collect, changes, states, ready } = setup();
+			await ready();
+			changes.mockClear();
+			states.mockClear();
+			store.fileWritten('Main/1-One.md');
+			await vi.advanceTimersByTimeAsync(INDEX_WAIT_MS - 1);
+			store.fileWritten('Main/1-One.md');
+			await vi.advanceTimersByTimeAsync(INDEX_WAIT_MS - 1);
+			expect(store.state).toBe('pending');
+			await vi.advanceTimersByTimeAsync(1);
+			expect(store.state).toBe('clean');
+			expect(states).toHaveBeenCalledTimes(2);
+			expect(changes).not.toHaveBeenCalled();
+			expect(collect).toHaveBeenCalledTimes(1);
+		});
+
+		it("stays pending when a lint finishes before a written note is re-indexed", async () => {
+			const { store, ready } = setup();
+			await ready();
+			store.pathsChanged('Main/2-Two.md');
+			store.fileWritten('Main/1-One.md');
+			await afterDebounce();
+			expect(store.state).toBe('pending');
+			store.pathsChanged('Main/1-One.md');
+			await afterDebounce();
+			expect(store.state).toBe('clean');
+		});
+
+		it('waits for every written note to be re-indexed', async () => {
+			const { store, ready } = setup();
+			await ready();
+			store.fileWritten('Main/1-One.md');
+			store.fileWritten('Main/2-Two.md');
+			store.pathsChanged('Main/1-One.md');
+			await afterDebounce();
+			expect(store.state).toBe('pending');
+		});
+
+		it("isn't made pending by writing a sleeping note, or any note once disposed", async () => {
+			const { store, ready } = setup({ sleepingFolder: 'Main/Sleeping' });
+			await ready();
+			store.fileWritten('Main/Sleeping/Idea.md');
+			expect(store.state).toBe('clean');
+			store.dispose();
+			store.fileWritten('Main/1-One.md');
+			expect(vi.getTimerCount()).toBe(0);
+		});
+
+		it('leaves no timers when disposed while waiting for a re-index', async () => {
+			const { store, ready } = setup();
+			await ready();
+			store.fileWritten('Main/1-One.md');
+			store.dispose();
+			expect(vi.getTimerCount()).toBe(0);
+		});
 	});
 });
-

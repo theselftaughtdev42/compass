@@ -237,12 +237,15 @@ describe('registerLint', () => {
 		const changed = vi.spyOn(store, 'pathsChanged').mockImplementation(() => {});
 		expect(plugin.registerEvent).not.toHaveBeenCalled();
 
+		const written = vi.spyOn(store, 'fileWritten').mockImplementation(() => {});
 		layoutReady();
 		expect(ready).toHaveBeenCalled();
-		expect(plugin.registerEvent).toHaveBeenCalledTimes(4);
+		expect(plugin.registerEvent).toHaveBeenCalledTimes(5);
 		const note = new TFile('Main/1-A.md');
 		fire('vault:create', note);
 		fire('vault:delete', note);
+		fire('vault:modify', note);
+		expect(written).toHaveBeenCalledWith('Main/1-A.md');
 		fire('metadataCache:changed', note);
 		fire('vault:rename', note, 'Main/1-Old.md');
 		expect(changed.mock.calls).toEqual([['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md', 'Main/1-Old.md']]);

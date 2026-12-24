@@ -7,6 +7,9 @@ import { affectsLint, isFolderSet, NoteFolders } from '../utils/folder-path';
 /** How long a re-lint waits after the last change. */
 export const AUTO_LINT_MS = 1000;
 
+/** How long a written note is waited for to be re-indexed, in case it never is, e.g. as it failed to parse. */
+export const INDEX_WAIT_MS = 10_000;
+
 /** One lint of the whole main notes folder. */
 export interface LintRun {
 	notes: CompassNoteInput[];
@@ -17,7 +20,7 @@ export interface LintRun {
 
 /**
  * How far the latest run can be trusted:
- * - `pending`: no lint yet covers every change that can affect the results;
+ * - `pending`: no lint yet covers every change that can affect the results, or a written note isn't re-indexed yet;
  * - `clean` or `has-issues`: the run is up to date;
  * - `no-usable-folder`: the main notes folder isn't set or is missing.
  */
@@ -47,10 +50,15 @@ export class LintStore {
 	/** Counts changes that make results out of date, so a lint in flight when one happens is followed up. */
 	private changes = 0;
 	/** The value of {@link changes} when the last lint to finish started, or null before one has. */
-	private covered: number | null = null;
+	private lintedChanges: number | null = null;
 	private timer: number | null = null;
+	/** Written notes not yet re-indexed, each with the timer that gives up waiting. */
+	private readonly unindexed = new Map<string, number>();
 	private disposed = false;
 	private readonly listeners = new Set<() => void>();
+	private readonly stateListeners = new Set<() => void>();
+	/** The state {@link stateListeners} were last told of. */
+	private toldState: LintState = 'pending';
 
 	constructor(private readonly deps: LintStoreDeps) {}
 
@@ -61,7 +69,7 @@ export class LintStore {
 
 	/** Whether the results can be used. Until a lint catches up, {@link run} still holds the last one. */
 	get state(): LintState {
-		if (this.covered !== this.changes) return 'pending';
+		if (this.unindexed.size > 0 || this.lintedChanges !== this.changes) return 'pending';
 		if (!this.latestRun) return 'no-usable-folder';
 		return this.latestRun.issues.length === 0 ? 'clean' : 'has-issues';
 	}
@@ -76,10 +84,19 @@ export class LintStore {
 		return this.missing;
 	}
 
-	/** Calls `listener` whenever the store's state, or a setting, changes. Returns a function that stops it. */
+	/**
+	 * Calls `listener` whenever what lint surfaces show may have changed: a lint finished, or a setting
+	 * changed. Returns a function that stops it.
+	 */
 	onChange(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);
+	}
+
+	/** Calls `listener` whenever {@link state} changes. Returns a function that stops it. */
+	onStateChange(listener: () => void): () => void {
+		this.stateListeners.add(listener);
+		return () => this.stateListeners.delete(listener);
 	}
 
 	/** Lints, now that the workspace layout is ready. */
@@ -88,17 +105,32 @@ export class LintStore {
 	}
 
 	/**
+	 * Takes note that the file at `path` was written and isn't re-indexed yet, so a lint would still
+	 * read its old metadata. Lints nothing: {@link pathsChanged} reports the re-index.
+	 */
+	fileWritten(path: string): void {
+		if (this.disposed || !affectsLint(path, this.deps.settings())) return;
+		this.stopWaiting(path);
+		const giveUp = window.setTimeout(() => {
+			this.unindexed.delete(path);
+			this.tellState();
+		}, INDEX_WAIT_MS);
+		this.unindexed.set(path, giveUp);
+		this.tellState();
+	}
+
+	/**
 	 * Takes note of a created, deleted, renamed or re-indexed file or folder at each of `paths`, and
 	 * re-lints if it can change the results: not for a sleeping note, say.
 	 */
 	pathsChanged(...paths: string[]): void {
 		const folders = this.deps.settings();
-		if (!paths.some((path) => affectsLint(path, folders))) return;
-		const wasPending = this.state === 'pending';
-		// Stryker disable next-line UpdateOperator: `changes` is only compared for inequality, so counting down works the same.
-		this.changes++;
-		this.relint();
-		if (!wasPending) this.emit();
+		for (const path of paths) this.stopWaiting(path);
+		if (paths.some((path) => affectsLint(path, folders))) {
+			this.markOutOfDate();
+			this.relint();
+		}
+		this.tellState();
 	}
 
 	/**
@@ -107,8 +139,7 @@ export class LintStore {
 	 */
 	settingsChanged({ affectsResults = true }: { affectsResults?: boolean } = {}): void {
 		if (affectsResults) {
-			// Stryker disable next-line UpdateOperator: `changes` is only compared for inequality, so counting down works the same.
-			this.changes++;
+			this.markOutOfDate();
 			this.schedule();
 		}
 		this.emit();
@@ -119,7 +150,9 @@ export class LintStore {
 		this.disposed = true;
 		this.started++;
 		this.cancel();
+		for (const path of this.unindexed.keys()) this.stopWaiting(path);
 		this.listeners.clear();
+		this.stateListeners.clear();
 	}
 
 	/** Lints now, cancelling any pending re-lint. A lint that a newer one supersedes is dropped. */
@@ -131,7 +164,7 @@ export class LintStore {
 			// No folder set: read nothing and keep no run.
 			this.latestRun = null;
 			this.missing = null;
-			this.covered = this.changes;
+			this.lintedChanges = this.changes;
 			this.emit();
 			return;
 		}
@@ -147,10 +180,21 @@ export class LintStore {
 			this.latestRun = null;
 			this.missing = folder;
 		}
-		this.covered = changesBefore;
+		this.lintedChanges = changesBefore;
 		this.emit();
 		// A change landed while the lint was in flight, so the lint may have missed it.
 		if (this.changes !== changesBefore) this.relint();
+	}
+
+	private stopWaiting(path: string): void {
+		window.clearTimeout(this.unindexed.get(path));
+		this.unindexed.delete(path);
+	}
+
+	/** Makes the state pending until a lint started from now on finishes. */
+	private markOutOfDate(): void {
+		// Stryker disable next-line UpdateOperator: `changes` is only compared for inequality, so counting down works the same.
+		this.changes++;
 	}
 
 	/** Schedules a re-lint. Nothing before the first lint, which is on its way. */
@@ -178,5 +222,13 @@ export class LintStore {
 
 	private emit(): void {
 		for (const listener of this.listeners) listener();
+		this.tellState();
+	}
+
+	private tellState(): void {
+		const { state } = this;
+		if (state === this.toldState) return;
+		this.toldState = state;
+		for (const listener of this.stateListeners) listener();
 	}
 }
