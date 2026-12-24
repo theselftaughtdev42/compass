@@ -43,14 +43,10 @@ _Avoid_: File, place (as a verb), promote
 ## Linting
 
 **Lint run**:
-One lint of the whole main notes folder: its main notes, their lint issues and when it ran. With no main notes folder set, the store lints nothing and keeps no run. A lint run that finds the main notes folder missing leaves no run, so no lint issues are reported for a folder that isn't there.
+One lint of the whole main notes folder: its main notes and their lint issues. With no main notes folder set, the store lints nothing and keeps no run. A lint run that finds the main notes folder missing leaves no run, so no lint issues are reported for a folder that isn't there.
 
 **Lint store**:
-The plugin's one holder of lint state: the latest lint run, a missing main notes folder, and whether the run is stale. With no main notes folder set it lints nothing and holds no run. It lints automatically or on request, and every lint surface, such as the Compass panel, shows what it holds rather than linting itself.
-
-**Stale**:
-Said of a lint run when a main note or setting has changed since it ran and **Lint automatically** is off.
-_Avoid_: Dirty
+The plugin's one holder of lint state: the latest lint run and a missing main notes folder. It alone decides when to lint: once Obsidian has started, then after changes to main notes, their folder or settings. With no main notes folder set it lints nothing and holds no run. Every lint surface, such as the Compass panel, shows what it holds rather than linting itself.
 
 ## Lint issues
 

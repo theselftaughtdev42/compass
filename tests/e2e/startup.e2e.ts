@@ -31,7 +31,7 @@ test.use({
 	},
 });
 
-test('With Lint automatically on, Compass lints by itself at startup, after indexing every note', async ({
+test('Compass lints by itself at startup, after indexing every note', async ({
 	obsidian,
 }) => {
 	const { page } = obsidian;

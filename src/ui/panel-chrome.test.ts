@@ -52,40 +52,17 @@ describe('renderToolbar', () => {
 		expect(onSelect).not.toHaveBeenCalled();
 	});
 
-	it('has no re-run icon unless asked', () => {
-		expect(toolbar().root.querySelector('.compass-lint-rerun')).toBeNull();
-	});
-
-	it('shows the re-run icon, with a dot when stale, which re-runs on click', () => {
-		const onClick = vi.fn();
-		const { root } = toolbar({ rerun: { showStaleDot: true, onClick } });
-		const rerun = root.querySelector<HTMLElement>('.compass-lint-rerun')!;
-		expect(rerun.getAttribute('aria-label')).toBe('Re-run lint');
-		expect(rerun.classList.contains('is-stale')).toBe(true);
-		rerun.click();
-		expect(onClick).toHaveBeenCalled();
-
-		const fresh = toolbar({ rerun: { showStaleDot: false, onClick } }).root;
-		expect(fresh.querySelector('.compass-lint-rerun')!.classList.contains('is-stale')).toBe(false);
+	it('holds only the tabs, with nothing to ask for a lint', () => {
+		expect(toolbar().root.querySelectorAll('button')).toHaveLength(2);
 	});
 });
 
 describe('renderEmptyState', () => {
 	it('shows an icon and a line of text', () => {
 		const root = document.createElement('div');
-		renderEmptyState(root, { icon: 'play', text: 'Not run yet' });
-		expect(root.querySelector<HTMLElement>('.compass-lint-empty-icon')!.dataset.icon).toBe('play');
-		expect(texts(root, '.compass-lint-empty-text')).toEqual(['Not run yet']);
+		renderEmptyState(root, { icon: 'loader', text: 'Linting…' });
+		expect(root.querySelector<HTMLElement>('.compass-lint-empty-icon')!.dataset.icon).toBe('loader');
+		expect(texts(root, '.compass-lint-empty-text')).toEqual(['Linting…']);
 		expect(root.querySelector('button')).toBeNull();
-	});
-
-	it('adds a button when given one', () => {
-		const root = document.createElement('div');
-		const onClick = vi.fn();
-		renderEmptyState(root, { icon: 'play', text: 'Not run yet', button: { text: 'Run lint', onClick } });
-		const button = root.querySelector('button')!;
-		expect(button.textContent).toBe('Run lint');
-		button.click();
-		expect(onClick).toHaveBeenCalled();
 	});
 });

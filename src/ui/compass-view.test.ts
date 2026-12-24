@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../tests/support/dom';
 import { texts } from '../tests/support/dom';
 import type { TFile as ObsidianFile, WorkspaceLeaf } from 'obsidian';
-import { LintSettings, LintStore } from '../lint/lint-store';
+import { AUTO_LINT_MS, LintSettings, LintStore } from '../lint/lint-store';
 import type { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 import { TFile } from '../tests/support/obsidian';
@@ -21,7 +21,6 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	const lintSettings: LintSettings = {
 		mainNotesFolder: 'Main',
 		sleepingFolder: '',
-		autoLint: true,
 		options: DEFAULT_LINT_OPTIONS,
 		...settings,
 	};
@@ -49,7 +48,12 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 			getLeaf,
 		},
 	};
-	if (lint) await store.lint();
+	/** Lets pending promises and any queued re-lint run. */
+	const relint = () => vi.advanceTimersByTimeAsync(AUTO_LINT_MS);
+	if (lint) {
+		store.layoutReady();
+		await vi.advanceTimersByTimeAsync(0);
+	}
 	const isMainNote = (file: ObsidianFile) => file.path.startsWith('Main/');
 	const view = new CompassView({ app } as unknown as WorkspaceLeaf, store, isMainNote);
 	document.body.append(view.contentEl);
@@ -58,12 +62,11 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...args);
 	const emptyText = () => texts(el, '.compass-lint-empty-text')[0];
 	const groups = () => texts(el, '.compass-lint-group > .tree-item-self .tree-item-inner');
-	return { view, store, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes };
+	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes };
 }
 
 beforeEach(() => {
-	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-	vi.setSystemTime(new Date(2026, 11, 15, 9, 30, 5));
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 
 afterEach(() => {
@@ -81,31 +84,23 @@ describe('CompassView', () => {
 
 	describe('before results', () => {
 		it('asks for a main notes folder when none is set', async () => {
-			const { emptyText, el } = await setup({ settings: { mainNotesFolder: '' } });
+			const { emptyText } = await setup({ settings: { mainNotesFolder: '' } });
 			expect(emptyText()).toBe('Set your main notes folder in Settings → Compass to start linting.');
-			expect(el.querySelector('.compass-lint-rerun')).toBeNull();
 		});
 
-		it('offers to try again when the folder is missing', async () => {
-			const { emptyText, el, store, lintSettings } = await setup({ settings: { mainNotesFolder: 'Gone' } });
+		it('says the folder is missing, then shows results once it is back', async () => {
+			const { emptyText, el, store, relint, lintSettings } = await setup({ settings: { mainNotesFolder: 'Gone' } });
 			expect(emptyText()).toBe('Main notes folder not found: "Gone"');
+			expect(el.querySelector('.compass-lint-empty-state button')).toBeNull();
 			lintSettings.mainNotesFolder = 'Main';
-			el.querySelector<HTMLElement>('.compass-lint-empty-state button')!.click();
-			await vi.waitFor(() => expect(store.run).not.toBeNull());
+			store.settingsChanged();
+			await relint();
 			expect(el.querySelector('.compass-lint-group')).not.toBeNull();
 		});
 
-		it('shows that it is linting while automatic lint has not run yet', async () => {
+		it('shows that it is linting before the first run', async () => {
 			const { emptyText } = await setup({ lint: false });
 			expect(emptyText()).toBe('Linting…');
-		});
-
-		it('offers to run lint when automatic lint is off', async () => {
-			const { emptyText, el, store } = await setup({ lint: false, settings: { autoLint: false } });
-			expect(emptyText()).toBe('Not run yet');
-			el.querySelector<HTMLElement>('.compass-lint-empty-state button')!.click();
-			await vi.waitFor(() => expect(store.run).not.toBeNull());
-			expect(emptyText()).toBeUndefined();
 		});
 	});
 
@@ -115,7 +110,7 @@ describe('CompassView', () => {
 			expect(texts(el, '.compass-lint-section')).toEqual(['Notes without a valid ID', 'Notes with a valid ID']);
 			expect(groups()).toEqual(['Readme', '1a-B']);
 			expect(texts(el, '.compass-lint-summary')).toHaveLength(1);
-			expect(texts(el, '.compass-lint-meta div').at(-1)).toMatch(/^Last run /);
+			expect(el.querySelector('.compass-lint-meta')).toBeNull();
 			expect(el.querySelector('[role=tabpanel]')!.id).toBe('compass-lint-panel-all');
 		});
 
@@ -132,9 +127,10 @@ describe('CompassView', () => {
 		});
 
 		it('re-renders when the store changes', async () => {
-			const { store, groups, vaultNotes } = await setup();
+			const { store, relint, groups, vaultNotes } = await setup();
 			vaultNotes.splice(2, 1);
-			await store.lint();
+			store.pathsChanged('Main/Readme.md');
+			await relint();
 			expect(groups()).toEqual(['1a-B']);
 		});
 	});
@@ -164,13 +160,12 @@ describe('CompassView', () => {
 		});
 
 		it('follows the active note as it changes, without linting', async () => {
-			const { view, el, store, fire } = await setup({ active: 'Main/1-A.md' });
-			const lint = vi.spyOn(store, 'lint');
+			const { view, el, fire } = await setup({ active: 'Main/1-A.md' });
 			view.selectTab('note');
 			expect(el.querySelector<HTMLElement>('.compass-lint-empty-icon')!.dataset.icon).toBe('circle-check');
 			fire('workspace:file-open', new TFile('Main/1a-B.md'));
 			expect(texts(el, '.compass-lint-scope')).toEqual(['1a-B']);
-			expect(lint).not.toHaveBeenCalled();
+			expect(vi.getTimerCount()).toBe(0);
 		});
 
 		it('switches to the tab selected in the toolbar', async () => {
@@ -245,22 +240,5 @@ describe('CompassView', () => {
 			vi.runAllTimers();
 			expect(el.querySelector('.compass-lint-panel')).toBe(before);
 		});
-	});
-
-	it('shows the time of a run today, and the date too once the day has passed', async () => {
-		const { view, el } = await setup();
-		const lastRun = () => texts(el, '.compass-lint-meta div').at(-1);
-		expect(lastRun()).toBe('Last run 9:30:05 AM');
-		vi.setSystemTime(new Date(2026, 11, 16, 8, 0, 0));
-		view.selectTab('all');
-		expect(lastRun()).toBe('Last run Dec 15, 2026 9:30:05 AM');
-	});
-
-	it('marks results stale when automatic lint is off and a main note changes', async () => {
-		const { el, store } = await setup({ settings: { autoLint: false } });
-		expect(el.querySelector('.compass-lint-stale')).toBeNull();
-		store.mainNoteChanged('Main/1-A.md');
-		expect(texts(el, '.compass-lint-stale-text')).toEqual(['Results may be out of date']);
-		expect(el.querySelector('.compass-lint-rerun')!.classList.contains('is-stale')).toBe(true);
 	});
 });

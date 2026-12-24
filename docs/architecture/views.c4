@@ -73,17 +73,17 @@ views {
     variant sequence
 
     title 'Automatic lint'
-    description 'With "Lint automatically" on: how a lint run starts by itself and reaches the lint surfaces (ADR-0001)'
+    description 'How a lint run starts and reaches the lint surfaces (ADR-0001)'
 
     alt {
       when 'layout ready' {
         obsidian -> compass.plugin 'reports the layout ready'
         compass.plugin -> compass.lint-store 'asks to lint now'
       }
-      when 'main note event' {
-        obsidian -> compass.plugin 'reports a file created, deleted, renamed or re-indexed'
+      when 'file or folder event' {
+        obsidian -> compass.plugin 'reports a file or folder created, deleted, renamed or re-indexed'
         compass.plugin -> compass.lint-store 'reports the changed paths'
-        compass.lint-store -> compass.vault-notes 'checks which changed files lint reads using'
+        compass.lint-store -> compass.vault-notes 'checks which changed paths can change the lint using'
       }
       when 'main notes folder or Sleeping folder renamed' {
         obsidian -> compass.settings 'reports the folder renamed'

@@ -11,8 +11,6 @@ export interface StatusBarStoreState {
 	/** Whether a main notes folder is set. */
 	folderIsSet: boolean;
 	missingFolder: string | null;
-	/** The **Lint automatically** setting, as the store reads it. */
-	autoLint: boolean;
 }
 
 export interface StatusBarStateInput {
@@ -22,14 +20,14 @@ export interface StatusBarStateInput {
 }
 
 export type StatusBarState =
-	/** **Lint automatically** or **Show in status bar** off, or no lint run yet. */
+	/** **Show in status bar** off, or no lint run yet. */
 	| { kind: 'hidden' }
 	| { kind: 'no-folder' }
 	| { kind: 'missing-folder' }
 	| { kind: 'issues'; count: number };
 
 export function statusBarState({ store, showInStatusBar }: StatusBarStateInput): StatusBarState {
-	if (!store.autoLint || !showInStatusBar) return { kind: 'hidden' };
+	if (!showInStatusBar) return { kind: 'hidden' };
 	if (!store.folderIsSet) return { kind: 'no-folder' };
 	if (store.missingFolder !== null) return { kind: 'missing-folder' };
 	if (!store.run) return { kind: 'hidden' };

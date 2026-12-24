@@ -24,7 +24,7 @@ model {
     }
 
     lint-store = component 'Lint store' {
-      description 'The one holder of lint state: latest lint run, missing main notes folder, stale flag; lints automatically (debounced) or on request'
+      description 'The one holder of lint state: latest lint run, missing main notes folder; decides when to lint (debounced)'
       link ../../src/lint/lint-store.ts
     }
 
@@ -77,7 +77,7 @@ model {
     put-to-sleep -> plugin 'reads the folder settings from'
 
     plugin -> settings 'loads settings and adds the settings tab using'
-    plugin -> lint-store 'creates and reports note and setting changes to'
+    plugin -> lint-store 'creates and reports path and setting changes to'
     plugin -> vault-notes 'collects main notes using'
     plugin -> compass-panel 'registers and opens'
     plugin -> status-bar 'adds'
@@ -85,7 +85,7 @@ model {
     settings -> plugin 'saves changed settings through'
     settings -> vault-notes 'follows renames of both folders and refuses the same folder for both using'
 
-    lint-store -> vault-notes 'checks which changed files lint reads using'
+    lint-store -> vault-notes 'checks which changed paths can change the lint using'
     lint-store -> compass-rules 'lints main notes using'
 
     vault-notes -> compass-rules 'builds main note inputs for'
@@ -131,7 +131,7 @@ model {
   compass.compass-rules -> dotted-folgezettel 'runs the standard\'s lint, then checks previous links using the ID helpers of'
   compass.lint-report -> dotted-folgezettel 'reads Dotted Folgezettel IDs from'
 
-  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, shows notices, saves settings using'
+  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames using'
   compass.vault-notes -> obsidian 'walks the main notes folder, reads the metadata cache using'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'

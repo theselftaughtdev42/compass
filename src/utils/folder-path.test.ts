@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areFoldersSame, isLinted, noteKind, NoteKind, pathInFolder, renamedFolderPath } from './folder-path';
+import { affectsLint, areFoldersSame, isLinted, noteKind, NoteKind, pathInFolder, renamedFolderPath } from './folder-path';
 
 describe('renamedFolderPath', () => {
 	it.each([
@@ -116,5 +116,24 @@ describe('areFoldersSame', () => {
 		['', '', false],
 	])('%j and %j → %j', (mainNotesFolder, sleepingFolder, expected) => {
 		expect(areFoldersSame({ mainNotesFolder, sleepingFolder })).toBe(expected);
+	});
+});
+
+describe('affectsLint', () => {
+	it.each([
+		['Notes/Main', 'Notes/Main/3a.md', true],
+		['Notes/Main', 'Notes/Main/Sub/3a.md', true],
+		['Notes/Main', 'Notes/Main', true],
+		['Notes/Main', 'Notes', true],
+		['Notes/Main', 'Note', false],
+		['Notes/Main', 'Notes/Mai', false],
+		['Notes/Main', 'Notes/Main2', false],
+		['Notes/Main', 'Notes/Other', false],
+		['Notes/Main', 'Notes/Main/image.png', false],
+		['/', '3a.md', true],
+		['/', 'Notes', false],
+		['', 'Notes', false],
+	])('with main notes folder %j, a change at %j → %j', (mainNotesFolder, path, expected) => {
+		expect(affectsLint(path, { mainNotesFolder, sleepingFolder: '' })).toBe(expected);
 	});
 });

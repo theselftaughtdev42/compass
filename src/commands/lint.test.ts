@@ -148,6 +148,7 @@ function registerSetup() {
 	};
 	let layoutReady: () => void = () => {};
 	const commands = new Map<string, () => void>();
+	const commandNames: string[] = [];
 	const cleanups: (() => unknown)[] = [];
 	Object.assign(plugin.app, {
 		vault: { on: on('vault'), getFolderByPath: (path: string) => (path === 'Main' ? new TFolder('Main') : null) },
@@ -160,7 +161,11 @@ function registerSetup() {
 		registerEvent: vi.fn(),
 		registerView: vi.fn(),
 		addRibbonIcon: vi.fn(),
-		addCommand: ({ id, callback }: { id: string; callback: () => void }) => commands.set(id, callback),
+		commandNames,
+		addCommand: ({ id, name, callback }: { id: string; name: string; callback: () => void }) => {
+			commands.set(id, callback);
+			commandNames.push(name);
+		},
 	});
 	const store = registerLint(fake);
 	const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...args);
@@ -173,9 +178,10 @@ describe('registerLint', () => {
 		vi.clearAllMocks();
 	});
 
-	it('adds the lint commands, the panel, its ribbon icon and the status bar item', () => {
+	it('adds the commands, keeping the IDs that hotkeys are tied to, the panel, its ribbon icon and the status bar item', () => {
 		const { plugin, commands } = registerSetup();
 		expect([...commands.keys()]).toEqual(['lint-note', 'lint-all-notes', 'toggle-panel']);
+		expect(plugin.commandNames).toEqual(['Show lint issues for this note', 'Show lint issues for all notes', 'Toggle panel']);
 		expect(plugin.registerView).toHaveBeenCalledWith('compass', expect.any(Function));
 		expect(plugin.addRibbonIcon).toHaveBeenCalledWith('compass', 'Toggle Compass panel', expect.any(Function));
 		expect(addStatusBarItem).toHaveBeenCalledTimes(1);
@@ -197,22 +203,19 @@ describe('registerLint', () => {
 	});
 
 	it('lints the main notes folder with the plugin settings as they are at each lint', async () => {
-		const { plugin, store } = registerSetup();
+		const { plugin, store, layoutReady } = registerSetup();
 		const note = new TFile('Main/1-A.md');
 		Object.assign(plugin.app, {
 			vault: { ...plugin.app.vault, getFolderByPath: (path: string) => (path === 'Main' ? new TFolder('Main', [note]) : null) },
 			metadataCache: { ...plugin.app.metadataCache, getFileCache: () => ({ headings: [{ heading: 'Other', level: 1 }] }) },
 		});
-		await store.lint();
-		expect(store.run?.mainNotesFolder).toBe('Main');
+		layoutReady();
+		await vi.waitFor(() => expect(store.run?.mainNotesFolder).toBe('Main'));
 		expect(store.run?.issues).toEqual([]);
 
 		plugin.settings.titleHeading = 'required';
-		await store.lint();
-		expect(store.run?.issues.map((issue) => issue.kind)).toEqual(['title-mismatch']);
-
-		plugin.settings.autoLint = false;
-		expect(store.autoLint).toBe(false);
+		layoutReady();
+		await vi.waitFor(() => expect(store.run?.issues.map((issue) => issue.kind)).toEqual(['title-mismatch']));
 	});
 
 	it('adds no status bar item on mobile', () => {
@@ -228,10 +231,10 @@ describe('registerLint', () => {
 		expect(dispose).toHaveBeenCalled();
 	});
 
-	it('watches the vault only once the layout is ready, telling the store about file changes', () => {
+	it('watches the vault only once the layout is ready, telling the store about file and folder changes', () => {
 		const { plugin, store, fire, layoutReady } = registerSetup();
 		const ready = vi.spyOn(store, 'layoutReady').mockImplementation(() => {});
-		const changed = vi.spyOn(store, 'mainNoteChanged').mockImplementation(() => {});
+		const changed = vi.spyOn(store, 'pathsChanged').mockImplementation(() => {});
 		expect(plugin.registerEvent).not.toHaveBeenCalled();
 
 		layoutReady();
@@ -244,45 +247,32 @@ describe('registerLint', () => {
 		fire('vault:rename', note, 'Main/1-Old.md');
 		expect(changed.mock.calls).toEqual([['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md', 'Main/1-Old.md']]);
 
-		fire('vault:create', new TFolder('Main/Sub'));
-		expect(changed).toHaveBeenCalledTimes(4);
+		fire('vault:create', new TFolder('Main'));
+		fire('vault:delete', new TFolder('Main'));
+		fire('vault:rename', new TFolder('Main'), 'Other');
+		expect(changed.mock.calls.slice(4)).toEqual([['Main'], ['Main'], ['Main', 'Other']]);
 	});
 
 	it.each([
 		['lint-note', 'note'],
 		['lint-all-notes', 'all'],
-	])('%s lints, then shows the panel on the %s tab', async (id, tab) => {
-		const { store, commands, leaves } = registerSetup();
-		const lint = vi.spyOn(store, 'lint').mockResolvedValue();
-		commands.get(id)?.();
-		await vi.waitFor(() => expect(leaves).toHaveLength(1));
-		expect(lint).toHaveBeenCalled();
-		const view = leaves[0]?.view as { selectTab: ReturnType<typeof vi.fn> };
-		await vi.waitFor(() => expect(view.selectTab).toHaveBeenCalledWith(tab));
-	});
-
-	it.each(['lint-note', 'lint-all-notes'])('%s only shows a notice without a usable main notes folder', async (id) => {
-		for (const [folder, message] of [
-			['', 'Set the main notes folder in Compass settings first'],
-			['Gone', 'Main notes folder not found: "Gone"'],
-		]) {
+	])('%s shows the panel on the %s tab, with no notice, whatever the main notes folder', async (id, tab) => {
+		for (const folder of ['Main', '', 'Gone']) {
 			Notice.messages = [];
-			const { plugin, store, commands, leaves } = registerSetup();
-			plugin.settings.mainNotesFolder = folder!;
-			const lint = vi.spyOn(store, 'lint');
+			const { plugin, commands, leaves } = registerSetup();
+			plugin.settings.mainNotesFolder = folder;
 			commands.get(id)?.();
-			await vi.waitFor(() => expect(Notice.messages).toEqual([message]));
-			expect(lint).not.toHaveBeenCalled();
-			expect(leaves).toHaveLength(0);
+			await vi.waitFor(() => expect(leaves).toHaveLength(1));
+			const view = leaves[0]?.view as { selectTab: ReturnType<typeof vi.fn> };
+			await vi.waitFor(() => expect(view.selectTab).toHaveBeenCalledWith(tab));
+			expect(Notice.messages).toEqual([]);
 		}
 	});
 
-	it('toggle-panel opens the panel without linting', async () => {
-		const { store, commands, leaves } = registerSetup();
-		const lint = vi.spyOn(store, 'lint');
+	it('toggle-panel opens the panel', async () => {
+		const { commands, leaves } = registerSetup();
 		commands.get('toggle-panel')?.();
 		await vi.waitFor(() => expect(leaves).toHaveLength(1));
-		expect(lint).not.toHaveBeenCalled();
 	});
 
 	it('opens the panel on the All notes tab from the status bar item', async () => {

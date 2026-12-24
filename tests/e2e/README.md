@@ -36,7 +36,7 @@ test.use({ launch: { vault: 'basic', settings: { mainNotesFolder: 'main' } } });
 test('what the user does and sees', async ({ obsidian }) => {
 	const { page } = obsidian;
 	await obsidian.openNote('main/1b.md');
-	await obsidian.runCommand('Compass: Lint all notes');
+	await obsidian.runCommand('Compass: Show lint issues for all notes');
 	await expect(page.locator('.compass-lint-panel')).toContainText('Missing previous link');
 	await obsidian.screenshot('after-lint');
 });

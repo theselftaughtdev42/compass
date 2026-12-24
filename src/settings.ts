@@ -64,11 +64,6 @@ export class CompassSettingTab extends PluginSettingTab {
 							validate: (value) => this.sameFolderError('sleepingFolder', value),
 						},
 					},
-					{
-						name: 'Lint automatically',
-						desc: 'Lint main notes when Obsidian starts, and again when a main note or setting changes. Turn off to lint only when you ask.',
-						control: { type: 'toggle', key: 'autoLint' },
-					},
 					// Left out on mobile, which has no status bar, so settings search can't find it there either.
 					...(Platform.isMobile
 						? []
@@ -77,8 +72,6 @@ export class CompassSettingTab extends PluginSettingTab {
 									name: 'Show in status bar',
 									desc: "Show the vault's lint issue count in the status bar. Select it to open the Compass panel.",
 									control: { type: 'toggle', key: 'showInStatusBar' },
-									// Hiding it keeps its value.
-									visible: () => settings.autoLint,
 								} satisfies SettingDefinitionItem<keyof CompassSettings>,
 							]),
 				],
@@ -140,7 +133,6 @@ const asBoolean = (value: unknown) => (typeof value === 'boolean' ? value : unde
 const CONTROL_VALUE_PARSERS: ControlValueParsers = {
 	mainNotesFolder: asFolder,
 	sleepingFolder: asFolder,
-	autoLint: asBoolean,
 	showInStatusBar: asBoolean,
 	titleHeading: (value) => (TITLE_HEADING_MODES.includes(value as TitleHeadingMode) ? (value as TitleHeadingMode) : undefined),
 	onlyCountH1Headings: asBoolean,
