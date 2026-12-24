@@ -7,16 +7,13 @@ export interface CompassSettings extends LintOptions {
 	mainNotesFolder: string;
 	/** Vault-relative folder containing sleeping notes, in its subfolders too. Takes the same special values. */
 	sleepingFolder: string;
-	/** Lint once the workspace is ready and after main note and setting changes, instead of only when asked. */
-	autoLint: boolean;
-	/** Show the vault's lint issue count in the status bar, on desktop while **Lint automatically** is on. */
+	/** Show the vault's lint issue count in the status bar, on desktop. */
 	showInStatusBar: boolean;
 }
 
 export const DEFAULT_SETTINGS: CompassSettings = {
 	mainNotesFolder: '',
 	sleepingFolder: '',
-	autoLint: true,
 	showInStatusBar: true,
 	...DEFAULT_LINT_OPTIONS,
 };

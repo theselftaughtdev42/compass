@@ -1,4 +1,4 @@
-import { debounce, getLanguage, ItemView, Keymap, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
+import { debounce, ItemView, Keymap, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { LintTabId, panelState } from '../lint/panel-state';
 import { missingFolderMessage } from '../lint/vault-notes';
@@ -97,18 +97,12 @@ export class CompassView extends ItemView {
 		root.empty();
 		root.addClass('compass-lint');
 		this.linkedPaths.clear();
-		const { view, showStale, showRerun } = panelState({
+		const view = panelState({
 			store: this.store,
-			autoLint: this.store.autoLint,
 			tab: this.selected,
 			mainNoteActive: this.mainNoteActive(),
 		});
-		const lint = () => void this.store.lint();
-		renderToolbar(root, {
-			selected: this.selected,
-			onSelect: (id) => this.selectTab(id),
-			rerun: showRerun ? { showStaleDot: showStale, onClick: lint } : undefined,
-		});
+		renderToolbar(root, { selected: this.selected, onSelect: (id) => this.selectTab(id) });
 
 		const panel = root.createDiv({
 			cls: 'compass-lint-panel',
@@ -125,21 +119,11 @@ export class CompassView extends ItemView {
 				renderEmptyState(panel, {
 					icon: 'alert-triangle',
 					text: missingFolderMessage(view.folder),
-					button: { text: 'Try again', onClick: lint },
 				});
 				return;
 			case 'linting':
 				renderEmptyState(panel, { icon: 'loader', text: 'Linting…' });
 				return;
-			case 'not-run':
-				renderEmptyState(panel, { icon: 'play', text: 'Not run yet', button: { text: 'Run lint', onClick: lint } });
-				return;
-		}
-
-		if (showStale) {
-			const notice = panel.createDiv({ cls: 'compass-lint-stale', attr: { role: 'status' } });
-			setIcon(notice.createSpan({ cls: 'compass-lint-stale-icon' }), 'history');
-			notice.createSpan({ cls: 'compass-lint-stale-text', text: 'Results may be out of date' });
 		}
 
 		if (view.kind === 'no-active-note') {
@@ -156,9 +140,7 @@ export class CompassView extends ItemView {
 			header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
 		}
 		if (!clean) header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
-		const meta = header.createDiv({ cls: 'compass-lint-meta' });
-		if (report.elsewhereHint) meta.createDiv({ text: report.elsewhereHint });
-		meta.createDiv({ text: `Last run ${ranAtText(new Date(view.run.ranAt))}` });
+		if (report.elsewhereHint) header.createDiv({ cls: 'compass-lint-meta', text: report.elsewhereHint });
 
 		if (clean) {
 			renderEmptyState(panel, { icon: 'circle-check', text: report.summary });
@@ -226,12 +208,4 @@ export class CompassView extends ItemView {
 			if (file) void this.app.workspace.getLeaf(Keymap.isModEvent(evt)).openFile(file);
 		});
 	}
-}
-
-/** The time of day for a run today, else the date and time. */
-function ranAtText(ranAt: Date): string {
-	// Intl, not Obsidian's `moment`: plugin review can't resolve moment's types, so it reads as `any`.
-	const time = ranAt.toLocaleTimeString(getLanguage(), { timeStyle: 'medium' });
-	if (ranAt.toDateString() === new Date().toDateString()) return time;
-	return `${ranAt.toLocaleDateString(getLanguage(), { dateStyle: 'medium' })} ${time}`;
 }

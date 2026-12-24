@@ -22,7 +22,7 @@ test('A note in a subfolder of the main notes folder is flagged and not linted, 
 	const panel = page.locator('.compass-lint-panel');
 	await obsidian.openNote('main/1b.md');
 
-	await obsidian.runCommand('Compass: Lint all notes');
+	await obsidian.runCommand('Compass: Show lint issues for all notes');
 
 	await expect(panel).toContainText('3 lint issues in 3 notes');
 	await expect(panel).toContainText('Notes in a subfolder');
@@ -41,7 +41,7 @@ test('A note in a subfolder of the main notes folder is flagged and not linted, 
 		if (app && file) await app.fileManager.renameFile(file, 'main/1c.md');
 	});
 
-	// Lint automatically is on: 1c is now a main note, linted like the others, and its previous link is right.
+	// 1c is now a main note, linted like the others, and its previous link is right.
 	await expect(panel).toContainText('2 lint issues in 2 notes');
 	await expect(panel.locator('.compass-lint-group')).toHaveCount(2);
 	await expect(panel).not.toContainText('1c');

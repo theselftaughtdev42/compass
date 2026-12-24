@@ -58,10 +58,6 @@ export function normalizePath(path: string): string {
 	return normalized === '' ? '/' : normalized;
 }
 
-export function getLanguage(): string {
-	return 'en';
-}
-
 /** Runs `fn` at most once per `ms`, at the start (as Compass calls it); `run()` flushes. */
 export function debounce<A extends unknown[]>(fn: (...args: A) => unknown, ms: number) {
 	let timer: ReturnType<typeof setTimeout> | null = null;

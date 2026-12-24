@@ -1,8 +1,8 @@
-import { Notice, Platform, TAbstractFile, TFile } from 'obsidian';
+import { Platform, TAbstractFile, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { LintTabId } from '../lint/panel-state';
-import { collectMainNotes, mainNotesFolderProblem } from '../lint/vault-notes';
+import { collectMainNotes } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
 import { COMPASS_VIEW_TYPE, CompassView } from '../ui/compass-view';
 import { addStatusBarItem } from '../ui/status-bar';
@@ -10,7 +10,7 @@ import { COMPASS_ICON } from '../utils/constants';
 import { noteKind } from '../utils/folder-path';
 import { isLeafShowing } from './leaf-showing';
 
-/** Sets up the lint store, the Compass panel and the lint commands. Returns the store. */
+/** Sets up the lint store, the Compass panel and its commands. Returns the store. */
 export function registerLint(plugin: CompassPlugin): LintStore {
 	const { app } = plugin;
 	const store = new LintStore({
@@ -18,7 +18,6 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		settings: () => ({
 			mainNotesFolder: plugin.settings.mainNotesFolder,
 			sleepingFolder: plugin.settings.sleepingFolder,
-			autoLint: plugin.settings.autoLint,
 			options: lintOptionsFrom(plugin.settings),
 		}),
 	});
@@ -34,13 +33,13 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 
 	plugin.addCommand({
 		id: 'lint-note',
-		name: 'Lint note',
-		callback: () => void lintAndShow(plugin, store, 'note'),
+		name: 'Show lint issues for this note',
+		callback: () => void showPanelTab(plugin, 'note'),
 	});
 	plugin.addCommand({
 		id: 'lint-all-notes',
-		name: 'Lint all notes',
-		callback: () => void lintAndShow(plugin, store, 'all'),
+		name: 'Show lint issues for all notes',
+		callback: () => void showPanelTab(plugin, 'all'),
 	});
 	plugin.addCommand({
 		id: 'toggle-panel',
@@ -52,31 +51,18 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 	return store;
 }
 
-/** Tells the store about every file created, deleted, renamed or re-indexed; it picks out main notes. */
+/** Tells the store about every file or folder created, deleted, renamed or re-indexed; it picks out what counts. */
 function watchMainNotes(plugin: CompassPlugin, store: LintStore): void {
 	const { vault, metadataCache } = plugin.app;
-	const changed = (file: TAbstractFile, ...paths: string[]) => {
-		if (file instanceof TFile) store.mainNoteChanged(...paths);
-	};
-	plugin.registerEvent(vault.on('create', (file) => changed(file, file.path)));
-	plugin.registerEvent(vault.on('delete', (file) => changed(file, file.path)));
-	plugin.registerEvent(vault.on('rename', (file, oldPath) => changed(file, file.path, oldPath)));
+	const changed = (...paths: string[]) => store.pathsChanged(...paths);
+	plugin.registerEvent(vault.on('create', (file: TAbstractFile) => changed(file.path)));
+	plugin.registerEvent(vault.on('delete', (file) => changed(file.path)));
+	plugin.registerEvent(vault.on('rename', (file, oldPath) => changed(file.path, oldPath)));
 	// Not vault `modify`: by `changed` the frontmatter the lint reads is already re-parsed.
-	plugin.registerEvent(metadataCache.on('changed', (file) => changed(file, file.path)));
+	plugin.registerEvent(metadataCache.on('changed', (file) => changed(file.path)));
 }
 
-/** Lints fresh, then reveals the Compass panel on `tab`; with no usable main notes folder, only says why. */
-async function lintAndShow(plugin: CompassPlugin, store: LintStore, tab: LintTabId): Promise<void> {
-	const problem = mainNotesFolderProblem(plugin.app, plugin.settings.mainNotesFolder);
-	if (problem) {
-		new Notice(problem);
-		return;
-	}
-	await store.lint();
-	await showPanelTab(plugin, tab);
-}
-
-/** Reveals the Compass panel on `tab`, without linting. */
+/** Reveals the Compass panel on `tab`. */
 async function showPanelTab(plugin: CompassPlugin, tab: LintTabId): Promise<void> {
 	const view = await openCompassPanel(plugin);
 	view?.selectTab(tab);

@@ -80,11 +80,15 @@ describe('CompassSettingTab', () => {
 		return { plugin, settingTab, refresh, items, item };
 	}
 
-	it('shows the status bar setting only on desktop, and only while lint is automatic', () => {
-		const { plugin, item } = tab();
-		expect(item('Show in status bar')?.visible?.()).toBe(true);
-		plugin.settings.autoLint = false;
-		expect(item('Show in status bar')?.visible?.()).toBe(false);
+	it('has no setting for automatic linting', () => {
+		const { item } = tab();
+		expect(item('Lint automatically')).toBeUndefined();
+	});
+
+	it('shows the status bar setting on desktop only, whatever was saved by an older version', () => {
+		const { item } = tab({ autoLint: false });
+		expect(item('Show in status bar')).toBeDefined();
+		expect(item('Show in status bar')?.visible).toBeUndefined();
 		Platform.isMobile = true;
 		expect(item('Show in status bar')).toBeUndefined();
 	});
@@ -106,8 +110,8 @@ describe('CompassSettingTab', () => {
 		expect(plugin.setSetting).toHaveBeenLastCalledWith('sleepingFolder', 'Sleeping');
 		await settingTab.setControlValue('titleHeading', 'required');
 		expect(plugin.setSetting).toHaveBeenLastCalledWith('titleHeading', 'required');
-		await settingTab.setControlValue('autoLint', false);
-		expect(plugin.setSetting).toHaveBeenLastCalledWith('autoLint', false);
+		await settingTab.setControlValue('showInStatusBar', false);
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('showInStatusBar', false);
 		expect(refresh).toHaveBeenCalledTimes(4);
 	});
 
@@ -129,7 +133,7 @@ describe('CompassSettingTab', () => {
 		await settingTab.setControlValue('nope', true);
 		await settingTab.setControlValue('toString', true);
 		await settingTab.setControlValue('mainNotesFolder', 3);
-		await settingTab.setControlValue('autoLint', 'yes');
+		await settingTab.setControlValue('showInStatusBar', 'yes');
 		await settingTab.setControlValue('titleHeading', 'always');
 		expect(plugin.setSetting).not.toHaveBeenCalled();
 		expect(refresh).not.toHaveBeenCalled();

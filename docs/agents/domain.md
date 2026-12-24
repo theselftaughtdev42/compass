@@ -7,7 +7,7 @@ How the engineering skills should consume this repo's domain documentation when 
 This repo has two contexts. **`GLOSSARY-MAP.md`** at the repo root lists them:
 
 - **Dotted Folgezettel**: the standard, the `dotted-folgezettel` package in `packages/core`. Its glossary, **`packages/core/spec/GLOSSARY.md`**, sits next to its spec (`packages/core/spec/dotted-folgezettel-ids.md`) and defines the standard's terms (main note, Dotted Folgezettel ID, segment, chain, predecessor, orphan, …) in language that says nothing about Obsidian.
-- **Compass**: the plugin. The root **`GLOSSARY.md`** defines only Compass's own terms (lint run, lint store, stale, previous link, …) and refers to the standard's glossary for the rest. Its rules are in `docs/spec/compass-rules.md`.
+- **Compass**: the plugin. The root **`GLOSSARY.md`** defines only Compass's own terms (lint run, lint store, previous link, …) and refers to the standard's glossary for the rest. Its rules are in `docs/spec/compass-rules.md`.
 
 Read each glossary relevant to the topic: usually both, since Compass's terms build on the standard's. Also read the ADRs in **`docs/adr/`** that touch the area you're about to work in; they cover both contexts.
 

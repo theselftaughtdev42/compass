@@ -32,16 +32,6 @@ test('Settings → Compass changes what the panel and status bar show', async ({
 	await settings.setting('Show in status bar').locator('.checkbox-container').click();
 	await expect(statusItem).toBeHidden();
 
-	// With Lint automatically off, Show in status bar goes away, and the panel offers a re-run.
-	await settings.setting('Lint automatically').locator('.checkbox-container').click();
-	await expect(settings.setting('Show in status bar')).toBeHidden();
-	await expect(page.locator('.compass-lint-rerun')).toBeVisible();
-	await settings.screenshot('3-lint-automatically-off');
-
-	// Changing a setting now marks the results stale instead of linting.
-	await settings.setting('Title heading').locator('select.dropdown:not(.is-measuring)').selectOption('Off');
-	await expect(panel).toContainText('Results may be out of date');
-	await expect(panel).toContainText('4 lint issues in 3 notes');
 	await settings.close();
-	await obsidian.screenshot('3-stale-after-setting-change');
+	await obsidian.screenshot('3-status-bar-hidden');
 });

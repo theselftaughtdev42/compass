@@ -21,7 +21,7 @@ test('The Compass panel shows previous link issues under C rule IDs and a note i
 	const issue = (name: string) => panel.locator('.compass-lint-issue', { hasText: name });
 	await obsidian.openNote('main/1b.md');
 
-	await obsidian.runCommand('Compass: Lint all notes');
+	await obsidian.runCommand('Compass: Show lint issues for all notes');
 
 	await expect(panel).toContainText('3 lint issues in 3 notes');
 	await expect(issue('Missing previous link').locator('.compass-lint-rule')).toHaveText('C2');

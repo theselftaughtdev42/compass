@@ -67,7 +67,7 @@ test('Renaming the main notes folder, or a folder above it, keeps the setting po
 	await expect(page.locator('.nav-folder-title[data-path="Library/Zettels"]')).toHaveCount(1);
 
 	// Compass still finds the notes, re-lints them, and shows the folder's new path in Settings.
-	await obsidian.runCommand('Compass: Lint all notes');
+	await obsidian.runCommand('Compass: Show lint issues for all notes');
 	await expect(page.locator('.compass-lint-panel')).toContainText('1 lint issue in 1 note');
 	await expect(statusItem).toHaveText('1 issue');
 	await obsidian.screenshot('1-linted-after-renames');

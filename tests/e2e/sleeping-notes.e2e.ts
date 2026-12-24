@@ -72,7 +72,7 @@ test.describe('with the Sleeping folder inside the main notes folder', () => {
 		await page.evaluate(() => {
 			(window as unknown as ObsidianWindow).app?.vault.setConfig('alwaysUpdateLinks', true);
 		});
-		await obsidian.runCommand('Compass: Lint all notes');
+		await obsidian.runCommand('Compass: Show lint issues for all notes');
 		// 1b's missing previous link, and three notes in subfolders.
 		await expect(panel).toContainText('4 lint issues in 4 notes');
 

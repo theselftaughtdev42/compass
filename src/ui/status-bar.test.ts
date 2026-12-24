@@ -11,7 +11,6 @@ function setup() {
 		run: null as LintRun | null,
 		folderIsSet: true,
 		missingFolder: null as string | null,
-		autoLint: true,
 		onChange: (cb: () => void) => (listeners.add(cb), () => listeners.delete(cb)),
 	};
 	const cleanups: (() => unknown)[] = [];
@@ -34,7 +33,6 @@ const run = (issues: number): LintRun => ({
 	notes: [],
 	issues: Array.from({ length: issues }, () => ({}) as LintRun['issues'][number]),
 	mainNotesFolder: 'Main',
-	ranAt: 0,
 });
 
 describe('addStatusBarItem', () => {

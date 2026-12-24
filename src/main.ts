@@ -38,7 +38,6 @@ export default class CompassPlugin extends Plugin {
 			const folder: unknown = this.settings[key];
 			this.settings[key] = typeof folder === 'string' ? normalizeFolderPath(folder) : DEFAULT_SETTINGS[key];
 		}
-		this.settings.autoLint = this.settings.autoLint !== false;
 		this.settings.showInStatusBar = this.settings.showInStatusBar !== false;
 		Object.assign(this.settings, lintOptionsFrom(this.settings));
 	}
@@ -52,11 +51,6 @@ export default class CompassPlugin extends Plugin {
 	/** Saves one setting and tells the lint store in the way that setting needs. */
 	async setSetting<K extends keyof CompassSettings>(key: K, value: CompassSettings[K]) {
 		this.settings[key] = value;
-		if (key === 'autoLint') {
-			await this.saveData(this.settings);
-			this.lintStore.autoLintChanged();
-			return;
-		}
 		// The status bar setting only changes what is shown, not the lint results.
 		await this.saveSettings({ affectsResults: key !== 'showInStatusBar' });
 	}

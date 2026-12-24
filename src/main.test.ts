@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CompassPlugin from './main';
 import { DEFAULT_SETTINGS } from './settings-defaults';
 
-const store = { settingsChanged: vi.fn(), autoLintChanged: vi.fn() };
+const store = { settingsChanged: vi.fn() };
 vi.mock('./commands/lint', () => ({ registerLint: vi.fn(() => store) }));
 vi.mock('./create/new-note', () => ({ registerNoteCreation: vi.fn() }));
 vi.mock('./sleep/put-to-sleep', () => ({ registerPutToSleep: vi.fn() }));
@@ -38,7 +38,6 @@ describe('loadSettings', () => {
 		const saved = {
 			mainNotesFolder: 'Zettel/Main',
 			sleepingFolder: 'Zettel/Sleeping',
-			autoLint: false,
 			showInStatusBar: false,
 			titleHeading: 'required',
 			onlyCountH1Headings: false,
@@ -51,7 +50,6 @@ describe('loadSettings', () => {
 		const { plugin } = await load({
 			mainNotesFolder: ' Main/ ',
 			sleepingFolder: ' Sleeping/ ',
-			autoLint: 'no',
 			showInStatusBar: 0,
 			titleHeading: 'always',
 			allowIdInHeading: 'yes',
@@ -85,11 +83,9 @@ describe('setSetting', () => {
 		expect(store.settingsChanged).toHaveBeenCalledWith({ affectsResults: false });
 	});
 
-	it('tells the store when automatic lint is switched', async () => {
-		const { plugin, saved } = await load();
-		await plugin.setSetting('autoLint', false);
-		expect(saved()).toMatchObject({ autoLint: false });
-		expect(store.autoLintChanged).toHaveBeenCalled();
-		expect(store.settingsChanged).not.toHaveBeenCalled();
+	it('leaves a saved "Lint automatically: off" in the settings file, for devices that still read it', async () => {
+		const { plugin, saved } = await load({ autoLint: false });
+		await plugin.setSetting('mainNotesFolder', 'Main');
+		expect(saved()).toMatchObject({ autoLint: false, mainNotesFolder: 'Main' });
 	});
 });

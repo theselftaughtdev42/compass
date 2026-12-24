@@ -55,6 +55,15 @@ export function isLinted(path: string, folders: NoteFolders): boolean {
 	return kind === 'main' || kind === 'in-subfolder';
 }
 
+/**
+ * Whether a change at `path`, a file or a folder, can change the lint: a file lint reads, or the
+ * main notes folder or a folder above it, which can go or come back with no file changing.
+ */
+export function affectsLint(path: string, folders: NoteFolders): boolean {
+	const { mainNotesFolder } = folders;
+	return isLinted(path, folders) || mainNotesFolder === path || mainNotesFolder.startsWith(`${path}/`);
+}
+
 /** Whether the file at `path` is a markdown file in `folder`, at any depth. With no folder set nothing is. */
 function isInFolder(path: string, folder: string): boolean {
 	return isFolderSet(folder) && isNoteInFolder(path, standardFolder(folder));

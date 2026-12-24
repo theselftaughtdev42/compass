@@ -4,27 +4,19 @@ import { LintRun } from './lint-store';
 import { StatusBarStateInput, statusBarLabel, statusBarState } from './status-bar-state';
 
 function runWith(count: number): LintRun {
-	return { notes: [], issues: Array.from({ length: count }, () => ({}) as LintIssue), mainNotesFolder: 'Main', ranAt: 0 };
+	return { notes: [], issues: Array.from({ length: count }, () => ({}) as LintIssue), mainNotesFolder: 'Main' };
 }
 
-/** The status bar state with a clean run and both settings on, unless given. */
+/** The status bar state with a clean run and **Show in status bar** on, unless given. */
 function state(input: Partial<Omit<StatusBarStateInput, 'store'>> & { store?: Partial<StatusBarStateInput['store']> } = {}) {
 	return statusBarState({
 		showInStatusBar: true,
 		...input,
-		store: { run: runWith(0), folderIsSet: true, missingFolder: null, autoLint: true, ...input.store },
+		store: { run: runWith(0), folderIsSet: true, missingFolder: null, ...input.store },
 	});
 }
 
 describe('statusBarState', () => {
-	it('is hidden with Lint automatically off, whatever else is true', () => {
-		for (const showInStatusBar of [true, false]) {
-			for (const missingFolder of [null, 'Main']) {
-				expect(state({ showInStatusBar, store: { autoLint: false, missingFolder } })).toEqual({ kind: 'hidden' });
-			}
-		}
-	});
-
 	it('is hidden with Show in status bar off', () => {
 		expect(state({ showInStatusBar: false })).toEqual({ kind: 'hidden' });
 		expect(state({ showInStatusBar: false, store: { run: null, missingFolder: 'Main' } })).toEqual({ kind: 'hidden' });
