@@ -36,3 +36,6 @@ coverage
 # Mutation testing (see CONTRIBUTING.md)
 .stryker-tmp/
 reports/
+
+# Grill decision trees (local planning notes)
+.grill/
