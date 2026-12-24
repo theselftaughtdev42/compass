@@ -9,6 +9,7 @@ Dotted Folgezettel is a flavour of classic Folgezettel. Classic IDs alternate nu
 - **Compass panel**: select the compass icon in the ribbon, or run **Compass: Toggle panel**, to see lint issues for the open note (**This note**) or for every main note (**All notes**).
 - **Lint checks**: missing, malformed and duplicate IDs; orphans and skipped branches; missing or mismatched previous links; and, optionally, headings that don't match the note's title. See the [note rules](packages/core/spec/dotted-folgezettel-ids.md#5-note-rules) and the [Compass rules](docs/spec/compass-rules.md) for what each check flags.
 - **New notes**: right-click a main note in the file explorer, or run the command on the open note, for **New next note** (on a last note: `3a` → `3b`), **New branch** (once the next note exists: `3a` → `3a1`, or the next free `3a.1`) and **New chain** (the next unused root: `5a`). Compass picks the ID, asks for a title and adds the previous link.
+- **Sleeping notes**: right-click a note with no place among your main notes yet, or run the command on the open note, and choose **Put to sleep** to move it to your Sleeping folder. Compass never lints sleeping notes.
 - **Lint automatically**: on by default, Compass re-lints when a main note or setting changes. Turn it off to lint only with **Compass: Lint note** or **Compass: Lint all notes**.
 
 ## Install
@@ -25,7 +26,6 @@ A main notes folder might hold:
 
 ```text
 Main/
-├── 0-Loose idea.md
 ├── 1-Topic.md
 ├── 1a-First idea.md
 ├── 1a1-Detail on the first idea.md
@@ -43,13 +43,17 @@ Main/
   ---
   ```
 
-- **Standalone note**: a note in chain 0, like `0-Loose idea`, has no place in a sequence yet, so it needs no previous link.
-
 **New next note**, **New branch** and **New chain** pick the ID and add the previous link for you.
+
+### Notes with no place yet
+
+When you have looked at a note and it has no place among your main notes yet, put it to sleep. Set a **Sleeping folder** in **Settings → Compass**, then run **Compass: Put to sleep** on the open note, or right-click a note and choose **Put to sleep**. The note moves to the Sleeping folder with its name, text and properties unchanged, and Obsidian updates links to it as you have set.
+
+A sleeping note needs no ID and is never linted, in subfolders of the Sleeping folder too. The Sleeping folder can be inside the main notes folder, or the other way round, but the two can't be the same folder. A note at the top level of the main notes folder is a main note, so it can't be put to sleep.
 
 ## Settings
 
-In **Settings → Compass** you set the main notes folder, choose whether Compass lints automatically and shows its issue count in the status bar, and turn on optional checks, such as matching each note's heading to its title.
+In **Settings → Compass** you set the main notes folder and the Sleeping folder, choose whether Compass lints automatically and shows its issue count in the status bar, and turn on optional checks, such as matching each note's heading to its title.
 
 ## Platform
 

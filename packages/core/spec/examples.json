@@ -217,20 +217,24 @@
 		},
 		{
 			"rule": "N3, N4",
-			"name": "does not lint a standalone note's place in a sequence",
+			"name": "lints a note's place in chain 0 like in any other chain",
 			"notes": [
 				{ "basename": "0-Head" },
 				{ "basename": "0a-A" },
+				{ "basename": "0a.1-Dot" },
 				{ "basename": "0c-C" },
 				{ "basename": "0c1-One" },
-				{ "basename": "0c3-Three" },
-				{ "basename": "0.d-D" }
+				{ "basename": "0c3-Three" }
 			],
-			"issues": []
+			"issues": [
+				["0a.1-Dot", "skipped-branch", { "requiredBranchId": "0a1" }],
+				["0c-C", "orphan", { "predecessorId": "0b" }],
+				["0c3-Three", "orphan", { "predecessorId": "0c2" }]
+			]
 		},
 		{
 			"rule": "N2, O1",
-			"name": "still lints a standalone note's ID and title",
+			"name": "lints the ID and title of a note in chain 0",
 			"options": { "titleHeading": "required" },
 			"notes": [
 				{ "basename": "0a-One" },

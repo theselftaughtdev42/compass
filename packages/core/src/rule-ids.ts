@@ -22,8 +22,8 @@ export const CORE_LINT_RULE_IDS: Record<CoreLintIssueKind, CoreLintRuleId> = {
 export const CORE_LINT_RULE_SUMMARIES: Record<CoreLintRuleId, string> = {
 	N1: "A main note's filename starts with a valid Dotted Folgezettel ID.",
 	N2: 'No two main notes share an ID.',
-	N3: "A note's predecessor exists, unless the predecessor is a bare root or the note is standalone.",
-	N4: 'A dotted branch only exists once the first note of the branch with one fewer dot exists, except in chain 0.',
+	N3: "A note's predecessor exists, unless the predecessor is a bare root.",
+	N4: 'A dotted branch only exists once the first note of the branch with one fewer dot exists.',
 	N5: 'Main notes sit at the top level of the main notes folder: notes in its subfolders are not linted.',
 	O1: "Optional: a note's heading is the title part of its filename.",
 };

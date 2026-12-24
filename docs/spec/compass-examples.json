@@ -206,14 +206,27 @@
 		},
 		{
 			"rule": "N3, N4, C2, C3",
-			"name": "does not lint a standalone note's place in a sequence",
+			"name": "lints a note's place in chain 0 like in any other chain",
 			"notes": [
 				{ "basename": "0-Head", "previous": "[[3-Other]]" },
 				{ "basename": "0a-A" },
-				{ "basename": "0c-C", "previous": "[[0a-A]]" },
-				{ "basename": "0c1-One" },
-				{ "basename": "0c3-Three", "previous": ["[[0c1-One]]", "Nowhere"] },
-				{ "basename": "0.d-D" }
+				{ "basename": "0a.1-Dot", "previous": "[[0a-A]]" },
+				{ "basename": "0c-C", "previous": "[[0a-A]]" }
+			],
+			"issues": [
+				["0a.1-Dot", "skipped-branch", { "requiredBranchId": "0a1" }],
+				["0c-C", "orphan", { "predecessorId": "0b" }],
+				["0-Head", "previous-link-mismatch", { "predecessorId": null, "predecessorPaths": [], "targets": ["3-Other"], "targetPaths": [] }],
+				["0a-A", "missing-previous-link", { "predecessorId": "0", "predecessorPaths": ["0-Head"], "unquoted": false }],
+				["0c-C", "previous-link-mismatch", { "predecessorId": "0b", "predecessorPaths": [], "targets": ["0a-A"], "targetPaths": ["0a-A"] }]
+			]
+		},
+		{
+			"rule": "C2",
+			"name": "excuses the first note of chain 0 when its topic head is missing",
+			"notes": [
+				{ "basename": "0a-A" },
+				{ "basename": "0b-B", "previous": "[[0a-A]]" }
 			],
 			"issues": []
 		},

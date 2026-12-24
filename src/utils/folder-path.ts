@@ -1,13 +1,24 @@
 import { isMainNoteInFolder, isNoteInFolder } from 'dotted-folgezettel';
 
-/** The main notes folder setting when no folder is set: nothing is read or linted. */
+/** A folder setting when no folder is set. With no main notes folder, nothing is read or linted. */
 export const NO_FOLDER = '';
-/** The main notes folder setting for the whole vault. */
+/** A folder setting for the whole vault. */
 export const VAULT_ROOT = '/';
 
-/** Whether a main notes folder is set (the vault root counts). */
-export function isFolderSet(mainNotesFolder: string): boolean {
-	return mainNotesFolder !== NO_FOLDER;
+/** The two folder settings, which together decide what a note is. */
+export interface NoteFolders {
+	mainNotesFolder: string;
+	sleepingFolder: string;
+}
+
+/** Whether a folder is set (the vault root counts). */
+export function isFolderSet(folder: string): boolean {
+	return folder !== NO_FOLDER;
+}
+
+/** Whether both settings name the same folder, which leaves the Sleeping folder unusable. */
+export function areFoldersSame({ mainNotesFolder, sleepingFolder }: NoteFolders): boolean {
+	return isFolderSet(sleepingFolder) && sleepingFolder === mainNotesFolder;
 }
 
 /**
@@ -22,22 +33,34 @@ export function renamedFolderPath(folder: string, oldPath: string, newPath: stri
 }
 
 /**
- * Whether the file at `path` is a note in `mainNotesFolder` (a markdown file at any depth), which lint reads.
- * With no folder set nothing is; with the vault root every markdown file is.
+ * What the file at `path` is, going by where it sits:
+ * - `main`: a main note, directly in the main notes folder;
+ * - `sleeping`: a sleeping note, anywhere in the Sleeping folder;
+ * - `in-subfolder`: deeper in the main notes folder, which is a lint issue (N5);
+ * - `other`: anywhere else, or not a markdown file.
  */
-export function isInMainNotesFolderPath(path: string, mainNotesFolder: string): boolean {
-	return isFolderSet(mainNotesFolder) && isNoteInFolder(path, standardFolder(mainNotesFolder));
+export type NoteKind = 'main' | 'sleeping' | 'in-subfolder' | 'other';
+
+/** What the file at `path` is: the first {@link NoteKind} that fits. If the two folders are the same, no note is asleep. */
+export function noteKind(path: string, folders: NoteFolders): NoteKind {
+	const { mainNotesFolder, sleepingFolder } = folders;
+	if (isFolderSet(mainNotesFolder) && isMainNoteInFolder(path, standardFolder(mainNotesFolder))) return 'main';
+	if (isInFolder(path, sleepingFolder) && !areFoldersSame(folders)) return 'sleeping';
+	return isInFolder(path, mainNotesFolder) ? 'in-subfolder' : 'other';
 }
 
-/**
- * Whether the file at `path` is a main note: a markdown file at the top level of `mainNotesFolder`.
- * A note in one of its subfolders isn't (N5). With no folder set nothing is a main note.
- */
-export function isMainNotePath(path: string, mainNotesFolder: string): boolean {
-	return isFolderSet(mainNotesFolder) && isMainNoteInFolder(path, standardFolder(mainNotesFolder));
+/** Whether lint reads the file at `path`: a main note, or a note in a subfolder, which it only flags (N5). */
+export function isLinted(path: string, folders: NoteFolders): boolean {
+	const kind = noteKind(path, folders);
+	return kind === 'main' || kind === 'in-subfolder';
+}
+
+/** Whether the file at `path` is a markdown file in `folder`, at any depth. With no folder set nothing is. */
+function isInFolder(path: string, folder: string): boolean {
+	return isFolderSet(folder) && isNoteInFolder(path, standardFolder(folder));
 }
 
 /** The folder as the standard's path checks take it: `''` for the vault root. */
-function standardFolder(mainNotesFolder: string): string {
-	return mainNotesFolder === VAULT_ROOT ? '' : mainNotesFolder;
+function standardFolder(folder: string): string {
+	return folder === VAULT_ROOT ? '' : folder;
 }

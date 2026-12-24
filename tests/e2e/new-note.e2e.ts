@@ -100,6 +100,39 @@ test('New next note, New branch and New chain create notes from the file explore
 	await obsidian.screenshot('7-palette-notice');
 });
 
+test.describe('with no IDs in the main notes folder', () => {
+	test.use({
+		launch: {
+			vault: 'basic',
+			settings: { mainNotesFolder: 'Zettels' },
+			files: { 'Zettels/Unsorted.md': '# Unsorted\n' },
+		},
+	});
+
+	test('New chain starts chain 0, and its next note links back to it', async ({ obsidian }) => {
+		const { page } = obsidian;
+		const activePath = () => page.evaluate(() => (window as unknown as ObsidianWindow).app?.workspace.getActiveFile()?.path);
+		const read = (file: string) => readFileSync(path.join(obsidian.vaultPath, file), 'utf8');
+		const modal = page.locator('.modal').filter({ has: page.locator('.compass-new-note') });
+
+		await obsidian.runCommand('Compass: New chain');
+		await expect(modal).toContainText('ID: 0a');
+		await obsidian.screenshot('1-first-chain-is-0');
+		await page.keyboard.press('Enter');
+		await expect.poll(activePath).toBe('Zettels/0a.md');
+		expect(read('Zettels/0a.md')).toBe('');
+
+		await obsidian.runCommand('Compass: New next note');
+		await expect(modal).toContainText('ID: 0b');
+		await page.keyboard.press('Enter');
+		await expect.poll(activePath).toBe('Zettels/0b.md');
+		expect(read('Zettels/0b.md')).toBe('---\nprevious: "[[0a]]"\n---\n');
+
+		await obsidian.runCommand('Compass: New chain');
+		await expect(modal).toContainText('ID: 1a');
+	});
+});
+
 test.describe('with the largest root in use', () => {
 	test.use({
 		launch: {

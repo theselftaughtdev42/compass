@@ -10,7 +10,7 @@ The key words MUST, MUST NOT and MAY are used as in RFC 2119.
 
 ## Rules
 
-The C rules apply to the same notes the N rules do. They skip a note with a missing or malformed ID (N1), a note in a subfolder (N5) and a standalone note: a standalone note has no place in a sequence, so any previous link it has is not checked until the note moves into a chain. A note in a subfolder is never a predecessor or a previous link target.
+The C rules apply to the same notes the N rules do. They skip a note with a missing or malformed ID (N1) and a note in a subfolder (N5). A note in a subfolder is never a predecessor or a previous link target.
 
 ### C1. Previous link value
 
@@ -33,8 +33,7 @@ C1 has no lint issue of its own: C2 and C3 use the links it reads.
 Every note with a predecessor MUST have a previous link, or it is a *missing previous link*. Excused:
 
 - a bare root, which has no predecessor;
-- a note whose predecessor is a bare root that doesn't exist (`3a` or `3.a` with no `3`);
-- a standalone note, which has no place in a sequence.
+- a note whose predecessor is a bare root that doesn't exist (`3a` or `3.a` with no `3`).
 
 This ensures Obsidian's graph view displays correct connections.
 
@@ -46,8 +45,6 @@ A previous link MUST point to the note's predecessor, or it is a *previous link 
 - If the predecessor doesn't exist, the link MUST carry the predecessor's ID (`[[3-Head]]` on `3a` with no `3`). The title part is not checked.
 - A note with no predecessor (a bare root) MUST NOT have a previous link.
 - A note has one predecessor, so more than one previous link is a mismatch.
-
-A standalone note is exempt: any previous link it has is not checked until the note moves into a chain.
 
 When a note's only previous link points to an existing main note, the link may be right and the note's own ID stale: a renumbering moved its parent but not the note. Relinking would then attach the note to the wrong parent, so the mismatch also suggests renaming the note, and a fix MUST NOT rewrite such a link automatically.
 

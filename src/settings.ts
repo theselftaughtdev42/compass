@@ -2,7 +2,7 @@ import { App, normalizePath, Platform, PluginSettingTab, SettingDefinitionItem, 
 import type CompassPlugin from './main';
 import { TITLE_HEADING_MODES, type TitleHeadingMode } from 'dotted-folgezettel';
 import type { CompassSettings } from './settings-defaults';
-import { NO_FOLDER, renamedFolderPath, VAULT_ROOT } from './utils/folder-path';
+import { areFoldersSame, NO_FOLDER, NoteFolders, renamedFolderPath, VAULT_ROOT } from './utils/folder-path';
 
 export { DEFAULT_SETTINGS } from './settings-defaults';
 export type { CompassSettings } from './settings-defaults';
@@ -14,14 +14,17 @@ export function normalizeFolderPath(path: string): string {
 	return normalizePath(trimmed);
 }
 
-/** Keeps the main notes folder setting pointing at its folder when it, or a folder above it, is renamed. */
-export function followMainNotesFolderRenames(plugin: CompassPlugin): void {
+/** Keeps both folder settings pointing at their folders when one, or a folder above it, is renamed or moved. */
+export function followFolderRenames(plugin: CompassPlugin): void {
 	plugin.registerEvent(
 		plugin.app.vault.on('rename', (file, oldPath) => {
 			if (!(file instanceof TFolder)) return;
-			const renamed = renamedFolderPath(plugin.settings.mainNotesFolder, oldPath, file.path);
-			if (renamed === null) return;
-			plugin.settings.mainNotesFolder = renamed;
+			const { settings } = plugin;
+			const mainNotesFolder = renamedFolderPath(settings.mainNotesFolder, oldPath, file.path);
+			const sleepingFolder = renamedFolderPath(settings.sleepingFolder, oldPath, file.path);
+			if (mainNotesFolder === null && sleepingFolder === null) return;
+			settings.mainNotesFolder = mainNotesFolder ?? settings.mainNotesFolder;
+			settings.sleepingFolder = sleepingFolder ?? settings.sleepingFolder;
 			void plugin.saveSettings();
 		}),
 	);
@@ -44,7 +47,22 @@ export class CompassSettingTab extends PluginSettingTab {
 					{
 						name: 'Main notes folder',
 						desc: 'Folder that holds your main notes. Compass reads only this folder, and lints nothing until it is set. Enter / to use the whole vault.',
-						control: { type: 'folder', key: 'mainNotesFolder', placeholder: 'main' },
+						control: {
+							type: 'folder',
+							key: 'mainNotesFolder',
+							placeholder: 'main',
+							validate: (value) => this.sameFolderError('mainNotesFolder', value),
+						},
+					},
+					{
+						name: 'Sleeping folder',
+						desc: 'Folder for notes with no place among your main notes yet. Use "Put to sleep" to move a note there. Compass never lints its notes, in subfolders too.',
+						control: {
+							type: 'folder',
+							key: 'sleepingFolder',
+							placeholder: 'sleeping',
+							validate: (value) => this.sameFolderError('sleepingFolder', value),
+						},
 					},
 					{
 						name: 'Lint automatically',
@@ -92,6 +110,16 @@ export class CompassSettingTab extends PluginSettingTab {
 		];
 	}
 
+	/** Why a folder setting can't be `value`: it is the other setting's folder, and no note can be both main and asleep. */
+	private sameFolderError(key: keyof NoteFolders, value: string): string | undefined {
+		const { mainNotesFolder, sleepingFolder } = this.plugin.settings;
+		const folders = { mainNotesFolder, sleepingFolder, [key]: normalizeFolderPath(value) };
+		if (!areFoldersSame(folders)) return undefined;
+		return key === 'sleepingFolder'
+			? 'This is the main notes folder. Choose another folder for sleeping notes.'
+			: 'This is the Sleeping folder. Choose another folder for main notes.';
+	}
+
 	/** Saves a changed control's value through the save path its setting needs. Ignores a value of the wrong type. */
 	async setControlValue(key: string, value: unknown): Promise<void> {
 		if (!isSettingKey(key)) return;
@@ -104,11 +132,14 @@ export class CompassSettingTab extends PluginSettingTab {
 
 type ControlValueParsers = { [K in keyof CompassSettings]: (value: unknown) => CompassSettings[K] | undefined };
 
+const asFolder = (value: unknown) => (typeof value === 'string' ? normalizeFolderPath(value) : undefined);
+
 const asBoolean = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
 
 /** Turns a control's value into its setting's value, or `undefined` if it is the wrong type. One per setting. */
 const CONTROL_VALUE_PARSERS: ControlValueParsers = {
-	mainNotesFolder: (value) => (typeof value === 'string' ? normalizeFolderPath(value) : undefined),
+	mainNotesFolder: asFolder,
+	sleepingFolder: asFolder,
 	autoLint: asBoolean,
 	showInStatusBar: asBoolean,
 	titleHeading: (value) => (TITLE_HEADING_MODES.includes(value as TitleHeadingMode) ? (value as TitleHeadingMode) : undefined),

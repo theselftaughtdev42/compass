@@ -2,20 +2,22 @@ import { Notice, Platform, TAbstractFile, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
 import { LintTabId } from '../lint/panel-state';
-import { collectMainNotes, isInMainNotesFolder, mainNotesFolderProblem } from '../lint/vault-notes';
+import { collectMainNotes, mainNotesFolderProblem } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
 import { COMPASS_VIEW_TYPE, CompassView } from '../ui/compass-view';
 import { addStatusBarItem } from '../ui/status-bar';
 import { COMPASS_ICON } from '../utils/constants';
+import { noteKind } from '../utils/folder-path';
 import { isLeafShowing } from './leaf-showing';
 
 /** Sets up the lint store, the Compass panel and the lint commands. Returns the store. */
 export function registerLint(plugin: CompassPlugin): LintStore {
 	const { app } = plugin;
 	const store = new LintStore({
-		collect: (folder) => collectMainNotes(app, folder),
+		collect: (folders) => collectMainNotes(app, folders),
 		settings: () => ({
 			mainNotesFolder: plugin.settings.mainNotesFolder,
+			sleepingFolder: plugin.settings.sleepingFolder,
 			autoLint: plugin.settings.autoLint,
 			options: lintOptionsFrom(plugin.settings),
 		}),
@@ -81,7 +83,7 @@ async function showPanelTab(plugin: CompassPlugin, tab: LintTabId): Promise<void
 }
 
 function isMainNote(plugin: CompassPlugin, file: TFile): boolean {
-	return file.extension === 'md' && isInMainNotesFolder(file, plugin.settings.mainNotesFolder);
+	return noteKind(file.path, plugin.settings) === 'main';
 }
 
 /** Set while the panel is opening, so a second call reuses it instead of opening another. */

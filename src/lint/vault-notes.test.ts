@@ -1,12 +1,15 @@
 import type { App } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, TFolder } from '../tests/support/obsidian';
-import { collectMainNotes, isInMainNotesFolder, mainNoteFiles, mainNotesFolderProblem } from './vault-notes';
+import { collectMainNotes, mainNoteFiles, mainNotesFolderProblem, sleepingFolderProblem } from './vault-notes';
 
 interface FakeCache {
 	frontmatter?: Record<string, unknown>;
 	headings?: { heading: string; level: number }[];
 }
+
+/** The folder settings, with no Sleeping folder unless given. */
+const folders = (mainNotesFolder: string, sleepingFolder = '') => ({ mainNotesFolder, sleepingFolder });
 
 /** A fake app over a vault with a `Main` folder (holding a `Sub` folder) and `Other` at the root. */
 function setup() {
@@ -59,12 +62,12 @@ afterEach(() => {
 describe('collectMainNotes', () => {
 	it('reads nothing with no folder set', async () => {
 		const { app } = setup();
-		expect(await collectMainNotes(app, '')).toEqual([]);
+		expect(await collectMainNotes(app, folders(''))).toEqual([]);
 	});
 
 	it('is null when the folder does not exist', async () => {
 		const { app } = setup();
-		expect(await collectMainNotes(app, 'Missing')).toBeNull();
+		expect(await collectMainNotes(app, folders('Missing'))).toBeNull();
 	});
 
 	it('collects markdown files at any depth with their previous link and first heading', async () => {
@@ -77,7 +80,7 @@ describe('collectMainNotes', () => {
 			],
 		});
 		caches.set(files.b, {});
-		expect(await collectMainNotes(app, 'Main')).toEqual([
+		expect(await collectMainNotes(app, folders('Main'))).toEqual([
 			{ path: 'Main/1-A.md', basename: '1-A', previous: '[[1-Z]]', heading: { text: 'A', level: 2 } },
 			{ path: 'Main/Sub/1a-B.md', inSubfolder: true, basename: '1a-B', previous: undefined, heading: null },
 		]);
@@ -86,16 +89,33 @@ describe('collectMainNotes', () => {
 	it('walks the whole vault when the folder is the vault root', async () => {
 		const { app, files, caches } = setup();
 		for (const file of Object.values(files)) caches.set(file, {});
-		const notes = await collectMainNotes(app, '/');
+		const notes = await collectMainNotes(app, folders('/'));
 		expect(notes?.map((n) => n.path)).toEqual(['Main/1-A.md', 'Main/Sub/1a-B.md', 'Other/2-C.md']);
 		expect(notes?.every((n) => n.inSubfolder)).toBe(true);
 	});
 
+	it('leaves out sleeping notes, without waiting for them to be indexed', async () => {
+		const { app, files, caches, listenerCount } = setup();
+		caches.set(files.a, {});
+		caches.set(files.other, {});
+		const paths = async (main: string, sleeping: string) =>
+			(await collectMainNotes(app, folders(main, sleeping)))?.map((n) => n.path);
+		expect(await paths('Main', 'Main/Sub')).toEqual(['Main/1-A.md']);
+		expect(await paths('/', 'Main')).toEqual(['Other/2-C.md']);
+		expect(listenerCount()).toBe(0);
+	});
+
+	it('leaves nothing out when both folders are the same', async () => {
+		const { app, files, caches } = setup();
+		for (const file of Object.values(files)) caches.set(file, {});
+		const notes = await collectMainNotes(app, folders('Main', 'Main'));
+		expect(notes?.map((n) => n.path)).toEqual(['Main/1-A.md', 'Main/Sub/1a-B.md']);
+	});
 
 	it('waits until every note is indexed, not just the next batch', async () => {
 		const { app, files, caches, listenerCount, fire } = setup();
 		let notes: unknown = undefined;
-		const pending = collectMainNotes(app, 'Main').then((result) => (notes = result));
+		const pending = collectMainNotes(app, folders('Main')).then((result) => (notes = result));
 		await vi.advanceTimersByTimeAsync(0);
 		expect(notes).toBeUndefined();
 
@@ -118,7 +138,7 @@ describe('collectMainNotes', () => {
 		const { app, files, caches, deleted, listenerCount, fire } = setup();
 		caches.set(files.a, {});
 		let notes: unknown = undefined;
-		const pending = collectMainNotes(app, 'Main').then((result) => (notes = result));
+		const pending = collectMainNotes(app, folders('Main')).then((result) => (notes = result));
 		await vi.advanceTimersByTimeAsync(0);
 		expect(notes).toBeUndefined();
 
@@ -132,7 +152,7 @@ describe('collectMainNotes', () => {
 	it('lints with what it has if the cache does not index every note in time', async () => {
 		const { app, files, caches, listenerCount } = setup();
 		caches.set(files.a, {});
-		const pending = collectMainNotes(app, 'Main');
+		const pending = collectMainNotes(app, folders('Main'));
 		await vi.advanceTimersByTimeAsync(3000);
 		const notes = await pending;
 		expect(listenerCount()).toBe(0);
@@ -143,18 +163,10 @@ describe('collectMainNotes', () => {
 describe('mainNoteFiles', () => {
 	it('lists only markdown files at the top level of the folder', () => {
 		const { app } = setup();
-		expect(mainNoteFiles(app, 'Main')?.map((f) => f.path)).toEqual(['Main/1-A.md']);
-		expect(mainNoteFiles(app, '/')).toEqual([]);
-		expect(mainNoteFiles(app, 'Missing')).toBeNull();
-		expect(mainNoteFiles(app, '')).toEqual([]);
-	});
-});
-
-describe('isInMainNotesFolder', () => {
-	it('goes by the file path', () => {
-		const { files } = setup();
-		expect(isInMainNotesFolder(files.b as never, 'Main')).toBe(true);
-		expect(isInMainNotesFolder(files.other as never, 'Main')).toBe(false);
+		expect(mainNoteFiles(app, folders('Main'))?.map((f) => f.path)).toEqual(['Main/1-A.md']);
+		expect(mainNoteFiles(app, folders('/'))).toEqual([]);
+		expect(mainNoteFiles(app, folders('Missing'))).toBeNull();
+		expect(mainNoteFiles(app, folders(''))).toEqual([]);
 	});
 });
 
@@ -171,5 +183,20 @@ describe('mainNotesFolderProblem', () => {
 		const { app } = setup();
 		expect(mainNotesFolderProblem(app, 'Main')).toBeNull();
 		expect(mainNotesFolderProblem(app, '/')).toBeNull();
+	});
+});
+
+describe('sleepingFolderProblem', () => {
+	it.each([
+		['', 'Set the Sleeping folder in Compass settings first'],
+		['Gone', 'Sleeping folder not found: "Gone"'],
+		['Main', "The Sleeping folder can't be the main notes folder: change one in Compass settings"],
+		['/', null],
+	])('for %j is %j', (sleeping, problem) => {
+		expect(sleepingFolderProblem(setup().app, folders('Main', sleeping))).toBe(problem);
+	});
+
+	it('is null with no main notes folder set', () => {
+		expect(sleepingFolderProblem(setup().app, folders('', 'Main'))).toBeNull();
 	});
 });

@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS } from './settings-defaults';
 const store = { settingsChanged: vi.fn(), autoLintChanged: vi.fn() };
 vi.mock('./commands/lint', () => ({ registerLint: vi.fn(() => store) }));
 vi.mock('./create/new-note', () => ({ registerNoteCreation: vi.fn() }));
+vi.mock('./sleep/put-to-sleep', () => ({ registerPutToSleep: vi.fn() }));
 
 /** A loaded plugin over saved `data`, with a vault that can fire renames. */
 async function load(data: unknown = null) {
@@ -36,6 +37,7 @@ describe('loadSettings', () => {
 	it('keeps valid saved settings', async () => {
 		const saved = {
 			mainNotesFolder: 'Zettel/Main',
+			sleepingFolder: 'Zettel/Sleeping',
 			autoLint: false,
 			showInStatusBar: false,
 			titleHeading: 'required',
@@ -48,13 +50,15 @@ describe('loadSettings', () => {
 	it('repairs hand-edited or invalid values', async () => {
 		const { plugin } = await load({
 			mainNotesFolder: ' Main/ ',
+			sleepingFolder: ' Sleeping/ ',
 			autoLint: 'no',
 			showInStatusBar: 0,
 			titleHeading: 'always',
 			allowIdInHeading: 'yes',
 		});
-		expect(plugin.settings).toEqual({ ...DEFAULT_SETTINGS, mainNotesFolder: 'Main' });
+		expect(plugin.settings).toEqual({ ...DEFAULT_SETTINGS, mainNotesFolder: 'Main', sleepingFolder: 'Sleeping' });
 		expect((await load({ mainNotesFolder: 3 })).plugin.settings.mainNotesFolder).toBe('');
+		expect((await load({ sleepingFolder: null })).plugin.settings.sleepingFolder).toBe('');
 		expect((await load({ mainNotesFolder: ' / ' })).plugin.settings.mainNotesFolder).toBe('/');
 	});
 });
@@ -64,6 +68,13 @@ describe('setSetting', () => {
 		const { plugin, saved } = await load();
 		await plugin.setSetting('titleHeading', 'required');
 		expect(saved()).toMatchObject({ titleHeading: 'required' });
+		expect(store.settingsChanged).toHaveBeenCalledWith({ affectsResults: true });
+	});
+
+	it('saves the Sleeping folder and asks the store to re-lint', async () => {
+		const { plugin, saved } = await load();
+		await plugin.setSetting('sleepingFolder', 'Sleeping');
+		expect(saved()).toMatchObject({ sleepingFolder: 'Sleeping' });
 		expect(store.settingsChanged).toHaveBeenCalledWith({ affectsResults: true });
 	});
 

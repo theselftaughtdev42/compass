@@ -2,7 +2,7 @@
 import { LintIssue, lintMainNotes } from '../compass-rules/combined-lint';
 import { CompassNoteInput } from '../compass-rules/lint';
 import { LintOptions } from 'dotted-folgezettel';
-import { isFolderSet, isInMainNotesFolderPath } from '../utils/folder-path';
+import { isFolderSet, isLinted, NoteFolders } from '../utils/folder-path';
 
 /** How long an automatic re-lint waits after the last change. */
 export const AUTO_LINT_MS = 1000;
@@ -18,8 +18,7 @@ export interface LintRun {
 }
 
 /** The settings a lint reads, as they are now. */
-export interface LintSettings {
-	mainNotesFolder: string;
+export interface LintSettings extends NoteFolders {
 	/** The **Lint automatically** setting. */
 	autoLint: boolean;
 	options: LintOptions;
@@ -27,8 +26,8 @@ export interface LintSettings {
 
 /** What the store needs from the plugin. */
 export interface LintStoreDeps {
-	/** The main notes in `folder`, or null if the folder doesn't exist. */
-	collect(folder: string): Promise<CompassNoteInput[] | null>;
+	/** The notes to lint in the main notes folder, without sleeping notes, or null if the folder doesn't exist. */
+	collect(folders: NoteFolders): Promise<CompassNoteInput[] | null>;
 	settings(): LintSettings;
 }
 
@@ -86,7 +85,7 @@ export class LintStore {
 	async lint(): Promise<void> {
 		this.cancel();
 		const id = ++this.started;
-		const { mainNotesFolder: folder, options } = this.deps.settings();
+		const { mainNotesFolder: folder, sleepingFolder, options } = this.deps.settings();
 		if (!isFolderSet(folder)) {
 			// No folder set: read nothing and keep no run.
 			this.latestRun = null;
@@ -96,7 +95,7 @@ export class LintStore {
 			return;
 		}
 		const changesBefore = this.changes;
-		const notes = await this.deps.collect(folder);
+		const notes = await this.deps.collect({ mainNotesFolder: folder, sleepingFolder });
 		if (id !== this.started) return;
 		if (notes) {
 			const issues = lintMainNotes(notes, options);
@@ -118,10 +117,10 @@ export class LintStore {
 		if (this.autoLint) void this.lint();
 	}
 
-	/** Takes note of a changed file at each of `paths`; only notes in the main notes folder, at any depth, count. */
+	/** Takes note of a changed file at each of `paths`; only notes lint reads count, so not sleeping notes. */
 	mainNoteChanged(...paths: string[]): void {
-		const { mainNotesFolder } = this.deps.settings();
-		if (!paths.some((path) => isInMainNotesFolderPath(path, mainNotesFolder))) return;
+		const folders = this.deps.settings();
+		if (!paths.some((path) => isLinted(path, folders))) return;
 		// Stryker disable next-line UpdateOperator: `changes` is only compared for inequality, so counting down works the same.
 		this.changes++;
 		this.outOfDate();

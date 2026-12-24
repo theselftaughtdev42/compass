@@ -6,7 +6,6 @@ import {
 	branchOf,
 	DottedFolgezettelId,
 	formatId,
-	isStandalone,
 	MAX_ROOT,
 	nextOf,
 	parseId,
@@ -15,8 +14,7 @@ import { idFromBasename } from './lint';
 
 /**
  * A new note's ID and `previous`, the filename (without `.md`) of the note it follows in its sequence, or
- * why it can't be made. `previous` is null when the note follows no note: a new chain, or a note made from a
- * standalone note.
+ * why it can't be made. `previous` is null when the note follows no note: a new chain.
  */
 export type NewNotePlan = { ok: true; id: string; previous: string | null } | { ok: false; reason: string };
 
@@ -31,7 +29,7 @@ export function planNextNote(basename: string, existingIds: ReadonlySet<string>)
 	if (!next) return refuse(`${formatId(id)} has no next ID`);
 	const nextId = formatId(next);
 	if (existingIds.has(nextId)) return refuse(`${nextId} already exists`);
-	return { ok: true, id: nextId, previous: previousOf(id, basename) };
+	return { ok: true, id: nextId, previous: basename };
 }
 
 /**
@@ -46,18 +44,18 @@ export function planBranch(basename: string, existingIds: ReadonlySet<string>): 
 	if (next && !existingIds.has(formatId(next))) return refuse('No next note yet: add a next note instead');
 	for (let extra = 0; ; extra++) {
 		const branchId = formatId(branchOf(id, extra));
-		if (!existingIds.has(branchId)) return { ok: true, id: branchId, previous: previousOf(id, basename) };
+		if (!existingIds.has(branchId)) return { ok: true, id: branchId, previous: basename };
 	}
 }
 
 /**
- * The first note of a new chain: the highest root in use plus one, never filling a gap, and chain 0
- * doesn't count. Its predecessor is a bare root, so it follows no note. Refused once the highest
- * root is the largest one (R1).
+ * The first note of a new chain: the highest root in use plus one, never filling a gap, or chain 0
+ * if there are no chains yet. Its predecessor is a bare root, so it follows no note. Refused once the
+ * highest root is the largest one (R1).
  */
 export function planNewChain(existingIds: ReadonlySet<string>): NewNotePlan {
-	let highest = 0;
-	for (const text of existingIds) highest = Math.max(highest, parseId(text)?.root ?? 0);
+	let highest = -1;
+	for (const text of existingIds) highest = Math.max(highest, parseId(text)?.root ?? -1);
 	if (highest >= MAX_ROOT) return refuse(`${highest} is the largest root, so no chain can come after it`);
 	return { ok: true, id: `${highest + 1}a`, previous: null };
 }
@@ -102,11 +100,6 @@ export function newNoteHeading(title: string | null): string {
 function noteId(basename: string): DottedFolgezettelId | null {
 	const parsed = idFromBasename(basename);
 	return parsed.status === 'ok' ? parsed.id : null;
-}
-
-/** A standalone note has no place in a sequence, so a note made from one follows no note. */
-function previousOf(id: DottedFolgezettelId, basename: string): string | null {
-	return isStandalone(id) ? null : basename;
 }
 
 function refuse(reason: string): NewNotePlan {

@@ -22,6 +22,27 @@ async function renameFolder(page: Page, folder: string, name: string): Promise<v
 	await page.keyboard.press('Enter');
 }
 
+test.describe('with a Sleeping folder', () => {
+	test.use({
+		launch: {
+			vault: 'basic',
+			settings: { mainNotesFolder: 'main', sleepingFolder: 'Archive/Sleeping' },
+			files: { 'Archive/Sleeping/Idea.md': '# Idea\n' },
+		},
+	});
+
+	test('Renaming a folder above the Sleeping folder keeps the setting pointing at it', async ({ obsidian }) => {
+		const { page } = obsidian;
+		await renameFolder(page, 'Archive', 'Library');
+		await expect(page.locator('.nav-folder-title[data-path="Library"]')).toBeVisible();
+		const settings = await obsidian.openSettings('Compass');
+		await expect(settings.setting('Sleeping folder').locator('input')).toHaveValue('Library/Sleeping');
+		await expect(settings.setting('Main notes folder').locator('input')).toHaveValue('main');
+		await settings.screenshot('sleeping-folder-follows-rename');
+		await settings.close();
+	});
+});
+
 test('Renaming the main notes folder, or a folder above it, keeps the setting pointing at it', async ({
 	obsidian,
 }) => {
