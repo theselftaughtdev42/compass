@@ -3,7 +3,7 @@ import type CompassPlugin from '../main';
 import { idsOf, newNoteBasename, NewNotePlan, planBranch, planNewChain, planNextNote } from 'dotted-folgezettel';
 import { mainNoteFiles, mainNotesFolderProblem } from '../lint/vault-notes';
 import { MENU_SECTION } from '../utils/constants';
-import { isFolderSet, noteKind, VAULT_ROOT } from '../utils/folder-path';
+import { isFolderSet, noteKind, pathInFolder, VAULT_ROOT } from '../utils/folder-path';
 import { newNoteContent } from './new-note-content';
 import { TitleModal } from './title-modal';
 
@@ -110,12 +110,11 @@ async function createNote(plugin: CompassPlugin, plan: NewNotePlan & { ok: true 
 		new Notice(`${plan.id} already exists`);
 		return;
 	}
-	const folder = settings.mainNotesFolder === VAULT_ROOT ? '' : `${settings.mainNotesFolder}/`;
 	const heading = title !== '' && settings.titleHeading !== 'off' ? title : null;
 	let file: TFile;
 	try {
 		file = await app.vault.create(
-			`${folder}${newNoteBasename(plan.id, title)}.md`,
+			pathInFolder(settings.mainNotesFolder, `${newNoteBasename(plan.id, title)}.md`),
 			newNoteContent(plan.previous, heading),
 		);
 	} catch (error) {

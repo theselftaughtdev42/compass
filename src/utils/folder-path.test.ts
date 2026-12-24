@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areFoldersSame, isLinted, noteKind, NoteKind, renamedFolderPath } from './folder-path';
+import { areFoldersSame, isLinted, noteKind, NoteKind, pathInFolder, renamedFolderPath } from './folder-path';
 
 describe('renamedFolderPath', () => {
 	it.each([
@@ -14,6 +14,16 @@ describe('renamedFolderPath', () => {
 		['/', '/', 'Other', null],
 	])('%j after %j → %j is %j', (folder, oldPath, newPath, expected) => {
 		expect(renamedFolderPath(folder, oldPath, newPath)).toBe(expected);
+	});
+});
+
+describe('pathInFolder', () => {
+	it.each([
+		['Main', 'Main/3a.md'],
+		['Notes/Main', 'Notes/Main/3a.md'],
+		['/', '3a.md'],
+	])('in %j → %j', (folder, expected) => {
+		expect(pathInFolder(folder, '3a.md')).toBe(expected);
 	});
 });
 

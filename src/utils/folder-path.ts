@@ -60,6 +60,11 @@ function isInFolder(path: string, folder: string): boolean {
 	return isFolderSet(folder) && isNoteInFolder(path, standardFolder(folder));
 }
 
+/** The path of the file named `name` at the top level of `folder`, which must be set. */
+export function pathInFolder(folder: string, name: string): string {
+	return folder === VAULT_ROOT ? name : `${folder}/${name}`;
+}
+
 /** The folder as the standard's path checks take it: `''` for the vault root. */
 function standardFolder(folder: string): string {
 	return folder === VAULT_ROOT ? '' : folder;

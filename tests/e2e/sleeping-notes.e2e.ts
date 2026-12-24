@@ -148,6 +148,32 @@ test.describe('with a note of the same name in the Sleeping folder', () => {
 	});
 });
 
+test.describe('when Obsidian fails to update links', () => {
+	test.use({
+		launch: {
+			vault: 'basic',
+			settings: { mainNotesFolder: 'main', sleepingFolder: 'Sleeping' },
+			files: { 'Idea.md': IDEA, 'Links.md': 'See [[Idea]].\n', 'Sleeping/Old.md': '# Old\n' },
+		},
+	});
+
+	test('Put to sleep says the note moved', async ({ obsidian }) => {
+		const { page } = obsidian;
+		await page.evaluate(() => {
+			const { app } = window as unknown as ObsidianWindow;
+			if (app) app.fileManager.updateAllLinks = () => Promise.reject(new Error('disk full'));
+		});
+		await open(obsidian, 'Idea.md');
+		await obsidian.runCommand('Compass: Put to sleep');
+		await expect(
+			page.locator('.notice', { hasText: 'The note is asleep, but links to it may not be updated: disk full' }),
+		).toBeVisible();
+		await obsidian.screenshot('asleep-links-not-updated');
+		expect(existsSync(path.join(obsidian.vaultPath, 'Sleeping/Idea.md'))).toBe(true);
+		expect(existsSync(path.join(obsidian.vaultPath, 'Idea.md'))).toBe(false);
+	});
+});
+
 for (const [state, sleepingFolder, message] of [
 	['unset', '', 'Set the Sleeping folder in Compass settings first'],
 	['missing', 'Gone', 'Sleeping folder not found: "Gone"'],

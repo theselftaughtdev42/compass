@@ -2,7 +2,7 @@ import { Notice, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { sleepingFolderProblem } from '../lint/vault-notes';
 import { MENU_SECTION } from '../utils/constants';
-import { noteKind, VAULT_ROOT } from '../utils/folder-path';
+import { noteKind, pathInFolder } from '../utils/folder-path';
 
 const NAME = 'Put to sleep';
 const ICON = 'moon';
@@ -36,7 +36,7 @@ export function registerPutToSleep(plugin: CompassPlugin): void {
 
 /**
  * Moves `note` to the top level of the Sleeping folder, its name and content unchanged. If it can't, it says why
- * in a notice and leaves the note where it was.
+ * in a notice and leaves the note where it was. If only updating links fails, it says that instead.
  */
 export async function putToSleep(plugin: CompassPlugin, note: TFile): Promise<void> {
 	const { app, settings } = plugin;
@@ -45,8 +45,7 @@ export async function putToSleep(plugin: CompassPlugin, note: TFile): Promise<vo
 		new Notice(problem);
 		return;
 	}
-	const folder = settings.sleepingFolder === VAULT_ROOT ? '' : `${settings.sleepingFolder}/`;
-	const path = `${folder}${note.name}`;
+	const path = pathInFolder(settings.sleepingFolder, note.name);
 	if (app.vault.getAbstractFileByPath(path)) {
 		new Notice(`The Sleeping folder already has a note named "${note.basename}"`);
 		return;
@@ -55,7 +54,9 @@ export async function putToSleep(plugin: CompassPlugin, note: TFile): Promise<vo
 		// Not `vault.rename`: the file manager also updates links to the note, as the user has set in Obsidian.
 		await app.fileManager.renameFile(note, path);
 	} catch (error) {
-		new Notice(`Couldn't put the note to sleep: ${error instanceof Error ? error.message : String(error)}`);
+		// Obsidian moves the note before it updates links, so the note may have moved even though this failed.
+		const failure = note.path === path ? 'The note is asleep, but links to it may not be updated' : "Couldn't put the note to sleep";
+		new Notice(`${failure}: ${error instanceof Error ? error.message : String(error)}`);
 	}
 }
 
