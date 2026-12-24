@@ -15,6 +15,14 @@ export interface LintRun {
 	mainNotesFolder: string;
 }
 
+/**
+ * How far the latest run can be trusted:
+ * - `pending`: no lint yet covers every change that can affect the results;
+ * - `clean` or `has-issues`: the run is up to date;
+ * - `no-usable-folder`: the main notes folder isn't set or is missing.
+ */
+export type LintState = 'pending' | 'clean' | 'has-issues' | 'no-usable-folder';
+
 /** The settings a lint reads, as they are now. */
 export interface LintSettings extends NoteFolders {
 	options: LintOptions;
@@ -38,6 +46,8 @@ export class LintStore {
 	private started = 0;
 	/** Counts changes that make results out of date, so a lint in flight when one happens is followed up. */
 	private changes = 0;
+	/** The value of {@link changes} when the last lint to finish started, or null before one has. */
+	private covered: number | null = null;
 	private timer: number | null = null;
 	private disposed = false;
 	private readonly listeners = new Set<() => void>();
@@ -47,6 +57,13 @@ export class LintStore {
 	/** The latest run, or null before the first and while the main notes folder is missing. */
 	get run(): LintRun | null {
 		return this.latestRun;
+	}
+
+	/** Whether the results can be used. Until a lint catches up, {@link run} still holds the last one. */
+	get state(): LintState {
+		if (this.covered !== this.changes) return 'pending';
+		if (!this.latestRun) return 'no-usable-folder';
+		return this.latestRun.issues.length === 0 ? 'clean' : 'has-issues';
 	}
 
 	/** Whether a main notes folder is set. Until it is, the store lints nothing. */
@@ -77,9 +94,11 @@ export class LintStore {
 	pathsChanged(...paths: string[]): void {
 		const folders = this.deps.settings();
 		if (!paths.some((path) => affectsLint(path, folders))) return;
+		const wasPending = this.state === 'pending';
 		// Stryker disable next-line UpdateOperator: `changes` is only compared for inequality, so counting down works the same.
 		this.changes++;
 		this.relint();
+		if (!wasPending) this.emit();
 	}
 
 	/**
@@ -112,6 +131,7 @@ export class LintStore {
 			// No folder set: read nothing and keep no run.
 			this.latestRun = null;
 			this.missing = null;
+			this.covered = this.changes;
 			this.emit();
 			return;
 		}
@@ -127,6 +147,7 @@ export class LintStore {
 			this.latestRun = null;
 			this.missing = folder;
 		}
+		this.covered = changesBefore;
 		this.emit();
 		// A change landed while the lint was in flight, so the lint may have missed it.
 		if (this.changes !== changesBefore) this.relint();

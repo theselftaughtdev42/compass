@@ -342,4 +342,94 @@ describe('LintStore', () => {
 		expect(collect).toHaveBeenCalledTimes(1);
 		expect(changes).not.toHaveBeenCalled();
 	});
+
+	describe('state', () => {
+		it('is pending until the first lint finishes, then clean', async () => {
+			const { store, held, holdCollects, ready } = setup();
+			expect(store.state).toBe('pending');
+			holdCollects(true);
+			await ready();
+			expect(store.state).toBe('pending');
+			held[0]?.();
+			await settle();
+			expect(store.state).toBe('clean');
+		});
+
+		it('says the notes have issues', async () => {
+			const { store, vault, ready } = setup();
+			vault.notes = [note('1-One'), note('1-Again')];
+			await ready();
+			expect(store.state).toBe('has-issues');
+		});
+
+		it.each([
+			['a main note', 'Zettel/Main/1-One.md'],
+			['a note in a subfolder', 'Zettel/Main/Sub/Idea.md'],
+			['the main notes folder', 'Zettel/Main'],
+			['a folder above it', 'Zettel'],
+		])('is pending from a change to %s until the re-lint finishes, and tells listeners', async (_, path) => {
+			const { store, changes, ready } = setup({ mainNotesFolder: 'Zettel/Main' });
+			await ready();
+			changes.mockClear();
+			store.pathsChanged(path);
+			expect(store.state).toBe('pending');
+			expect(changes).toHaveBeenCalledTimes(1);
+			await afterDebounce();
+			expect(store.state).toBe('clean');
+			expect(changes).toHaveBeenCalledTimes(2);
+		});
+
+		it('tells listeners it is pending once for a burst of changes', async () => {
+			const { store, changes, ready } = setup();
+			await ready();
+			changes.mockClear();
+			store.pathsChanged('Main/1-One.md');
+			store.pathsChanged('Main/2-Two.md');
+			expect(changes).toHaveBeenCalledTimes(1);
+		});
+
+		it('is pending from a setting change the lint reads until the re-lint finishes', async () => {
+			const { store, ready } = setup();
+			await ready();
+			const seen: string[] = [];
+			store.onChange(() => seen.push(store.state));
+			store.settingsChanged();
+			await afterDebounce();
+			expect(seen).toEqual(['pending', 'clean']);
+		});
+
+		it('stays pending after a change during a lint until the follow-up lint finishes', async () => {
+			const { store, held, holdCollects, ready } = setup();
+			holdCollects(true);
+			await ready();
+			store.pathsChanged('Main/1-One.md');
+			held[0]?.();
+			await settle();
+			expect(store.run).not.toBeNull();
+			expect(store.state).toBe('pending');
+			await afterDebounce();
+			held[1]?.();
+			await settle();
+			expect(store.state).toBe('clean');
+		});
+
+		it("isn't made pending by changing a sleeping note or a setting the lint doesn't read", async () => {
+			const { store, ready } = setup({ sleepingFolder: 'Main/Sleeping' });
+			await ready();
+			store.pathsChanged('Main/Sleeping/Idea.md');
+			store.settingsChanged({ affectsResults: false });
+			expect(store.state).toBe('clean');
+		});
+
+		it.each([
+			['set', { mainNotesFolder: '' }, true],
+			['there', {}, false],
+		])("says there is no usable folder when the main notes folder isn't %s", async (_, overrides, folderExists) => {
+			const { store, vault, ready } = setup(overrides);
+			vault.folderExists = folderExists;
+			await ready();
+			expect(store.state).toBe('no-usable-folder');
+		});
+	});
 });
+

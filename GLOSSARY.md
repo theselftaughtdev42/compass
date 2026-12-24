@@ -46,7 +46,7 @@ _Avoid_: File, place (as a verb), promote
 One lint of the whole main notes folder: its main notes and their lint issues. With no main notes folder set, the store lints nothing and keeps no run. A lint run that finds the main notes folder missing leaves no run, so no lint issues are reported for a folder that isn't there.
 
 **Lint store**:
-The plugin's one holder of lint state: the latest lint run and a missing main notes folder. It alone decides when to lint: once Obsidian has started, then after changes to main notes, their folder or settings. With no main notes folder set it lints nothing and holds no run. Every lint surface, such as the Compass panel, shows what it holds rather than linting itself.
+The plugin's one holder of lint state: the latest lint run, a missing main notes folder, and whether results are pending, clean, have issues or have no usable folder. It alone decides when to lint: once Obsidian has started, then after changes to main notes, their folder or settings. With no main notes folder set it lints nothing and holds no run. Every lint surface, such as the Compass panel, shows what it holds rather than linting itself.
 
 ## Lint issues
 
