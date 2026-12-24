@@ -9,6 +9,24 @@ This glossary holds Compass's own terms. The standard's terms (main note, Dotted
 **Previous link**:
 A link in a main note's `previous` property pointing to its predecessor, kept so Obsidian's graph shows sequences. It mirrors the ID and never overrides it. A standalone note's previous link is left unchecked until the note moves into a chain (C1).
 
+## Similar notes and places
+
+**Similar note**:
+A main note whose meaning is close to a given note's, as measured by Compass, whether or not they share words, links or tags. The given note can be any note in the vault except one already in a chain. Similarity is not a relationship: only the user decides that two notes are related, by linking them or putting them in the same chain.
+_Avoid_: Related note, match, neighbour
+
+**Similarity**:
+How close two notes are in meaning, shown to the user as strong or weak.
+_Avoid_: Closeness, relatedness
+
+**Place**:
+A position in the main notes a note could take: the next note after a last note, a branch, the start of a new chain, or the next free ID in chain 0.
+_Avoid_: Location, slot
+
+**Establish**:
+To turn an existing note into a main note at a place the user picked: it gets the place's ID and previous link, and moves into the main notes folder. A standalone note is established again when it moves into a chain. Making a note that didn't exist before is creating, not establishing.
+_Avoid_: File, place (as a verb), promote
+
 ## Linting
 
 **Lint run**:
