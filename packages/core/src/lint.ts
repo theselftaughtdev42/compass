@@ -8,7 +8,6 @@ import {
 	DottedFolgezettelId,
 	formatId,
 	isBareRoot,
-	isStandalone,
 	parseId,
 	predecessorOf,
 	requiredEarlierBranchOf,
@@ -162,19 +161,16 @@ export function lintNotes(
 			issues.push(issue('duplicate-id', note.path, { sharedWith }));
 		}
 
-		// A standalone note has no place in a sequence, so N3 and N4 don't apply.
-		if (!isStandalone(id)) {
-			const predecessor = predecessorOf(id);
-			const predecessorKey = predecessor ? formatId(predecessor) : null;
-			if (predecessor && predecessorKey && !byId.has(predecessorKey) && !isBareRoot(predecessor)) {
-				issues.push(issue('orphan', note.path, { predecessorId: predecessorKey }));
-			}
+		const predecessor = predecessorOf(id);
+		const predecessorKey = predecessor ? formatId(predecessor) : null;
+		if (predecessor && predecessorKey && !byId.has(predecessorKey) && !isBareRoot(predecessor)) {
+			issues.push(issue('orphan', note.path, { predecessorId: predecessorKey }));
+		}
 
-			const earlierBranch = requiredEarlierBranchOf(id);
-			const earlierBranchKey = earlierBranch ? formatId(earlierBranch) : null;
-			if (earlierBranchKey !== null && !byId.has(earlierBranchKey)) {
-				issues.push(issue('skipped-branch', note.path, { requiredBranchId: earlierBranchKey }));
-			}
+		const earlierBranch = requiredEarlierBranchOf(id);
+		const earlierBranchKey = earlierBranch ? formatId(earlierBranch) : null;
+		if (earlierBranchKey !== null && !byId.has(earlierBranchKey)) {
+			issues.push(issue('skipped-branch', note.path, { requiredBranchId: earlierBranchKey }));
 		}
 
 		if (!headingMatchesTitle(note.heading, note.basename, options)) {

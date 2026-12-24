@@ -14,7 +14,7 @@ export interface Segment {
 }
 
 export interface DottedFolgezettelId {
-	/** Chain number; `0` is the catch-all chain. */
+	/** Chain number; `0` is allowed. */
 	root: number;
 	/** Segments after the root, alternating letter → number → letter. */
 	segments: Segment[];
@@ -72,11 +72,6 @@ export function formatId(id: DottedFolgezettelId): string {
 
 export function isBareRoot(id: DottedFolgezettelId): boolean {
 	return id.segments.length === 0;
-}
-
-/** A note in chain 0, which has no wider context yet and no place in a sequence. */
-export function isStandalone(id: DottedFolgezettelId): boolean {
-	return id.root === 0;
 }
 
 /**

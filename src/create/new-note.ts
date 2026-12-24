@@ -2,7 +2,8 @@ import { MarkdownView, Menu, Notice, TAbstractFile, TFile, TFolder } from 'obsid
 import type CompassPlugin from '../main';
 import { idsOf, newNoteBasename, NewNotePlan, planBranch, planNewChain, planNextNote } from 'dotted-folgezettel';
 import { mainNoteFiles, mainNotesFolderProblem } from '../lint/vault-notes';
-import { isFolderSet, isMainNotePath, VAULT_ROOT } from '../utils/folder-path';
+import { MENU_SECTION } from '../utils/constants';
+import { isFolderSet, noteKind, pathInFolder, VAULT_ROOT } from '../utils/folder-path';
 import { newNoteContent } from './new-note-content';
 import { TitleModal } from './title-modal';
 
@@ -11,9 +12,6 @@ type NewNoteCommand = { id: string; name: string; icon: string } & (
 	| { onNote: true; plan: (note: TFile, existingIds: ReadonlySet<string>) => NewNotePlan }
 	| { onNote: false; plan: (existingIds: ReadonlySet<string>) => NewNotePlan }
 );
-
-/** The file menu section holding Compass's items, kept apart from the others by separators. */
-const MENU_SECTION = 'compass';
 
 const COMMANDS: NewNoteCommand[] = [
 	{
@@ -51,7 +49,7 @@ export function registerNoteCreation(plugin: CompassPlugin): void {
 /** A main note gets all three items; the main notes folder gets New chain. Nothing else gets any. */
 function addMenuItems(plugin: CompassPlugin, menu: Menu, file: TAbstractFile): void {
 	const folder = plugin.settings.mainNotesFolder;
-	const note = file instanceof TFile && isMainNotePath(file.path, folder) ? file : null;
+	const note = file instanceof TFile && noteKind(file.path, plugin.settings) === 'main' ? file : null;
 	const isFolder = file instanceof TFolder && isMainNotesFolder(file, folder);
 	if (!note && !isFolder) return;
 	const ids = existingIds(plugin);
@@ -75,8 +73,7 @@ function addMenuItems(plugin: CompassPlugin, menu: Menu, file: TAbstractFile): v
 }
 
 function runFromPalette(plugin: CompassPlugin, command: NewNoteCommand): void {
-	const folder = plugin.settings.mainNotesFolder;
-	const problem = mainNotesFolderProblem(plugin.app, folder);
+	const problem = mainNotesFolderProblem(plugin.app, plugin.settings.mainNotesFolder);
 	if (problem) {
 		new Notice(problem);
 		return;
@@ -89,7 +86,7 @@ function runFromPalette(plugin: CompassPlugin, command: NewNoteCommand): void {
 			new Notice('Open a main note first');
 			return;
 		}
-		if (!isMainNotePath(note.path, folder)) {
+		if (noteKind(note.path, plugin.settings) !== 'main') {
 			new Notice(`"${note.basename}" isn't a main note`);
 			return;
 		}
@@ -113,12 +110,11 @@ async function createNote(plugin: CompassPlugin, plan: NewNotePlan & { ok: true 
 		new Notice(`${plan.id} already exists`);
 		return;
 	}
-	const folder = settings.mainNotesFolder === VAULT_ROOT ? '' : `${settings.mainNotesFolder}/`;
 	const heading = title !== '' && settings.titleHeading !== 'off' ? title : null;
 	let file: TFile;
 	try {
 		file = await app.vault.create(
-			`${folder}${newNoteBasename(plan.id, title)}.md`,
+			pathInFolder(settings.mainNotesFolder, `${newNoteBasename(plan.id, title)}.md`),
 			newNoteContent(plan.previous, heading),
 		);
 	} catch (error) {
@@ -137,7 +133,7 @@ async function createNote(plugin: CompassPlugin, plan: NewNotePlan & { ok: true 
 
 /** The IDs of every main note, as written. */
 function existingIds(plugin: CompassPlugin): Set<string> {
-	const files = mainNoteFiles(plugin.app, plugin.settings.mainNotesFolder) ?? [];
+	const files = mainNoteFiles(plugin.app, plugin.settings) ?? [];
 	return idsOf(files.map((file) => file.basename));
 }
 

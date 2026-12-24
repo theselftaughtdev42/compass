@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
+import { NoteFolders } from '../utils/folder-path';
 import { AUTO_LINT_MS, LintSettings, LintStore } from './lint-store';
 
 function note(basename: string): CompassNoteInput {
@@ -11,6 +12,7 @@ function note(basename: string): CompassNoteInput {
 function setup(overrides: Partial<LintSettings> = {}) {
 	const settings: LintSettings = {
 		mainNotesFolder: 'Main',
+		sleepingFolder: '',
 		autoLint: true,
 		options: DEFAULT_LINT_OPTIONS,
 		...overrides,
@@ -19,7 +21,7 @@ function setup(overrides: Partial<LintSettings> = {}) {
 	/** Pending collects, when `hold` is set: resolve one to finish its lint. */
 	const held: (() => void)[] = [];
 	let hold = false;
-	const collect = vi.fn(async (folder: string) => {
+	const collect = vi.fn(async ({ mainNotesFolder: folder }: NoteFolders) => {
 		const result = vault.folderExists && folder === settings.mainNotesFolder ? [...vault.notes] : null;
 		if (hold) await new Promise<void>((resolve) => held.push(resolve));
 		return result;
@@ -199,6 +201,27 @@ describe('LintStore', () => {
 			expect(collect).toHaveBeenCalledTimes(1);
 		});
 
+		it('ignores changes to sleeping notes, even inside the main notes folder', async () => {
+			const { store, collect } = setup({ sleepingFolder: 'Main/Sleeping' });
+			await store.lint();
+			store.mainNoteChanged('Main/Sleeping/Idea.md');
+			store.mainNoteChanged('Main/Sleeping/Sub/Idea.md', 'Main/Sleeping/Idea.md');
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(1);
+			expect(collect).toHaveBeenCalledWith({ mainNotesFolder: 'Main', sleepingFolder: 'Main/Sleeping' });
+		});
+
+		it.each([
+			['into', 'Main/Sleeping/Idea.md', 'Main/Inbox/Idea.md'],
+			['out of', 'Main/1-One.md', 'Main/Sleeping/Idea.md'],
+		])('counts a move %s the Sleeping folder', async (_, path, oldPath) => {
+			const { store, collect } = setup({ sleepingFolder: 'Main/Sleeping' });
+			await store.lint();
+			store.mainNoteChanged(path, oldPath);
+			await afterDebounce();
+			expect(collect).toHaveBeenCalledTimes(2);
+		});
+
 		it('counts a rename into or out of the main notes folder', async () => {
 			const { store, collect } = setup();
 			await store.lint();
@@ -283,6 +306,13 @@ describe('LintStore', () => {
 			expect(changes).toHaveBeenCalledTimes(2);
 			await afterDebounce();
 			expect(collect).toHaveBeenCalledTimes(1);
+		});
+
+		it("doesn't mark the run stale after a sleeping note changes", async () => {
+			const { store } = setup({ autoLint: false, sleepingFolder: 'Main/Sleeping' });
+			await store.lint();
+			store.mainNoteChanged('Main/Sleeping/Idea.md');
+			expect(store.stale).toBe(false);
 		});
 
 		it('clears the stale flag on the next lint', async () => {

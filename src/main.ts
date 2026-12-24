@@ -6,10 +6,11 @@ import {
 	CompassSettings,
 	CompassSettingTab,
 	DEFAULT_SETTINGS,
-	followMainNotesFolderRenames,
+	followFolderRenames,
 	normalizeFolderPath,
 } from './settings';
 import { lintOptionsFrom } from './settings-defaults';
+import { registerPutToSleep } from './sleep/put-to-sleep';
 
 export default class CompassPlugin extends Plugin {
 	settings!: CompassSettings;
@@ -20,7 +21,8 @@ export default class CompassPlugin extends Plugin {
 		this.addSettingTab(new CompassSettingTab(this.app, this));
 		this.lintStore = registerLint(this);
 		registerNoteCreation(this);
-		followMainNotesFolderRenames(this);
+		registerPutToSleep(this);
+		followFolderRenames(this);
 	}
 
 	onunload() {}
@@ -32,9 +34,10 @@ export default class CompassPlugin extends Plugin {
 			(await this.loadData()) as Partial<CompassSettings>,
 		);
 		// data.json may be edited by hand, e.g. with a trailing slash.
-		const folder: unknown = this.settings.mainNotesFolder;
-		this.settings.mainNotesFolder =
-			typeof folder === 'string' ? normalizeFolderPath(folder) : DEFAULT_SETTINGS.mainNotesFolder;
+		for (const key of ['mainNotesFolder', 'sleepingFolder'] as const) {
+			const folder: unknown = this.settings[key];
+			this.settings[key] = typeof folder === 'string' ? normalizeFolderPath(folder) : DEFAULT_SETTINGS[key];
+		}
 		this.settings.autoLint = this.settings.autoLint !== false;
 		this.settings.showInStatusBar = this.settings.showInStatusBar !== false;
 		Object.assign(this.settings, lintOptionsFrom(this.settings));

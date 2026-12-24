@@ -20,6 +20,7 @@ const NOTES = [note('1-A'), note('1a-B'), note('Readme')];
 async function setup({ settings = {}, notes = NOTES, active = null as string | null, lint = true } = {}) {
 	const lintSettings: LintSettings = {
 		mainNotesFolder: 'Main',
+		sleepingFolder: '',
 		autoLint: true,
 		options: DEFAULT_LINT_OPTIONS,
 		...settings,
@@ -27,7 +28,7 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	const vaultNotes = [...notes];
 	const files = new Set([...notes.map((n) => n.path), 'Other/Doc.md']);
 	const store = new LintStore({
-		collect: async (folder) => (folder === 'Main' ? [...vaultNotes] : null),
+		collect: async ({ mainNotesFolder }) => (mainNotesFolder === 'Main' ? [...vaultNotes] : null),
 		settings: () => lintSettings,
 	});
 	const handlers = new Map<string, (...args: unknown[]) => void>();

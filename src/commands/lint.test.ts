@@ -181,7 +181,7 @@ describe('registerLint', () => {
 		expect(addStatusBarItem).toHaveBeenCalledTimes(1);
 	});
 
-	it('makes panels over the store that count only markdown files in the main notes folder as main notes', () => {
+	it('makes panels over the store that count only markdown files directly in the main notes folder as main notes', () => {
 		const { plugin, store } = registerSetup();
 		const make = vi.mocked(plugin.registerView).mock.calls[0]?.[1] as (leaf: unknown) => { args: unknown[] };
 		const leaf = {};
@@ -189,7 +189,7 @@ describe('registerLint', () => {
 		expect(viewLeaf).toBe(leaf);
 		expect(viewStore).toBe(store);
 		expect(isMainNote(new TFile('Main/1-A.md'))).toBe(true);
-		expect(isMainNote(new TFile('Main/Sub/1a-B.md'))).toBe(true);
+		expect(isMainNote(new TFile('Main/Sub/1a-B.md'))).toBe(false);
 		expect(isMainNote(new TFile('Main/pic.png'))).toBe(false);
 		expect(isMainNote(new TFile('Other/2-C.md'))).toBe(false);
 		plugin.settings.mainNotesFolder = 'Other';

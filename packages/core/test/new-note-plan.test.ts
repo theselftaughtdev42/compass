@@ -34,8 +34,8 @@ describe('planNextNote', () => {
 		});
 	});
 
-	it('gives a note in chain 0 no previous link', () => {
-		expect(planNextNote('0a-Loose', ids('0a'))).toEqual({ ok: true, id: '0b', previous: null });
+	it('links a next note in chain 0 back like any other', () => {
+		expect(planNextNote('0a-Title', ids('0a'))).toEqual({ ok: true, id: '0b', previous: '0a-Title' });
 	});
 });
 
@@ -70,8 +70,8 @@ describe('planBranch', () => {
 		});
 	});
 
-	it('gives a note in chain 0 no previous link', () => {
-		expect(planBranch('0a', ids('0a', '0b'))).toEqual({ ok: true, id: '0a1', previous: null });
+	it('links a branch in chain 0 back like any other', () => {
+		expect(planBranch('0a', ids('0a', '0b'))).toEqual({ ok: true, id: '0a1', previous: '0a' });
 	});
 });
 
@@ -80,9 +80,13 @@ describe('planNewChain', () => {
 		expect(planNewChain(ids('1a', '4', '2b.1'))).toEqual({ ok: true, id: '5a', previous: null });
 	});
 
+	it('starts chain 0 when there are no chains', () => {
+		expect(planNewChain(ids())).toEqual({ ok: true, id: '0a', previous: null });
+	});
+
 	it('starts chain 1 when only chain 0 is in use', () => {
 		expect(planNewChain(ids('0a', '0b'))).toMatchObject({ id: '1a' });
-		expect(planNewChain(ids())).toMatchObject({ id: '1a' });
+		expect(planNewChain(ids('0'))).toMatchObject({ id: '1a' });
 	});
 
 	it('goes up to the largest root', () => {

@@ -10,6 +10,7 @@ views {
   style compass.compass-panel { color amber; icon bootstrap:layout-sidebar-reverse; shape browser }
   style compass.status-bar { color amber; icon bootstrap:info-square }
   style compass.note-creation { color sky; icon bootstrap:file-earmark-plus }
+  style compass.put-to-sleep { color sky; icon bootstrap:moon }
   style dotted-folgezettel { color slate; icon bootstrap:rulers }
 
   view index {
@@ -39,11 +40,11 @@ views {
       border dashed
       include compass.compass-panel, compass.status-bar
     }
-    group 'Create' {
+    group 'Create and move' {
       color sky
       opacity 10%
       border dashed
-      include compass.note-creation
+      include compass.note-creation, compass.put-to-sleep
     }
     group 'Lint' {
       color green
@@ -58,6 +59,7 @@ views {
     include compass.settings -> compass.plugin with { title ''; line dotted; color muted }
     include compass.status-bar -> compass.plugin with { line dotted; color muted }
     include compass.note-creation -> compass.plugin with { line dotted; color muted }
+    include compass.put-to-sleep -> compass.plugin with { line dotted; color muted }
 
     // The standard sits outside Compass, which depends on it.
     include dotted-folgezettel
@@ -81,10 +83,10 @@ views {
       when 'main note event' {
         obsidian -> compass.plugin 'reports a file created, deleted, renamed or re-indexed'
         compass.plugin -> compass.lint-store 'reports the changed paths'
-        compass.lint-store -> compass.vault-notes 'checks which changed files are main notes using'
+        compass.lint-store -> compass.vault-notes 'checks which changed files lint reads using'
       }
-      when 'main notes folder renamed' {
-        obsidian -> compass.settings 'reports the main notes folder renamed'
+      when 'main notes folder or Sleeping folder renamed' {
+        obsidian -> compass.settings 'reports the folder renamed'
         compass.settings -> compass.plugin 'saves the new folder through'
         compass.plugin -> compass.lint-store 'reports the setting change'
       }

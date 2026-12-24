@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from './main';
-import { CompassSettingTab, DEFAULT_SETTINGS, followMainNotesFolderRenames, normalizeFolderPath } from './settings';
+import { CompassSettingTab, DEFAULT_SETTINGS, followFolderRenames, normalizeFolderPath } from './settings';
 import { Platform, TFile, TFolder } from './tests/support/obsidian';
 
 function fakePlugin(settings = {}) {
@@ -31,10 +31,10 @@ describe('normalizeFolderPath', () => {
 	});
 });
 
-describe('followMainNotesFolderRenames', () => {
+describe('followFolderRenames', () => {
 	it('follows a rename of the folder or a folder above it, and saves', () => {
 		const { plugin, asPlugin, rename } = fakePlugin({ mainNotesFolder: 'Zettel/Main' });
-		followMainNotesFolderRenames(asPlugin);
+		followFolderRenames(asPlugin);
 		expect(plugin.registerEvent).toHaveBeenCalledTimes(1);
 		rename(new TFolder('Notes'), 'Zettel');
 		expect(plugin.settings.mainNotesFolder).toBe('Notes/Main');
@@ -43,9 +43,20 @@ describe('followMainNotesFolderRenames', () => {
 		expect(plugin.saveSettings).toHaveBeenCalledTimes(2);
 	});
 
+	it('follows the Sleeping folder, and saves once when a rename moves both folders', () => {
+		const { plugin, asPlugin, rename } = fakePlugin({ mainNotesFolder: 'Zettel/Main', sleepingFolder: 'Zettel/Sleeping' });
+		followFolderRenames(asPlugin);
+		rename(new TFolder('Zettel/Resting'), 'Zettel/Sleeping');
+		expect(plugin.settings).toMatchObject({ mainNotesFolder: 'Zettel/Main', sleepingFolder: 'Zettel/Resting' });
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+		rename(new TFolder('Notes'), 'Zettel');
+		expect(plugin.settings).toMatchObject({ mainNotesFolder: 'Notes/Main', sleepingFolder: 'Notes/Resting' });
+		expect(plugin.saveSettings).toHaveBeenCalledTimes(2);
+	});
+
 	it('ignores files and unrelated folders', () => {
 		const { plugin, asPlugin, rename } = fakePlugin({ mainNotesFolder: 'Main' });
-		followMainNotesFolderRenames(asPlugin);
+		followFolderRenames(asPlugin);
 		rename(new TFile('Other.md'), 'Main');
 		rename(new TFolder('Elsewhere'), 'Archive');
 		expect(plugin.settings.mainNotesFolder).toBe('Main');
@@ -63,7 +74,9 @@ describe('CompassSettingTab', () => {
 		const settingTab = new CompassSettingTab({} as never, asPlugin);
 		const refresh = vi.spyOn(settingTab, 'refreshDomState');
 		const items = () => settingTab.getSettingDefinitions().flatMap((group) => ('items' in group ? group.items : []));
-		const item = (name: string) => items().find((i) => i && 'name' in i && i.name === name) as { visible?: () => boolean } | undefined;
+		const item = (name: string) => items().find((i) => i && 'name' in i && i.name === name) as
+				| { visible?: () => boolean; control?: { validate?: (value: string) => string | undefined } }
+				| undefined;
 		return { plugin, settingTab, refresh, items, item };
 	}
 
@@ -89,11 +102,26 @@ describe('CompassSettingTab', () => {
 		const { plugin, settingTab, refresh } = tab();
 		await settingTab.setControlValue('mainNotesFolder', ' Main/ ');
 		expect(plugin.setSetting).toHaveBeenLastCalledWith('mainNotesFolder', 'Main');
+		await settingTab.setControlValue('sleepingFolder', ' Sleeping/ ');
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('sleepingFolder', 'Sleeping');
 		await settingTab.setControlValue('titleHeading', 'required');
 		expect(plugin.setSetting).toHaveBeenLastCalledWith('titleHeading', 'required');
 		await settingTab.setControlValue('autoLint', false);
 		expect(plugin.setSetting).toHaveBeenLastCalledWith('autoLint', false);
-		expect(refresh).toHaveBeenCalledTimes(3);
+		expect(refresh).toHaveBeenCalledTimes(4);
+	});
+
+	it('refuses the same folder for both folder settings, whichever is set first', () => {
+		const { plugin, item } = tab({ mainNotesFolder: 'Main' });
+		const validate = (name: string, value: string) => item(name)?.control?.validate?.(value);
+		expect(validate('Sleeping folder', ' Main/ ')).toContain('This is the main notes folder');
+		expect(validate('Sleeping folder', 'Main/Sleeping')).toBeUndefined();
+		expect(validate('Sleeping folder', '')).toBeUndefined();
+		Object.assign(plugin.settings, { mainNotesFolder: '', sleepingFolder: 'Sleeping' });
+		expect(validate('Main notes folder', 'Sleeping')).toContain('This is the Sleeping folder');
+		expect(validate('Main notes folder', '/')).toBeUndefined();
+		plugin.settings.sleepingFolder = '';
+		expect(validate('Main notes folder', '')).toBeUndefined();
 	});
 
 	it('ignores an unknown key or a value of the wrong type', async () => {

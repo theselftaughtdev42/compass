@@ -4,7 +4,7 @@
  * Runs after the standard's lint over the same notes, using its ID helpers (package dotted-folgezettel).
  */
 
-import { formatId, idFromBasename, isBareRoot, isStandalone, MainNoteInput, predecessorOf } from 'dotted-folgezettel';
+import { formatId, idFromBasename, isBareRoot, MainNoteInput, predecessorOf } from 'dotted-folgezettel';
 
 export type CompassLintIssueKind = 'missing-previous-link' | 'previous-link-mismatch';
 
@@ -24,8 +24,8 @@ export const COMPASS_LINT_RULE_IDS: Record<CompassLintIssueKind, CompassLintRule
 
 /** One-line summary of each Compass rule, for the rule ID badge tooltip. */
 export const COMPASS_LINT_RULE_SUMMARIES: Record<CompassLintRuleId, string> = {
-	C2: 'Every note with a predecessor, outside chain 0, has a previous link.',
-	C3: "A note's previous link points to its predecessor, except in chain 0.",
+	C2: 'Every note with a predecessor has a previous link.',
+	C3: "A note's previous link points to its predecessor.",
 };
 
 /** A main note as Compass lints it: the core input plus its `previous` property. */
@@ -104,9 +104,9 @@ function linkTarget(value: unknown): string | null {
 }
 
 /**
- * Checks every main note's previous link against its predecessor (C2, C3). A note in a subfolder,
- * a note with a missing or malformed ID and a standalone note get no issues; a note in a subfolder
- * is never a predecessor or a link target.
+ * Checks every main note's previous link against its predecessor (C2, C3). A note in a subfolder and
+ * a note with a missing or malformed ID get no issues; a note in a subfolder is never a predecessor
+ * or a link target.
  */
 export function lintPreviousLinks(notes: CompassNoteInput[]): CompassLintIssue[] {
 	const mainNotes = notes.filter((note) => !note.inSubfolder);
@@ -124,8 +124,7 @@ export function lintPreviousLinks(notes: CompassNoteInput[]): CompassLintIssue[]
 	const issues: CompassLintIssue[] = [];
 	for (const note of mainNotes) {
 		const parsed = idFromBasename(note.basename);
-		// A standalone note has no place in a sequence, so C2 and C3 don't apply.
-		if (parsed.status !== 'ok' || isStandalone(parsed.id)) continue;
+		if (parsed.status !== 'ok') continue;
 		const predecessor = predecessorOf(parsed.id);
 		const predecessorKey = predecessor ? formatId(predecessor) : null;
 		const predecessorNotes = predecessorKey ? (byId.get(predecessorKey) ?? []) : [];

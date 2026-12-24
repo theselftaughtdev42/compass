@@ -39,7 +39,7 @@ lower         = "a" | "b" | … | "z" ;
 
 ### R1. Root
 
-The first segment is the **root**: a number that names the chain. It MUST NOT have leading zeros and MUST have at most 15 digits. `0` is allowed and names chain 0, the catch-all for notes without a wider context yet.
+The first segment is the **root**: a number that names the chain. It MUST NOT have leading zeros and MUST have at most 15 digits. `0` is allowed and names chain 0, a chain like any other.
 
 A bare root (e.g. `3`) is a topic head note. It is optional.
 
@@ -73,7 +73,7 @@ Every segment after the root has a 1-based value. The first value of each type i
 
 **Main notes are permanent.** A main note records a thought as it was, so it keeps its ID, its place and its content. Lint doesn't delete, renumber or close gaps. To add a note between two others, branch off the earlier one. To revise or contradict a note, write a new note that links to it.
 
-Moving a note out of its chain, including into chain 0, counts as deleting it from that chain. Moving a standalone note into a chain is how it gets a place, and is not a deletion.
+Moving a note out of its chain counts as deleting it from that chain.
 
 ### R6. Next note
 
@@ -139,8 +139,6 @@ The IDs of notes within a branch are also in this order under a numeric-aware al
 
 These rules apply to main notes: the Markdown files at the top level of the main notes folder (N5). Each one that a note breaks is a lint issue, named as in [`GLOSSARY.md`](GLOSSARY.md). One note can have several issues. A note with a missing or malformed ID gets no other issues, because the other rules need its ID.
 
-Every note in chain 0 is a **standalone note**: it has no wider context yet, so it has no place in a sequence. N3 and N4 don't apply to it, whatever its ID. N1, N2 and any optional check that is on still do.
-
 ### N1. Filename
 
 These rules apply to Markdown files. The `.md` extension is not part of the ID or the title.
@@ -157,11 +155,11 @@ Two main notes MUST NOT share an ID (R4). Every note that shares one is a *dupli
 
 ### N3. Predecessor exists
 
-A note's predecessor (R10) MUST exist, or it is an *orphan*: `3c` with no `3b`. A bare root is optional (R1), so a missing topic head note never makes a note an orphan. A standalone note is never an orphan.
+A note's predecessor (R10) MUST exist, or it is an *orphan*: `3c` with no `3b`. A bare root is optional (R1), so a missing topic head note never makes a note an orphan.
 
 ### N4. Branch order
 
-A note that breaks R9 is a *skipped branch*: `3a.1` with no `3a1`. A standalone note is never a skipped branch.
+A note that breaks R9 is a *skipped branch*: `3a.1` with no `3a1`.
 
 ### N5. Flat folder
 
@@ -171,7 +169,7 @@ Folders, and files other than Markdown files, are never issues.
 
 ## 6. Optional checks
 
-These checks are optional but recommended for readability. Each is off unless the user turns it on, and its rule ID starts with `O`. Like the note rules, they skip a note with a missing or malformed ID, and apply to standalone notes.
+These checks are optional but recommended for readability. Each is off unless the user turns it on, and its rule ID starts with `O`. Like the note rules, they skip a note with a missing or malformed ID.
 
 ### O1. Title matches heading
 
