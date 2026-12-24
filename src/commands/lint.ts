@@ -56,7 +56,7 @@ function watchPaths(plugin: CompassPlugin, store: LintStore): void {
 	const { vault, metadataCache } = plugin.app;
 	plugin.registerEvent(vault.on('create', (file: TAbstractFile) => store.pathsChanged(file.path)));
 	plugin.registerEvent(vault.on('delete', (file) => store.pathsChanged(file.path)));
-	plugin.registerEvent(vault.on('rename', (file, oldPath) => store.pathsChanged(file.path, oldPath)));
+	plugin.registerEvent(vault.on('rename', (file, oldPath) => store.pathRenamed(file.path, oldPath)));
 	plugin.registerEvent(vault.on('modify', (file) => store.fileWritten(file.path)));
 	// Lint on this, not vault `modify`: by `changed` the frontmatter the lint reads is already re-parsed.
 	plugin.registerEvent(metadataCache.on('changed', (file) => store.pathsChanged(file.path)));

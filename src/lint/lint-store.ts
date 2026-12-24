@@ -52,7 +52,7 @@ export class LintStore {
 	/** The value of {@link changes} when the last lint to finish started, or null before one has. */
 	private lintedChanges: number | null = null;
 	private timer: number | null = null;
-	/** Written notes not yet re-indexed, each with the timer that gives up waiting. */
+	/** Written files not yet re-indexed, anywhere in the vault, each with the timer that gives up waiting. */
 	private readonly unindexed = new Map<string, number>();
 	private disposed = false;
 	private readonly listeners = new Set<() => void>();
@@ -69,7 +69,7 @@ export class LintStore {
 
 	/** Whether the results can be used. Until a lint catches up, {@link run} still holds the last one. */
 	get state(): LintState {
-		if (this.unindexed.size > 0 || this.lintedChanges !== this.changes) return 'pending';
+		if (this.lintedChanges !== this.changes || this.isLintedNoteUnindexed()) return 'pending';
 		if (!this.latestRun) return 'no-usable-folder';
 		return this.latestRun.issues.length === 0 ? 'clean' : 'has-issues';
 	}
@@ -106,10 +106,11 @@ export class LintStore {
 
 	/**
 	 * Takes note that the file at `path` was written and isn't re-indexed yet, so a lint would still
-	 * read its old metadata. Lints nothing: {@link pathsChanged} reports the re-index.
+	 * read its old metadata. Lints nothing: {@link pathsChanged} reports the re-index. Files the lint
+	 * doesn't read are noted too, as one can be moved into the main notes folder before its re-index.
 	 */
 	fileWritten(path: string): void {
-		if (this.disposed || !affectsLint(path, this.deps.settings())) return;
+		if (this.disposed) return;
 		this.stopWaiting(path);
 		const giveUp = window.setTimeout(() => {
 			this.unindexed.delete(path);
@@ -117,6 +118,13 @@ export class LintStore {
 		}, INDEX_WAIT_MS);
 		this.unindexed.set(path, giveUp);
 		this.tellState();
+	}
+
+	/** Takes note of a renamed or moved file or folder. One still waiting to be re-indexed waits on at its new path. */
+	pathRenamed(path: string, oldPath: string): void {
+		const waiting = this.unindexed.has(oldPath);
+		this.pathsChanged(path, oldPath);
+		if (waiting) this.fileWritten(path);
 	}
 
 	/**
@@ -184,6 +192,11 @@ export class LintStore {
 		this.emit();
 		// A change landed while the lint was in flight, so the lint may have missed it.
 		if (this.changes !== changesBefore) this.relint();
+	}
+
+	private isLintedNoteUnindexed(): boolean {
+		const folders = this.deps.settings();
+		return [...this.unindexed.keys()].some((path) => affectsLint(path, folders));
 	}
 
 	private stopWaiting(path: string): void {

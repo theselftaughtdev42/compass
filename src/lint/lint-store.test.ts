@@ -507,6 +507,32 @@ describe('LintStore', () => {
 			expect(store.state).toBe('pending');
 		});
 
+		it.each([
+			['a main note', 'Main/1-Old.md'],
+			['a sleeping note', 'Main/Sleeping/Idea.md'],
+			['a note outside the main notes folder', 'Inbox/Idea.md'],
+		])('stays pending when %s is written, then renamed into place before it is re-indexed', async (_, oldPath) => {
+			const { store, ready } = setup({ sleepingFolder: 'Main/Sleeping' });
+			await ready();
+			store.fileWritten(oldPath);
+			store.pathRenamed('Main/1-One.md', oldPath);
+			await afterDebounce();
+			expect(store.state).toBe('pending');
+			store.pathsChanged('Main/1-One.md');
+			await afterDebounce();
+			expect(store.state).toBe('clean');
+		});
+
+		it('re-lints after a rename, waiting for no re-index if the note was not written', async () => {
+			const { store, collect, ready } = setup();
+			await ready();
+			store.pathRenamed('Main/1-One.md', 'Main/1-Old.md');
+			expect(store.state).toBe('pending');
+			await afterDebounce();
+			expect(store.state).toBe('clean');
+			expect(collect).toHaveBeenCalledTimes(2);
+		});
+
 		it("isn't made pending by writing a sleeping note, or any note once disposed", async () => {
 			const { store, ready } = setup({ sleepingFolder: 'Main/Sleeping' });
 			await ready();

@@ -237,6 +237,7 @@ describe('registerLint', () => {
 		const changed = vi.spyOn(store, 'pathsChanged').mockImplementation(() => {});
 		expect(plugin.registerEvent).not.toHaveBeenCalled();
 
+		const renamed = vi.spyOn(store, 'pathRenamed').mockImplementation(() => {});
 		const written = vi.spyOn(store, 'fileWritten').mockImplementation(() => {});
 		layoutReady();
 		expect(ready).toHaveBeenCalled();
@@ -248,12 +249,13 @@ describe('registerLint', () => {
 		expect(written).toHaveBeenCalledWith('Main/1-A.md');
 		fire('metadataCache:changed', note);
 		fire('vault:rename', note, 'Main/1-Old.md');
-		expect(changed.mock.calls).toEqual([['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md', 'Main/1-Old.md']]);
+		expect(changed.mock.calls).toEqual([['Main/1-A.md'], ['Main/1-A.md'], ['Main/1-A.md']]);
 
 		fire('vault:create', new TFolder('Main'));
 		fire('vault:delete', new TFolder('Main'));
 		fire('vault:rename', new TFolder('Main'), 'Other');
-		expect(changed.mock.calls.slice(4)).toEqual([['Main'], ['Main'], ['Main', 'Other']]);
+		expect(changed.mock.calls.slice(3)).toEqual([['Main'], ['Main']]);
+		expect(renamed.mock.calls).toEqual([['Main/1-A.md', 'Main/1-Old.md'], ['Main', 'Other']]);
 	});
 
 	it.each([

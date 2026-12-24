@@ -81,7 +81,7 @@ views {
         compass.plugin -> compass.lint-store 'asks to lint now'
       }
       when 'file or folder event' {
-        obsidian -> compass.plugin 'reports a file or folder created, written, deleted, renamed or re-indexed'
+        obsidian -> compass.plugin 'reports a file or folder created, deleted, renamed or re-indexed'
         compass.plugin -> compass.lint-store 'reports the changed paths'
         compass.lint-store -> compass.vault-notes 'checks which changed paths can change the lint using'
       }
