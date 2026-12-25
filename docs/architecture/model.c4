@@ -24,7 +24,7 @@ model {
     }
 
     lint-store = component 'Lint store' {
-      description 'The one holder of lint state: latest lint run, missing main notes folder; decides when to lint (debounced)'
+      description 'The one holder of lint state: latest lint run, missing main notes folder, whether results are up to date; decides when to lint (debounced)'
       link ../../src/lint/lint-store.ts
     }
 
