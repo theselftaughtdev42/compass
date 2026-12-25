@@ -1,7 +1,8 @@
-import { App, normalizePath, Platform, PluginSettingTab, SettingDefinitionItem, TFolder } from 'obsidian';
+import { App, normalizePath, Platform, PluginSettingTab, SecretComponent, Setting, SettingDefinitionItem, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
 import { TITLE_HEADING_MODES, type TitleHeadingMode } from 'dotted-folgezettel';
 import type { CompassSettings } from './settings-defaults';
+import { INDEX_FOLDER } from './utils/constants';
 import { areFoldersSame, NO_FOLDER, NoteFolders, renamedFolderPath, VAULT_ROOT } from './utils/folder-path';
 
 export { DEFAULT_SETTINGS } from './settings-defaults';
@@ -46,7 +47,7 @@ export class CompassSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: 'Main notes folder',
-						desc: 'Folder that holds your main notes. Compass reads only this folder, and lints nothing until it is set. Enter / to use the whole vault.',
+						desc: 'Folder that holds your main notes. Compass lints nothing until it is set. Enter / to use the whole vault.',
 						control: {
 							type: 'folder',
 							key: 'mainNotesFolder',
@@ -100,7 +101,38 @@ export class CompassSettingTab extends PluginSettingTab {
 					},
 				],
 			},
+			{
+				// Always shown in full, so the user can read what is sent, and to whom, before turning it on.
+				type: 'group',
+				heading: 'Similar notes',
+				items: [
+					{
+						name: 'Find similar notes',
+						desc: "Compare notes by meaning with Voyage, an online service. While this is on, Compass sends the text of your main notes and sleeping notes to Voyage. Off: nothing is sent. Not finished: this version doesn't send anything or make the index folder yet.",
+						control: { type: 'toggle', key: 'similarNotes' },
+					},
+					{
+						name: 'Voyage key',
+						desc: "The API key of your own Voyage account, kept in Obsidian's secret storage on this device and never in the settings file. Voyage trains its models on what it is sent unless you opt out in your Voyage account, under Terms of Service. Opting out needs a payment card on file.",
+						render: (setting) => this.renderVoyageKey(setting),
+					},
+					{
+						name: 'Index folder',
+						desc: `Compass keeps what Voyage returns in the ${INDEX_FOLDER} folder at the top of your vault. It is safe to delete: while Find similar notes is on, Compass makes it again by sending your notes again. For Obsidian Sync to sync it, turn on "Sync all other types", or each device makes its own.`,
+					},
+				],
+			},
 		];
+	}
+
+	/** Lets the user pick or add the secret that holds their key. Compass saves only the secret's name. */
+	private renderVoyageKey(setting: Setting): void {
+		setting.addComponent((el) =>
+			// Not a `secret` control, which needs Obsidian 1.13.2.
+			new SecretComponent(this.app, el)
+				.setValue(this.plugin.settings.voyageKeySecret)
+				.onChange((name) => void this.setControlValue('voyageKeySecret', name ?? '')),
+		);
 	}
 
 	/** Why a folder setting can't be `value`: it is the other setting's folder, and no note can be both main and asleep. */
@@ -137,6 +169,8 @@ const CONTROL_VALUE_PARSERS: ControlValueParsers = {
 	titleHeading: (value) => (TITLE_HEADING_MODES.includes(value as TitleHeadingMode) ? (value as TitleHeadingMode) : undefined),
 	onlyCountH1Headings: asBoolean,
 	allowIdInHeading: asBoolean,
+	similarNotes: asBoolean,
+	voyageKeySecret: (value) => (typeof value === 'string' ? value : undefined),
 };
 
 function isSettingKey(key: string): key is keyof CompassSettings {

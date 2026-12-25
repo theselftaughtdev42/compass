@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from './main';
 import { CompassSettingTab, DEFAULT_SETTINGS, followFolderRenames, normalizeFolderPath } from './settings';
-import { Platform, TFile, TFolder } from './tests/support/obsidian';
+import { Platform, SecretComponent, TFile, TFolder } from './tests/support/obsidian';
 
 function fakePlugin(settings = {}) {
 	const renames: ((file: unknown, oldPath: string) => void)[] = [];
@@ -75,7 +75,12 @@ describe('CompassSettingTab', () => {
 		const refresh = vi.spyOn(settingTab, 'refreshDomState');
 		const items = () => settingTab.getSettingDefinitions().flatMap((group) => ('items' in group ? group.items : []));
 		const item = (name: string) => items().find((i) => i && 'name' in i && i.name === name) as
-				| { visible?: () => boolean; control?: { validate?: (value: string) => string | undefined } }
+				| {
+						desc?: string;
+						render?: (setting: unknown) => void;
+						visible?: () => boolean;
+						control?: { validate?: (value: string) => string | undefined };
+				  }
 				| undefined;
 		return { plugin, settingTab, refresh, items, item };
 	}
@@ -113,6 +118,40 @@ describe('CompassSettingTab', () => {
 		await settingTab.setControlValue('showInStatusBar', false);
 		expect(plugin.setSetting).toHaveBeenLastCalledWith('showInStatusBar', false);
 		expect(refresh).toHaveBeenCalledTimes(4);
+	});
+
+	it('says what Similar notes sends, to whom and how to opt out, whether or not it is on', () => {
+		for (const similarNotes of [false, true]) {
+			const { item } = tab({ similarNotes });
+			expect(item('Find similar notes')?.desc).toContain('sends the text of your main notes and sleeping notes to Voyage');
+			expect(item('Find similar notes')?.desc).toContain("this version doesn't send anything or make the index folder yet");
+			const key = item('Voyage key')?.desc;
+			expect(key).toContain('trains its models on what it is sent unless you opt out');
+			expect(key).toContain('payment card');
+			const index = item('Index folder')?.desc;
+			expect(index).toContain('safe to delete');
+			expect(index).toContain('Sync all other types');
+		}
+	});
+
+	it('saves the name of the chosen secret, and none when it is cleared', async () => {
+		const { plugin, item } = tab({ voyageKeySecret: 'old' });
+		const setting = { addComponent: (build: (el: HTMLElement) => unknown) => build({} as HTMLElement) };
+		item('Voyage key')?.render?.(setting);
+		const [secret] = SecretComponent.created.splice(0);
+		expect(secret?.value).toBe('old');
+		secret?.pick('voyage');
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('voyageKeySecret', 'voyage');
+		secret?.pick(null);
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('voyageKeySecret', '');
+	});
+
+	it('turns Similar notes on and off, ignoring a value of the wrong type', async () => {
+		const { plugin, settingTab } = tab();
+		await settingTab.setControlValue('similarNotes', true);
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('similarNotes', true);
+		await settingTab.setControlValue('similarNotes', 'yes');
+		expect(plugin.setSetting).toHaveBeenCalledTimes(1);
 	});
 
 	it('refuses the same folder for both folder settings, whichever is set first', () => {

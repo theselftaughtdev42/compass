@@ -45,7 +45,7 @@ model {
     }
 
     compass-panel = component 'Compass panel' {
-      description 'The side panel: tabs, toolbar, empty states, lint issue tree'
+      description 'The side panel: tabs, toolbar, empty states, lint issue tree, Similar notes tab'
       link ../../src/ui/compass-view.ts
       link ../../src/ui/panel-chrome.ts
       link ../../src/ui/lint-tree.ts
@@ -67,6 +67,15 @@ model {
       description 'Moves a note that isn\'t a main note to the Sleeping folder, or says why it can\'t'
       link ../../src/sleep/put-to-sleep.ts
     }
+
+    similar-notes = component 'Similar notes' {
+      description 'Holds whether the Similar notes feature is off, needs a Voyage key or has one'
+      link ../../src/similar-notes/similar-notes.ts
+    }
+
+    plugin -> similar-notes 'creates and reports setting and secret changes to'
+    settings -> similar-notes 'includes the feature\'s settings, as defined by'
+    compass-panel -> similar-notes 'shows the feature\'s state from'
 
     plugin -> note-creation 'registers'
     note-creation -> vault-notes 'lists main notes using'
@@ -122,6 +131,7 @@ model {
   compass -> obsidian 'listens to note events from'
   compass -> obsidian 'adds the panel, commands and status bar to'
   compass -> obsidian 'saves settings to'
+  compass -> obsidian 'keeps the Voyage key in the secret storage of'
   compass -> obsidian 'creates and opens notes using'
   compass -> obsidian 'moves notes to the Sleeping folder using'
 
@@ -131,8 +141,8 @@ model {
   compass.compass-rules -> dotted-folgezettel 'runs the standard\'s lint, then checks previous links using the ID helpers of'
   compass.lint-report -> dotted-folgezettel 'reads Dotted Folgezettel IDs from'
 
-  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings using'
-  compass.settings -> obsidian 'adds the settings tab, listens to folder renames using'
+  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings, checks secret storage for the Voyage key using'
+  compass.settings -> obsidian 'adds the settings tab, listens to folder renames, lets the user store the Voyage key using'
   compass.vault-notes -> obsidian 'walks the main notes folder, reads the metadata cache using'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'
   compass.status-bar -> obsidian 'adds the status bar item to'
