@@ -123,6 +123,24 @@ export class Plugin extends Component {
 	}
 }
 
+/** Records each one made, so tests can choose a secret as a user would. */
+export class SecretComponent {
+	static created: SecretComponent[] = [];
+	value = '';
+	pick: (name: string | null) => unknown = () => undefined;
+	constructor() {
+		SecretComponent.created.push(this);
+	}
+	setValue(value: string): this {
+		this.value = value;
+		return this;
+	}
+	onChange(cb: (name: string | null) => unknown): this {
+		this.pick = cb;
+		return this;
+	}
+}
+
 export class PluginSettingTab {
 	refreshDomState(): void {}
 	constructor(

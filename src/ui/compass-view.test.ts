@@ -7,6 +7,7 @@ import { AUTO_LINT_MS, LintSettings, LintStore } from '../lint/lint-store';
 import type { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 import { TFile } from '../tests/support/obsidian';
+import { SimilarNotes } from '../similar-notes/similar-notes';
 import { CompassView } from './compass-view';
 
 function note(basename: string, previous?: string): CompassNoteInput {
@@ -17,7 +18,7 @@ function note(basename: string, previous?: string): CompassNoteInput {
 const NOTES = [note('1-A'), note('1a-B'), note('Readme')];
 
 /** A Compass view over a real lint store and a fake vault holding `files`. */
-async function setup({ settings = {}, notes = NOTES, active = null as string | null, lint = true } = {}) {
+async function setup({ settings = {}, notes = NOTES, active = null as string | null, lint = true, similarNotes = false } = {}) {
 	const lintSettings: LintSettings = {
 		mainNotesFolder: 'Main',
 		sleepingFolder: '',
@@ -55,14 +56,21 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 		await vi.advanceTimersByTimeAsync(0);
 	}
 	const isMainNote = (file: ObsidianFile) => file.path.startsWith('Main/');
-	const view = new CompassView({ app } as unknown as WorkspaceLeaf, store, isMainNote);
+	const similarSettings = { similarNotes, voyageKeySecret: '' };
+	const similar = new SimilarNotes({ settings: () => similarSettings, hasSecret: (name) => name === 'voyage' });
+	/** Changes the Similar notes settings, as the settings tab does. */
+	const setSimilar = (changed: Partial<typeof similarSettings>) => {
+		Object.assign(similarSettings, changed);
+		similar.refresh();
+	};
+	const view = new CompassView({ app } as unknown as WorkspaceLeaf, store, similar, isMainNote);
 	document.body.append(view.contentEl);
 	await view.onOpen();
 	const el = view.contentEl;
 	const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...args);
 	const emptyText = () => texts(el, '.compass-lint-empty-text')[0];
 	const groups = () => texts(el, '.compass-lint-group > .tree-item-self .tree-item-inner');
-	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes };
+	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar };
 }
 
 beforeEach(() => {
@@ -198,6 +206,47 @@ describe('CompassView', () => {
 			vi.runAllTimers();
 			// The run has no note at the new path yet.
 			expect(texts(el, '.compass-lint-empty-text')).toEqual([`"1a-Bee" wasn't in the last run`]);
+		});
+	});
+
+	describe('Similar notes', () => {
+		const tabs = (el: HTMLElement) => texts(el, '[role=tab]');
+		const selected = (el: HTMLElement) => texts(el, '[role=tab][aria-selected=true]');
+
+		it('shows and hides its tab as the feature is turned on and off', async () => {
+			const { el, setSimilar } = await setup();
+			expect(tabs(el)).toEqual(['This note', 'All notes']);
+			setSimilar({ similarNotes: true });
+			expect(tabs(el)).toEqual(['This note', 'All notes', 'Similar notes']);
+			expect(selected(el)).toEqual(['All notes']);
+			setSimilar({ similarNotes: false });
+			expect(tabs(el)).toEqual(['This note', 'All notes']);
+		});
+
+		it('says a key is needed, then that nothing is sent yet', async () => {
+			const { view, emptyText, setSimilar } = await setup({ similarNotes: true });
+			view.selectTab('similar');
+			expect(emptyText()).toBe('Similar notes needs your Voyage key. Add it in Settings → Compass.');
+			setSimilar({ voyageKeySecret: 'voyage' });
+			expect(emptyText()).toBe("Your Voyage key is set. Compass can't find similar notes yet, and has sent nothing to Voyage.");
+		});
+
+		it('shows the same whatever the lint state', async () => {
+			const { view, emptyText } = await setup({ similarNotes: true, settings: { mainNotesFolder: '' } });
+			view.selectTab('similar');
+			expect(emptyText()).toContain('Voyage key');
+		});
+
+		it('moves to All notes when turned off, without taking focus or coming back when turned on', async () => {
+			const { view, el, groups, setSimilar } = await setup({ similarNotes: true });
+			view.selectTab('similar');
+			(document.activeElement as HTMLElement).blur();
+			setSimilar({ similarNotes: false });
+			expect(selected(el)).toEqual(['All notes']);
+			expect(groups()).toEqual(['Readme', '1a-B']);
+			expect(document.activeElement).toBe(document.body);
+			setSimilar({ similarNotes: true });
+			expect(selected(el)).toEqual(['All notes']);
 		});
 	});
 

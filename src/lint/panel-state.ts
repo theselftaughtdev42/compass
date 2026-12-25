@@ -6,8 +6,11 @@
 import { LintRun } from './lint-store';
 import { LintScope } from './report';
 
-/** A Compass panel tab, named after the scope kind it shows. */
+/** A Compass panel tab that shows the lint run, named after the scope kind it shows. */
 export type LintTabId = LintScope['kind'];
+
+/** Any Compass panel tab. **Similar notes** isn't about lint, so {@link panelView} doesn't cover it. */
+export type PanelTabId = LintTabId | 'similar';
 
 /** The lint store's state the panel reads. */
 export interface PanelStoreState {
@@ -24,7 +27,7 @@ export interface PanelStateInput {
 	mainNoteActive: boolean;
 }
 
-/** The panel's main view. */
+/** The main view of a lint tab. */
 export type PanelView =
 	/** No main notes folder set, so nothing is linted. */
 	| { kind: 'no-folder' }

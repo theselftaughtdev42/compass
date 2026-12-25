@@ -8,9 +8,14 @@ vi.mock('./create/new-note', () => ({ registerNoteCreation: vi.fn() }));
 vi.mock('./sleep/put-to-sleep', () => ({ registerPutToSleep: vi.fn() }));
 
 /** A loaded plugin over saved `data`, with a vault that can fire renames. */
-async function load(data: unknown = null) {
+async function load(data: unknown = null, secrets: string[] = []) {
 	const renames: ((file: unknown, oldPath: string) => void)[] = [];
+	const secretListeners: (() => void)[] = [];
 	const app = {
+		secretStorage: {
+			listSecrets: () => secrets,
+			on: (_: string, cb: () => void) => (secretListeners.push(cb), cb),
+		},
 		vault: {
 			on: (name: string, cb: (file: unknown, oldPath: string) => void) => {
 				if (name === 'rename') renames.push(cb);
@@ -23,7 +28,11 @@ async function load(data: unknown = null) {
 	fake.data = data;
 	fake.addSettingTab = vi.fn();
 	await plugin.onload();
-	return { plugin, saved: () => fake.data, renames };
+	const addSecret = (name: string) => {
+		secrets.push(name);
+		secretListeners.forEach((cb) => cb());
+	};
+	return { plugin, saved: () => fake.data, renames, addSecret };
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -42,6 +51,8 @@ describe('loadSettings', () => {
 			titleHeading: 'required',
 			onlyCountH1Headings: false,
 			allowIdInHeading: true,
+			similarNotes: true,
+			voyageKeySecret: 'voyage',
 		};
 		expect((await load(saved)).plugin.settings).toEqual(saved);
 	});
@@ -53,6 +64,8 @@ describe('loadSettings', () => {
 			showInStatusBar: 0,
 			titleHeading: 'always',
 			allowIdInHeading: 'yes',
+			similarNotes: 'yes',
+			voyageKeySecret: 3,
 		});
 		expect(plugin.settings).toEqual({ ...DEFAULT_SETTINGS, mainNotesFolder: 'Main', sleepingFolder: 'Sleeping' });
 		expect((await load({ mainNotesFolder: 3 })).plugin.settings.mainNotesFolder).toBe('');
@@ -83,6 +96,17 @@ describe('setSetting', () => {
 		expect(store.settingsChanged).toHaveBeenCalledWith({ affectsResults: false });
 	});
 
+	it.each([
+		['similarNotes', true],
+		['voyageKeySecret', 'voyage'],
+	] as const)('saves %s without touching lint results', async (key, value) => {
+		const { plugin, saved } = await load();
+		await plugin.setSetting(key, value);
+		expect(saved()).toMatchObject({ [key]: value });
+		expect(store.settingsChanged).toHaveBeenCalledTimes(1);
+		expect(store.settingsChanged).toHaveBeenCalledWith({ affectsResults: false });
+	});
+
 	it.each(['is still in progress', 'fails'])('tells the store about the change while saving %s', async (how) => {
 		const { plugin } = await load();
 		const failure = new Error('disk full');
@@ -96,5 +120,19 @@ describe('setSetting', () => {
 		const { plugin, saved } = await load({ autoLint: false });
 		await plugin.setSetting('mainNotesFolder', 'Main');
 		expect(saved()).toMatchObject({ autoLint: false, mainNotesFolder: 'Main' });
+	});
+});
+
+describe('Similar notes', () => {
+	it('starts off, and follows its settings and the secrets on this device', async () => {
+		const { plugin, addSecret } = await load();
+		const states: string[] = [];
+		plugin.similarNotes.onStateChange(() => states.push(plugin.similarNotes.state));
+		expect(plugin.similarNotes.state).toBe('off');
+		await plugin.setSetting('similarNotes', true);
+		await plugin.setSetting('voyageKeySecret', 'voyage');
+		addSecret('voyage');
+		await plugin.setSetting('similarNotes', false);
+		expect(states).toEqual(['needs-key', 'has-key', 'off']);
 	});
 });

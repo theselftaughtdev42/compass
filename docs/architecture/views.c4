@@ -11,6 +11,7 @@ views {
   style compass.status-bar { color amber; icon bootstrap:info-square }
   style compass.note-creation { color sky; icon bootstrap:file-earmark-plus }
   style compass.put-to-sleep { color sky; icon bootstrap:moon }
+  style compass.similar-notes { color red; icon bootstrap:search-heart }
   style dotted-folgezettel { color slate; icon bootstrap:rulers }
 
   view index {
@@ -45,6 +46,12 @@ views {
       opacity 10%
       border dashed
       include compass.note-creation, compass.put-to-sleep
+    }
+    group 'Similar notes' {
+      color red
+      opacity 10%
+      border dashed
+      include compass.similar-notes
     }
     group 'Lint' {
       color green

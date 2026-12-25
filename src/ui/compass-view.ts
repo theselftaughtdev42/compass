@@ -1,8 +1,9 @@
 import { debounce, ItemView, Keymap, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
-import { LintTabId, panelView } from '../lint/panel-state';
+import { PanelTabId, panelView } from '../lint/panel-state';
 import { missingFolderMessage } from '../lint/vault-notes';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
+import type { SimilarNotes } from '../similar-notes/similar-notes';
 import { renderGroups, renderIssues } from './lint-tree';
 import { panelId, renderEmptyState, renderToolbar, tabButtonId } from './panel-chrome';
 import { COMPASS_ICON } from '../utils/constants';
@@ -12,12 +13,13 @@ export const COMPASS_VIEW_TYPE = 'compass';
 /**
  * The Compass panel, a view of the lint store's run. Its **All notes** and **This note** tabs show the
  * same run: every main note's issues, and the active main note's. **This note** follows the active
- * main note from the run's results, without linting.
+ * main note from the run's results, without linting. Its **Similar notes** tab, there only while that
+ * feature is on, draws the feature's own state.
  */
 export class CompassView extends ItemView {
 	/** The active file, which **This note** shows, following renames. Null without one. */
 	private notePath: string | null = null;
-	private selected: LintTabId = 'all';
+	private selected: PanelTabId = 'all';
 	/** The run {@link reports} were built from. */
 	private reportsRun: LintRun | null = null;
 	/** Reports built from the run, by scope: `all`, or the note's path. */
@@ -28,6 +30,7 @@ export class CompassView extends ItemView {
 	constructor(
 		leaf: WorkspaceLeaf,
 		private readonly store: LintStore,
+		private readonly similarNotes: SimilarNotes,
 		private readonly isMainNote: (file: TFile) => boolean,
 	) {
 		super(leaf);
@@ -48,6 +51,7 @@ export class CompassView extends ItemView {
 	async onOpen(): Promise<void> {
 		this.notePath = this.app.workspace.getActiveFile()?.path ?? null;
 		this.register(this.store.onChange(() => this.render()));
+		this.register(this.similarNotes.onStateChange(() => this.render()));
 		// Grey out, or bring back, entries for notes deleted, renamed or restored since the run.
 		const render = debounce(() => this.render(), 200, true);
 		const refresh = (...paths: string[]) => {
@@ -97,17 +101,21 @@ export class CompassView extends ItemView {
 		root.empty();
 		root.addClass('compass-lint');
 		this.linkedPaths.clear();
-		const view = panelView({
-			store: this.store,
-			tab: this.selected,
-			mainNoteActive: this.mainNoteActive(),
-		});
-		renderToolbar(root, { selected: this.selected, onSelect: (id) => this.selectTab(id) });
+		const similarNotesOn = this.similarNotes.state !== 'off';
+		// Its tab has gone: move to one that is always there.
+		if (this.selected === 'similar' && !similarNotesOn) this.selected = 'all';
+		const tab = this.selected;
+		renderToolbar(root, { selected: tab, similarNotes: similarNotesOn, onSelect: (id) => this.selectTab(id) });
 
 		const panel = root.createDiv({
 			cls: 'compass-lint-panel',
-			attr: { role: 'tabpanel', id: panelId(this.selected), 'aria-labelledby': tabButtonId(this.selected) },
+			attr: { role: 'tabpanel', id: panelId(tab), 'aria-labelledby': tabButtonId(tab) },
 		});
+		if (tab === 'similar') {
+			this.renderSimilarNotes(panel);
+			return;
+		}
+		const view = panelView({ store: this.store, tab, mainNoteActive: this.mainNoteActive() });
 		switch (view.kind) {
 			case 'no-folder':
 				renderEmptyState(panel, {
@@ -169,6 +177,21 @@ export class CompassView extends ItemView {
 		}
 	}
 
+	/** The **Similar notes** tab, which finds nothing yet: it says only what the feature needs. */
+	private renderSimilarNotes(panel: HTMLElement): void {
+		if (this.similarNotes.state === 'needs-key') {
+			renderEmptyState(panel, {
+				icon: 'key-round',
+				text: 'Similar notes needs your Voyage key. Add it in Settings → Compass.',
+			});
+			return;
+		}
+		renderEmptyState(panel, {
+			icon: 'circle-check',
+			text: "Your Voyage key is set. Compass can't find similar notes yet, and has sent nothing to Voyage.",
+		});
+	}
+
 	/** Whether the active file is a main note from the run. */
 	private mainNoteActive(): boolean {
 		const path = this.notePath;
@@ -186,7 +209,7 @@ export class CompassView extends ItemView {
 	}
 
 	/** Selects a tab, which never lints, keeping focus on it across the re-render. */
-	selectTab(id: LintTabId): void {
+	selectTab(id: PanelTabId): void {
 		this.selected = id;
 		this.render();
 		this.contentEl.querySelector<HTMLElement>(`#${tabButtonId(id)}`)?.focus();
