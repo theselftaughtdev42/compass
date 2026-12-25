@@ -1,11 +1,11 @@
 import { debounce, ItemView, Keymap, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
-import { PanelTabId, panelView } from '../lint/panel-state';
+import { panelView } from '../lint/panel-state';
 import { missingFolderMessage } from '../lint/vault-notes';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
 import type { SimilarNotes } from '../similar-notes/similar-notes';
 import { renderGroups, renderIssues } from './lint-tree';
-import { panelId, renderEmptyState, renderToolbar, tabButtonId } from './panel-chrome';
+import { panelId, PanelTabId, renderEmptyState, renderToolbar, tabButtonId } from './panel-chrome';
 import { COMPASS_ICON } from '../utils/constants';
 
 export const COMPASS_VIEW_TYPE = 'compass';
@@ -101,11 +101,11 @@ export class CompassView extends ItemView {
 		root.empty();
 		root.addClass('compass-lint');
 		this.linkedPaths.clear();
-		const similarNotesOn = this.similarNotes.state !== 'off';
+		const showSimilarNotes = this.similarNotes.state !== 'off';
 		// Its tab has gone: move to one that is always there.
-		if (this.selected === 'similar' && !similarNotesOn) this.selected = 'all';
+		if (this.selected === 'similar' && !showSimilarNotes) this.selected = 'all';
 		const tab = this.selected;
-		renderToolbar(root, { selected: tab, similarNotes: similarNotesOn, onSelect: (id) => this.selectTab(id) });
+		renderToolbar(root, { selected: tab, showSimilarNotes, onSelect: (id) => this.selectTab(id) });
 
 		const panel = root.createDiv({
 			cls: 'compass-lint-panel',

@@ -74,6 +74,7 @@ model {
     }
 
     plugin -> similar-notes 'creates and reports setting and secret changes to'
+    settings -> similar-notes 'includes the feature\'s settings, as defined by'
     compass-panel -> similar-notes 'shows the feature\'s state from'
 
     plugin -> note-creation 'registers'

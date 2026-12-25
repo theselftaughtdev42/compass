@@ -124,6 +124,7 @@ describe('CompassSettingTab', () => {
 		for (const similarNotes of [false, true]) {
 			const { item } = tab({ similarNotes });
 			expect(item('Find similar notes')?.desc).toContain('sends the text of your main notes and sleeping notes to Voyage');
+			expect(item('Find similar notes')?.desc).toContain("this version doesn't send anything or make the index folder yet");
 			const key = item('Voyage key')?.desc;
 			expect(key).toContain('trains its models on what it is sent unless you opt out');
 			expect(key).toContain('payment card');

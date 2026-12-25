@@ -9,9 +9,6 @@ import { LintScope } from './report';
 /** A Compass panel tab that shows the lint run, named after the scope kind it shows. */
 export type LintTabId = LintScope['kind'];
 
-/** Any Compass panel tab. **Similar notes** isn't about lint, so {@link panelView} doesn't cover it. */
-export type PanelTabId = LintTabId | 'similar';
-
 /** The lint store's state the panel reads. */
 export interface PanelStoreState {
 	run: LintRun | null;
