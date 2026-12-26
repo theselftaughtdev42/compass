@@ -7,7 +7,7 @@ import { renderEmptyState, renderToolbar } from './panel-chrome';
 function toolbar(options: Partial<Parameters<typeof renderToolbar>[1]> = {}) {
 	const root = document.createElement('div');
 	const onSelect = vi.fn();
-	renderToolbar(root, { selected: 'all', onSelect, ...options });
+	renderToolbar(root, { selected: 'all', showSimilarNotes: false, onSelect, ...options });
 	const tab = (id: string) => root.querySelector<HTMLElement>(`#compass-lint-tab-${id}`)!;
 	return { root, onSelect, tab };
 }
@@ -22,6 +22,15 @@ describe('renderToolbar', () => {
 		expect(tab('all').getAttribute('aria-selected')).toBe('false');
 		expect(tab('all').getAttribute('tabindex')).toBe('-1');
 		expect(tab('all').getAttribute('aria-controls')).toBe('compass-lint-panel-all');
+	});
+
+	it('has a Similar notes tab only while the feature is on, and the keys reach it', () => {
+		const { root, tab, onSelect } = toolbar({ showSimilarNotes: true });
+		expect(texts(root, '[role=tab]')).toEqual(['This note', 'All notes', 'Similar notes']);
+		press(tab('all'), 'ArrowRight');
+		expect(onSelect).toHaveBeenLastCalledWith('similar');
+		press(tab('note'), 'End');
+		expect(onSelect).toHaveBeenLastCalledWith('similar');
 	});
 
 	it('selects a tab on click', () => {

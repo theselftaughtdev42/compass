@@ -29,7 +29,7 @@ export function registerLint(plugin: CompassPlugin): LintStore {
 		store.layoutReady();
 	});
 
-	plugin.registerView(COMPASS_VIEW_TYPE, (leaf) => new CompassView(leaf, store, (file) => isMainNote(plugin, file)));
+	plugin.registerView(COMPASS_VIEW_TYPE, (leaf) => new CompassView(leaf, store, plugin.similarNotes, (file) => isMainNote(plugin, file)));
 
 	plugin.addCommand({
 		id: 'lint-note',

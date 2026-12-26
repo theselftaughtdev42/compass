@@ -200,3 +200,8 @@
 .compass-new-note-field input {
 	width: 100%;
 }
+
+/* In settings, the name to add the Voyage key under when this device doesn't have it. */
+.compass-missing-key {
+	color: var(--text-warning);
+}

@@ -1,8 +1,9 @@
 /** Settings shape and defaults, kept free of `obsidian` imports so they stay pure and easy to test. */
 import { DEFAULT_LINT_OPTIONS, LintOptions, TITLE_HEADING_MODES, TitleHeadingMode } from 'dotted-folgezettel';
+import type { SimilarNotesSettings } from './similar-notes/similar-notes';
 
-/** The plugin's saved settings: the lint options (O1) plus how and where Compass lints. */
-export interface CompassSettings extends LintOptions {
+/** The plugin's saved settings: the lint options (O1), how and where Compass lints, and the Similar notes settings. */
+export interface CompassSettings extends LintOptions, SimilarNotesSettings {
 	/** Vault-relative folder containing main notes (those with Dotted Folgezettel IDs). `''` = not set (nothing is linted), `'/'` = vault root; see `NO_FOLDER` and `VAULT_ROOT` in utils/folder-path. */
 	mainNotesFolder: string;
 	/** Vault-relative folder containing sleeping notes, in its subfolders too. Takes the same special values. */
@@ -15,6 +16,8 @@ export const DEFAULT_SETTINGS: CompassSettings = {
 	mainNotesFolder: '',
 	sleepingFolder: '',
 	showInStatusBar: true,
+	similarNotes: false,
+	voyageKeySecret: '',
 	...DEFAULT_LINT_OPTIONS,
 };
 

@@ -10,6 +10,7 @@ Dotted Folgezettel is a flavour of classic Folgezettel. Classic IDs alternate nu
 - **Lint checks**: missing, malformed and duplicate IDs; orphans and skipped branches; missing or mismatched previous links; and, optionally, headings that don't match the note's title. See the [note rules](packages/core/spec/dotted-folgezettel-ids.md#5-note-rules) and the [Compass rules](docs/spec/compass-rules.md) for what each check flags.
 - **New notes**: right-click a main note in the file explorer, or run the command on the open note, for **New next note** (on a last note: `3a` → `3b`), **New branch** (once the next note exists: `3a` → `3a1`, or the next free `3a.1`) and **New chain** (the next unused root: `5a`). Compass picks the ID, asks for a title and adds the previous link.
 - **Sleeping notes**: right-click a note with no place among your main notes yet, or run the command on the open note, and choose **Put to sleep** to move it to your Sleeping folder. Compass never lints sleeping notes.
+- **Similar notes** (off until you turn it on, and not finished: it can't find notes yet): compares notes by meaning using Voyage, an online service, with your own key. See [Similar notes and your privacy](#similar-notes-and-your-privacy).
 - **Always up to date**: Compass lints when Obsidian starts, and again when a main note, the main notes folder or a setting changes. **Compass: Show lint issues for this note** and **Compass: Show lint issues for all notes** open the panel on either tab.
 
 ## Install
@@ -18,7 +19,7 @@ In Obsidian, open **Settings → Community plugins → Browse**, search for Comp
 
 To install by hand, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/theselftaughtdev42/compass/releases/latest), copy them to `<Vault>/.obsidian/plugins/compass/`, reload Obsidian, then turn on Compass in **Settings → Community plugins**.
 
-Then set your main notes folder in **Settings → Compass**: Compass reads only that folder and lints nothing until it is set. Enter `/` to use the whole vault. The folder is flat: notes in its subfolders aren't linted, and each one gets a *Note in a subfolder* issue saying so.
+Then set your main notes folder in **Settings → Compass**: Compass lints nothing until it is set. Enter `/` to use the whole vault. The folder is flat: notes in its subfolders aren't linted, and each one gets a *Note in a subfolder* issue saying so.
 
 ## Quick start
 
@@ -51,9 +52,18 @@ When you have looked at a note and it has no place among your main notes yet, pu
 
 A sleeping note needs no ID and is never linted, in subfolders of the Sleeping folder too. The Sleeping folder can be inside the main notes folder, or the other way round, but the two can't be the same folder. A note at the top level of the main notes folder is a main note, so it can't be put to sleep.
 
+## Similar notes and your privacy
+
+Compass uses the network for nothing except **Similar notes**, which is off until you turn on **Find similar notes** in **Settings → Compass**. A **Similar notes** tab then appears in the Compass panel. In this version you can turn it on and add your key, but Compass doesn't send anything or find notes yet.
+
+- **What is sent**: the text of your main notes and sleeping notes, to [Voyage](https://www.voyageai.com), which turns it into numbers that Compass compares on your device. There is no Compass server.
+- **Training**: Voyage trains its models on what it is sent unless you opt out in your Voyage account, under **Terms of Service**. Opting out needs a payment card on file ([Voyage's FAQ](https://docs.voyageai.com/docs/faq)).
+- **Your key**: you use your own Voyage account. Its key is kept in Obsidian's secret storage on each device. The settings file holds only the name you gave it, so add the key on each device under that name.
+- **Index folder**: what Voyage returns will be kept in a `compass-embeddings` folder at the top of your vault. It is safe to delete, as Compass can make it again by sending your notes again. Obsidian Sync syncs it only with **Sync all other types** on.
+
 ## Settings
 
-In **Settings → Compass** you set the main notes folder and the Sleeping folder, choose whether Compass shows its issue count in the status bar, and turn on optional checks, such as matching each note's heading to its title.
+In **Settings → Compass** you set the main notes folder and the Sleeping folder, choose whether Compass shows its issue count in the status bar, turn on optional checks, such as matching each note's heading to its title, and turn on Similar notes.
 
 ## Platform
 

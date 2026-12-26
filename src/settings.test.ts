@@ -1,12 +1,18 @@
+// @vitest-environment happy-dom
+import './tests/support/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from './main';
 import { CompassSettingTab, DEFAULT_SETTINGS, followFolderRenames, normalizeFolderPath } from './settings';
-import { Platform, TFile, TFolder } from './tests/support/obsidian';
+import { SimilarNotes } from './similar-notes/similar-notes';
+import { Platform, SecretComponent, TFile, TFolder } from './tests/support/obsidian';
 
 function fakePlugin(settings = {}) {
 	const renames: ((file: unknown, oldPath: string) => void)[] = [];
+	const pluginSettings = { ...DEFAULT_SETTINGS, ...settings };
+	const secrets: string[] = [];
 	const plugin = {
-		settings: { ...DEFAULT_SETTINGS, ...settings },
+		settings: pluginSettings,
+		similarNotes: new SimilarNotes({ settings: () => pluginSettings, hasSecret: (name) => secrets.includes(name) }),
 		app: {
 			vault: {
 				on: (_: string, cb: (file: unknown, oldPath: string) => void) => (renames.push(cb), cb),
@@ -17,7 +23,7 @@ function fakePlugin(settings = {}) {
 		setSetting: vi.fn(async () => {}),
 	};
 	const rename = (file: unknown, oldPath: string) => renames.forEach((cb) => cb(file, oldPath));
-	return { plugin, asPlugin: plugin as unknown as CompassPlugin, rename };
+	return { plugin, asPlugin: plugin as unknown as CompassPlugin, rename, secrets };
 }
 
 describe('normalizeFolderPath', () => {
@@ -70,14 +76,25 @@ describe('CompassSettingTab', () => {
 	});
 
 	function tab(settings = {}) {
-		const { plugin, asPlugin } = fakePlugin(settings);
+		const { plugin, asPlugin, secrets } = fakePlugin(settings);
 		const settingTab = new CompassSettingTab({} as never, asPlugin);
 		const refresh = vi.spyOn(settingTab, 'refreshDomState');
 		const items = () => settingTab.getSettingDefinitions().flatMap((group) => ('items' in group ? group.items : []));
 		const item = (name: string) => items().find((i) => i && 'name' in i && i.name === name) as
-				| { visible?: () => boolean; control?: { validate?: (value: string) => string | undefined } }
+				| {
+						desc?: string;
+						render?: (setting: unknown) => () => void;
+						visible?: () => boolean;
+						control?: { validate?: (value: string) => string | undefined };
+				  }
 				| undefined;
-		return { plugin, settingTab, refresh, items, item };
+		/** Draws the **Voyage key** row, as Obsidian does. */
+		const renderKey = () => {
+			const descEl = document.createElement('div');
+			const cleanup = item('Voyage key')?.render?.({ descEl, addComponent: (build: (el: HTMLElement) => unknown) => build(descEl) });
+			return { descEl, cleanup, secret: SecretComponent.created.splice(0)[0] };
+		};
+		return { plugin, settingTab, refresh, items, item, renderKey, secrets };
 	}
 
 	it('has no setting for automatic linting', () => {
@@ -113,6 +130,55 @@ describe('CompassSettingTab', () => {
 		await settingTab.setControlValue('showInStatusBar', false);
 		expect(plugin.setSetting).toHaveBeenLastCalledWith('showInStatusBar', false);
 		expect(refresh).toHaveBeenCalledTimes(4);
+	});
+
+	it('says what Similar notes sends, to whom and how to opt out, whether or not it is on', () => {
+		for (const similarNotes of [false, true]) {
+			const { item } = tab({ similarNotes });
+			expect(item('Find similar notes')?.desc).toContain('sends the text of your main notes and sleeping notes to Voyage');
+			expect(item('Find similar notes')?.desc).toContain("this version doesn't send anything or make the index folder yet");
+			const key = item('Voyage key')?.desc;
+			expect(key).toContain('trains its models on what it is sent unless you opt out');
+			expect(key).toContain('payment card');
+			const index = item('Index folder')?.desc;
+			expect(index).toContain('safe to delete');
+			expect(index).toContain('Sync all other types');
+		}
+	});
+
+	it('saves the name of the chosen secret, and none when it is cleared', async () => {
+		const { plugin, renderKey } = tab({ voyageKeySecret: 'old' });
+		const { secret } = renderKey();
+		expect(secret?.value).toBe('old');
+		secret?.pick('voyage');
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('voyageKeySecret', 'voyage');
+		secret?.pick(null);
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('voyageKeySecret', '');
+	});
+
+	it('says which name to add the key under while this device lacks it', () => {
+		const { plugin, renderKey, secrets } = tab({ voyageKeySecret: 'voyage' });
+		const { descEl, cleanup } = renderKey();
+		expect(descEl.textContent).toContain('This device has no key named "voyage". Add yours under that name');
+		secrets.push('voyage');
+		plugin.similarNotes.refresh();
+		expect(descEl.textContent).toBe('');
+		cleanup?.();
+		secrets.pop();
+		plugin.similarNotes.refresh();
+		expect(descEl.textContent).toBe('');
+	});
+
+	it('names no key when none is chosen', () => {
+		expect(tab().renderKey().descEl.textContent).toBe('');
+	});
+
+	it('turns Similar notes on and off, ignoring a value of the wrong type', async () => {
+		const { plugin, settingTab } = tab();
+		await settingTab.setControlValue('similarNotes', true);
+		expect(plugin.setSetting).toHaveBeenLastCalledWith('similarNotes', true);
+		await settingTab.setControlValue('similarNotes', 'yes');
+		expect(plugin.setSetting).toHaveBeenCalledTimes(1);
 	});
 
 	it('refuses the same folder for both folder settings, whichever is set first', () => {

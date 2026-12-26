@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings-defaults';
+import { SimilarNotes } from '../similar-notes/similar-notes';
 import { Notice, Platform, TFile, TFolder } from '../tests/support/obsidian';
 import { addStatusBarItem } from '../ui/status-bar';
 import { openCompassPanel, registerLint, toggleCompassPanel } from './lint';
@@ -157,6 +158,7 @@ function registerSetup() {
 	Object.assign(workspace, { onLayoutReady: (cb: () => void) => (layoutReady = cb) });
 	const fake = Object.assign(plugin, {
 		settings: { ...DEFAULT_SETTINGS, mainNotesFolder: 'Main' },
+		similarNotes: new SimilarNotes({ settings: () => DEFAULT_SETTINGS, hasSecret: () => false }),
 		register: (cb: () => unknown) => cleanups.push(cb),
 		registerEvent: vi.fn(),
 		registerView: vi.fn(),
@@ -191,9 +193,10 @@ describe('registerLint', () => {
 		const { plugin, store } = registerSetup();
 		const make = vi.mocked(plugin.registerView).mock.calls[0]?.[1] as (leaf: unknown) => { args: unknown[] };
 		const leaf = {};
-		const [viewLeaf, viewStore, isMainNote] = make(leaf).args as [unknown, unknown, (file: TFile) => boolean];
+		const [viewLeaf, viewStore, similarNotes, isMainNote] = make(leaf).args as [unknown, unknown, unknown, (file: TFile) => boolean];
 		expect(viewLeaf).toBe(leaf);
 		expect(viewStore).toBe(store);
+		expect(similarNotes).toBe(plugin.similarNotes);
 		expect(isMainNote(new TFile('Main/1-A.md'))).toBe(true);
 		expect(isMainNote(new TFile('Main/Sub/1a-B.md'))).toBe(false);
 		expect(isMainNote(new TFile('Main/pic.png'))).toBe(false);

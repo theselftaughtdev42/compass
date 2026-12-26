@@ -28,6 +28,8 @@ export interface LaunchOptions {
 	settings?: Record<string, unknown>;
 	/** More files to write into the vault copy, by vault path, for content too big or repetitive to commit. */
 	files?: Record<string, string>;
+	/** Secrets to put in Obsidian's secret storage before plugins load, by name (lowercase letters, numbers and dashes). */
+	secrets?: Record<string, string>;
 	/** Runs in the vault window before plugins load, for example to start recording what Compass shows. */
 	beforePlugins?: (page: Page) => Promise<void>;
 }
@@ -50,6 +52,7 @@ export type ObsidianWindow = Window & {
 			getActiveFile(): { path: string } | null;
 		};
 		plugins: { plugins: Record<string, unknown> };
+		secretStorage: { setSecret(id: string, secret: string): void; getSecret(id: string): string | null };
 		vault: { setConfig(key: string, value: unknown): void; getFileByPath(path: string): object | null };
 		fileManager: {
 			renameFile(file: object, newPath: string): Promise<void>;
@@ -119,6 +122,7 @@ export async function launchObsidian(options: LaunchOptions, capture: Capture): 
 		// A vault opened for the first time asks whether to trust its plugins: answer as a user would.
 		const trust = page.getByRole('button', { name: 'Trust author and enable plugins' });
 		await trust.waitFor({ timeout: remaining() });
+		await seedSecrets(page, options.secrets ?? {});
 		await options.beforePlugins?.(page);
 		await trust.click({ timeout: remaining() });
 		await waitForPlugin(page, remaining());
@@ -141,6 +145,17 @@ export async function waitForPlugin(page: Page, timeout: number): Promise<void> 
 		PLUGIN_ID,
 		{ timeout },
 	);
+}
+
+/** Stores each secret through Obsidian's own API, as its settings do, so plugins find it as they load. */
+async function seedSecrets(page: Page, secrets: Record<string, string>): Promise<void> {
+	await page.evaluate((toStore) => {
+		const { app } = window as unknown as ObsidianWindow;
+		for (const [id, secret] of Object.entries(toStore)) {
+			if (!app) throw new Error('no Obsidian app to store secrets in');
+			app.secretStorage.setSecret(id, secret);
+		}
+	}, secrets);
 }
 
 function prepareVault({ vault, settings, files }: LaunchOptions, vaultPath: string): void {
