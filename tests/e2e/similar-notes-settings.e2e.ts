@@ -129,12 +129,21 @@ test.describe('with settings synced from another device', () => {
 		const { page } = obsidian;
 		await obsidian.runCommand('Compass: Toggle panel');
 		await tab(page, 'Similar notes').click();
-		await expect(panel(page)).toContainText('Similar notes needs your Voyage key.');
+		await expect(panel(page)).toHaveText(
+			'Similar notes needs your Voyage key. Add it under the name "voyage" in Settings → Compass.',
+		);
+		await obsidian.screenshot('1-names-key');
+		const settings = await obsidian.openSettings('Compass');
+		const key = settings.setting('Voyage key');
+		await expect(key).toContainText('This device has no key named "voyage". Add yours under that name');
+		await key.scrollIntoViewIfNeeded();
+		await settings.screenshot('1-names-key-settings');
 		// As Settings → Keychain does, without going through Compass's own settings.
 		await page.evaluate(
 			(key) => (window as unknown as ObsidianWindow).app?.secretStorage.setSecret('voyage', key),
 			KEY,
 		);
 		await expect(panel(page)).toContainText('Your Voyage key is set.');
+		await expect(key).not.toContainText('This device has no key');
 	});
 });

@@ -34,13 +34,32 @@ describe('SimilarNotes', () => {
 		similar.refresh();
 		expect(listener).toHaveBeenCalledTimes(1);
 		settings.voyageKeySecret = 'voyage';
-		similar.refresh();
-		expect(listener).toHaveBeenCalledTimes(1);
 		secrets.push('voyage');
 		similar.refresh();
 		expect(listener).toHaveBeenCalledTimes(2);
 		stop();
 		settings.similarNotes = false;
+		similar.refresh();
+		expect(listener).toHaveBeenCalledTimes(2);
+	});
+
+	it('names the chosen key while this device lacks it, on or off', () => {
+		expect(setup({ similarNotes: true }).similar.missingKey).toBe('');
+		expect(setup({ voyageKeySecret: 'voyage', secrets: ['voyage'] }).similar.missingKey).toBe('');
+		for (const similarNotes of [false, true]) {
+			expect(setup({ similarNotes, voyageKeySecret: 'voyage' }).similar.missingKey).toBe('voyage');
+		}
+	});
+
+	it('tells listeners when the missing key changes but the state does not', () => {
+		const { settings, secrets, similar, listener } = setup({ voyageKeySecret: 'voyage' });
+		similar.refresh();
+		expect(listener).not.toHaveBeenCalled();
+		settings.voyageKeySecret = 'other';
+		similar.refresh();
+		similar.refresh();
+		expect(listener).toHaveBeenCalledTimes(1);
+		secrets.push('other');
 		similar.refresh();
 		expect(listener).toHaveBeenCalledTimes(2);
 	});

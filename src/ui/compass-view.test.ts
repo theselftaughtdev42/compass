@@ -231,6 +231,17 @@ describe('CompassView', () => {
 			expect(emptyText()).toBe("Your Voyage key is set. Compass can't find similar notes yet, and has sent nothing to Voyage.");
 		});
 
+		it('names the chosen key when this device lacks it', async () => {
+			const { view, emptyText, setSimilar } = await setup({ similarNotes: true });
+			view.selectTab('similar');
+			for (const name of ['old', 'older']) {
+				setSimilar({ voyageKeySecret: name });
+				expect(emptyText()).toBe(
+					`Similar notes needs your Voyage key. Add it under the name "${name}" in Settings → Compass.`,
+				);
+			}
+		});
+
 		it('shows the same whatever the lint state', async () => {
 			const { view, emptyText } = await setup({ similarNotes: true, settings: { mainNotesFolder: '' } });
 			view.selectTab('similar');

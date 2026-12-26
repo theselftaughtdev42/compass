@@ -125,14 +125,26 @@ export class CompassSettingTab extends PluginSettingTab {
 		];
 	}
 
-	/** Lets the user pick or add the secret that holds their key. Compass saves only the secret's name. */
-	private renderVoyageKey(setting: Setting): void {
+	/**
+	 * Lets the user pick or add the secret that holds their key. Compass saves only the secret's name, which
+	 * syncs, so when this device has no secret of that name the row says which name to use: Obsidian's
+	 * control doesn't show it. Returns the row's cleanup.
+	 */
+	private renderVoyageKey(setting: Setting): () => void {
+		const { similarNotes } = this.plugin;
+		const hint = setting.descEl.createDiv({ cls: 'compass-missing-key' });
+		const showHint = () => {
+			const name = similarNotes.missingKey;
+			hint.setText(name && `This device has no key named "${name}". Add yours under that name, to match your other devices.`);
+		};
+		showHint();
 		setting.addComponent((el) =>
 			// Not a `secret` control, which needs Obsidian 1.13.2.
 			new SecretComponent(this.app, el)
 				.setValue(this.plugin.settings.voyageKeySecret)
 				.onChange((name) => void this.setControlValue('voyageKeySecret', name ?? '')),
 		);
+		return similarNotes.onStateChange(showHint);
 	}
 
 	/** Why a folder setting can't be `value`: it is the other setting's folder, and no note can be both main and asleep. */

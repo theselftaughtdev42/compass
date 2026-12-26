@@ -29,18 +29,30 @@ export class SimilarNotes {
 	private readonly listeners = new Set<() => void>();
 	/** The state {@link listeners} were last told of. */
 	private toldState: SimilarNotesState;
+	/** The missing key {@link listeners} were last told of. */
+	private toldMissingKey: string;
 
 	constructor(private readonly deps: SimilarNotesDeps) {
 		this.toldState = this.state;
+		this.toldMissingKey = this.missingKey;
 	}
 
 	get state(): SimilarNotesState {
 		const { similarNotes, voyageKeySecret } = this.deps.settings();
 		if (!similarNotes) return 'off';
-		return voyageKeySecret !== '' && this.deps.hasSecret(voyageKeySecret) ? 'has-key' : 'needs-key';
+		return voyageKeySecret !== '' && this.missingKey === '' ? 'has-key' : 'needs-key';
 	}
 
-	/** Calls `listener` whenever {@link state} changes. Returns a function that stops it. */
+	/**
+	 * The name of the chosen key if this device doesn't have it, such as when the settings were synced from
+	 * another device, else `''`. Known even while the feature is off, as the settings tab shows it then too.
+	 */
+	get missingKey(): string {
+		const { voyageKeySecret } = this.deps.settings();
+		return voyageKeySecret === '' || this.deps.hasSecret(voyageKeySecret) ? '' : voyageKeySecret;
+	}
+
+	/** Calls `listener` whenever {@link state} or {@link missingKey} changes. Returns a function that stops it. */
 	onStateChange(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);
@@ -48,9 +60,10 @@ export class SimilarNotes {
 
 	/** Takes note that settings or secrets may have changed. */
 	refresh(): void {
-		const { state } = this;
-		if (state === this.toldState) return;
+		const { state, missingKey } = this;
+		if (state === this.toldState && missingKey === this.toldMissingKey) return;
 		this.toldState = state;
+		this.toldMissingKey = missingKey;
 		for (const listener of this.listeners) listener();
 	}
 }

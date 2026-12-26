@@ -179,10 +179,12 @@ export class CompassView extends ItemView {
 
 	/** The **Similar notes** tab, which finds nothing yet: it says only what the feature needs. */
 	private renderSimilarNotes(panel: HTMLElement): void {
-		if (this.similarNotes.state === 'needs-key') {
+		const { state, missingKey } = this.similarNotes;
+		if (state === 'needs-key') {
+			const how = missingKey ? `Add it under the name "${missingKey}"` : 'Add it';
 			renderEmptyState(panel, {
 				icon: 'key-round',
-				text: 'Similar notes needs your Voyage key. Add it in Settings → Compass.',
+				text: `Similar notes needs your Voyage key. ${how} in Settings → Compass.`,
 			});
 			return;
 		}

@@ -131,8 +131,11 @@ describe('Similar notes', () => {
 		expect(plugin.similarNotes.state).toBe('off');
 		await plugin.setSetting('similarNotes', true);
 		await plugin.setSetting('voyageKeySecret', 'voyage');
+		expect(plugin.similarNotes.missingKey).toBe('voyage');
 		addSecret('voyage');
+		expect(plugin.similarNotes.missingKey).toBe('');
 		await plugin.setSetting('similarNotes', false);
-		expect(states).toEqual(['needs-key', 'has-key', 'off']);
+		// Told twice that it needs a key: once with none chosen, once with the name of the missing one.
+		expect(states).toEqual(['needs-key', 'needs-key', 'has-key', 'off']);
 	});
 });
