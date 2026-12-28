@@ -261,6 +261,7 @@ interface Display {
 /** Uses the current display, or starts a virtual one with Xvfb on Linux when there is none. */
 async function startDisplay(remaining: Remaining): Promise<Display> {
 	if (process.platform !== 'linux' || process.env.DISPLAY) return { env: {}, stop: async () => undefined };
+	// eslint-disable-next-line sonarjs/no-os-command-from-path -- Test-only, and where Xvfb is installed varies.
 	const xvfb = spawn('Xvfb', ['-displayfd', '1', '-screen', '0', '1280x800x24', '-nolisten', 'tcp'], {
 		stdio: ['ignore', 'pipe', 'ignore'],
 	});

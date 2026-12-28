@@ -1,4 +1,5 @@
 import obsidianmd from 'eslint-plugin-obsidianmd';
+import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
 import { globalIgnores, defineConfig } from 'eslint/config';
 import { DEFAULT_BRANDS } from 'eslint-plugin-obsidianmd/dist/lib/rules/ui/brands.js';
@@ -44,6 +45,16 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		// SonarCloud's own rules for issues that have failed its check on a pull request, so they show up here first.
+		// Add others by name as they come up.
+		files: ['**/*.ts'],
+		plugins: { sonarjs },
+		rules: {
+			'sonarjs/no-alphabetical-sort': 'error',
+			'sonarjs/no-os-command-from-path': 'error',
+		},
+	},
 	{
 		rules: {
 			// Keep the plugin's own name capitalized in UI text, e.g. "Toggle Compass panel",
@@ -139,5 +150,10 @@ export default defineConfig(
 			'obsidianmd/prefer-create-el': 'off',
 			'obsidianmd/prefer-window-timers': 'off',
 		},
+	},
+	{
+		// Tests sort only to compare lists, where any fixed order does.
+		files: ['**/*.test.ts', 'packages/core/test/**/*.ts', 'tests/e2e/**/*.ts'],
+		rules: { 'sonarjs/no-alphabetical-sort': 'off' },
 	},
 );
