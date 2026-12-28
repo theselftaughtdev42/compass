@@ -61,6 +61,8 @@ test.describe('with clean main notes', () => {
 				'main/1b.md': FIXED,
 				'main/1c-A title.md': '---\nprevious: "[[1b]]"\nsecret-property: hidden\n---\nThe body.\n',
 				'Sleeping/Deep/An idea.md': 'Not settled.',
+				// The same text as the other one, but a note of its own.
+				'Sleeping/Twin/An idea.md': 'Not settled.',
 				'Inbox/Private.md': 'Never sent.',
 			},
 		},
@@ -69,7 +71,7 @@ test.describe('with clean main notes', () => {
 	test('prepares main notes and sleeping notes once, and never again', async ({ obsidian, voyage }) => {
 		const { page, vaultPath } = obsidian;
 		await openTab(obsidian);
-		await expect(panel(page)).toHaveText("Ready: 5 notes prepared. Compass can't show similar notes yet.");
+		await expect(panel(page)).toHaveText("Ready: 6 notes prepared. Compass can't show similar notes yet.");
 		await obsidian.screenshot('ready');
 
 		expect(voyage.requests).toHaveLength(1);
@@ -85,9 +87,11 @@ test.describe('with clean main notes', () => {
 			'# Topic',
 			'A title\n\nThe body.',
 			'An idea\n\nNot settled.',
+			'An idea\n\nNot settled.',
 		]);
 		expect(indexedNotes(vaultPath)).toEqual([
 			'Sleeping/Deep/An idea.md',
+			'Sleeping/Twin/An idea.md',
 			'main/1.md',
 			'main/1a.md',
 			'main/1b.md',
@@ -100,11 +104,20 @@ test.describe('with clean main notes', () => {
 		expect(indexFiles(vaultPath)).toHaveLength(1);
 		await toggle(obsidian);
 		await openTab(obsidian);
-		await expect(panel(page)).toContainText('Ready: 5 notes');
+		await expect(panel(page)).toContainText('Ready: 6 notes');
 
 		await obsidian.reload();
 		await openTab(obsidian);
-		await expect(panel(page)).toContainText('Ready: 5 notes');
+		await expect(panel(page)).toContainText('Ready: 6 notes');
+		expect(voyage.requests).toHaveLength(1);
+
+		// Once ready, an edit isn't sent.
+		await page.evaluate(async (text) => {
+			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
+			await vault.adapter.write('main/1b.md', text);
+		}, `${FIXED}\nMore text.\n`);
+		await wait(page);
+		await expect(panel(page)).toContainText('Ready: 6 notes');
 		expect(voyage.requests).toHaveLength(1);
 	});
 });
@@ -138,7 +151,8 @@ test.describe('with notes that take several requests', () => {
 		const saved = voyage.requests[0]?.body.input ?? [];
 		await expect(panel(page)).toHaveText(`Preparing your notes: ${saved.length} of 6`);
 		await obsidian.screenshot('progress');
-		expect(indexedNotes(vaultPath)).toHaveLength(saved.length);
+		// Saved about every 10 seconds.
+		await expect.poll(() => indexedNotes(vaultPath).length).toBe(saved.length);
 
 		voyage.requests.length = 0;
 		await obsidian.reload();

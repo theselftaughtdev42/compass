@@ -1,11 +1,27 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LintState } from '../lint/lint-store';
 import { memoryFolder } from '../tests/support/index-folder';
 import { EMBEDDING_DIMENSION, EmbeddingResult } from './embedding-service';
 import { IndexFiles } from './index-files';
-import { NoteIndex, NoteIndexState } from './note-index';
+import { NoteIndex, NoteIndexState, SAVE_EVERY_MS } from './note-index';
 
 const KEY = 'pa-made-up';
+
+/** Runs the timer that saves, as if its time had come. */
+let saveNow: (() => void) | null = null;
+
+beforeEach(() => {
+	vi.stubGlobal('window', {
+		setTimeout: (cb: () => void, ms: number) => {
+			expect(ms).toBe(SAVE_EVERY_MS);
+			saveNow = cb;
+			return 1;
+		},
+		clearTimeout: () => (saveNow = null),
+	});
+});
+
+afterEach(() => void vi.unstubAllGlobals());
 
 /** Lets everything that isn't waiting on a held request finish. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -17,7 +33,7 @@ const embedded = (texts: string[]): EmbeddingResult => ({
 
 /** A note index over notes, settings and a fake embedding service the test can change. */
 function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = memoryFolder()) {
-	const world = { key: KEY as string | null, lint: 'clean' as LintState, contents: { ...contents }, version: 1 };
+	const world = { key: KEY as string | null, lint: 'clean' as LintState, scope: 'Main', contents: { ...contents }, version: 1 };
 	const sent: string[][] = [];
 	const answers: ((result?: EmbeddingResult) => void)[] = [];
 	const service = { hold: false, result: null as EmbeddingResult | null };
@@ -25,6 +41,7 @@ function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = m
 		const index = new NoteIndex({
 			key: () => world.key,
 			lintState: () => world.lint,
+			scope: () => world.scope,
 			notes: () => Object.keys(world.contents).map((path) => ({ path, title: '', version: String(world.version) })),
 			read: async (path) => world.contents[path] ?? null,
 			embeddings: {
@@ -49,6 +66,11 @@ function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = m
 	};
 	return { world, sent, answers, service, memory, start, lint };
 }
+
+const savedNotes = ({ files }: ReturnType<typeof memoryFolder>) =>
+	[...files.values()]
+		.flatMap((content) => (JSON.parse(content) as { entries: { note: string }[] }).entries.map(({ note }) => note))
+		.sort();
 
 /** Three notes too long to share a request. */
 const LONG = { a: 'a'.repeat(20_000), b: 'b'.repeat(20_000), c: 'c'.repeat(20_000) };
@@ -120,6 +142,8 @@ describe('NoteIndex', () => {
 		answers[0]!();
 		await settle();
 		expect(sent).toHaveLength(2);
+		saveNow!();
+		await settle();
 		before.dispose();
 		answers[1]!();
 		service.hold = false;
@@ -262,7 +286,7 @@ describe('NoteIndex', () => {
 	});
 
 	it('stops when the index files fail', async () => {
-		const { sent, start, memory } = setup(LONG);
+		const { sent, start, memory } = setup();
 		memory.folder.create = () => Promise.reject(new Error('disk full'));
 		const { index } = start();
 		index.refresh();
@@ -271,7 +295,89 @@ describe('NoteIndex', () => {
 		expect(index.state).toEqual({ kind: 'stopped', reason: 'index-files' });
 	});
 
-	it('saves and tells nothing once disposed', async () => {
+	it('gives notes with the same text an entry each', async () => {
+		const { start, memory } = setup({ a: 'Same', b: 'Same' });
+		start().index.refresh();
+		await settle();
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+	});
+
+	it('gives a note its own entry, without sending it, when its text is embedded already', async () => {
+		const { world, sent, start, memory } = setup({ a: 'Same' });
+		start().index.refresh();
+		await settle();
+		world.contents = { a: 'Same', copy: 'Same' };
+		const { index } = start();
+		index.refresh();
+		await settle();
+		expect(sent).toEqual([['Same']]);
+		expect(savedNotes(memory)).toEqual(['a', 'copy']);
+		expect(index.state).toEqual({ kind: 'ready', total: 2 });
+	});
+
+	it('looks for no changes once ready, until turned off and on or the folders change', async () => {
+		const { world, sent, start, lint } = setup({ a: 'A' });
+		const { index } = start();
+		index.refresh();
+		await settle();
+		const edit = async (text: string) => {
+			world.contents = { a: text };
+			world.version++;
+			await lint(index, 'pending');
+			await lint(index, 'clean');
+		};
+		await edit('B');
+		expect(index.state).toEqual({ kind: 'ready', total: 1 });
+		expect(sent).toEqual([['A']]);
+		world.scope = 'Other';
+		index.refresh();
+		await settle();
+		expect(sent).toEqual([['A'], ['B']]);
+		await edit('C');
+		expect(sent).toHaveLength(2);
+		world.key = null;
+		index.refresh();
+		world.key = KEY;
+		index.refresh();
+		await settle();
+		expect(sent.slice(2)).toEqual([['C']]);
+	});
+
+	it('saves requests together, and at once when held up', async () => {
+		const { service, answers, start, lint, memory } = setup({ ...LONG, d: 'd'.repeat(20_000) });
+		service.hold = true;
+		const { index } = start();
+		index.refresh();
+		await settle();
+		answers[0]!();
+		await settle();
+		answers[1]!();
+		await settle();
+		expect(savedNotes(memory)).toEqual([]);
+		saveNow!();
+		await settle();
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		answers[2]!();
+		await settle();
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		await lint(index, 'has-issues');
+		expect(savedNotes(memory)).toEqual(['a', 'b', 'c']);
+	});
+
+	it('saves what it has when disposed', async () => {
+		const { service, answers, start, memory } = setup(LONG);
+		service.hold = true;
+		const { index } = start();
+		index.refresh();
+		await settle();
+		answers[0]!();
+		await settle();
+		index.dispose();
+		await settle();
+		expect(savedNotes(memory)).toEqual(['a']);
+	});
+
+	it('tells nothing once disposed, and drops an answer that comes later', async () => {
 		const { sent, service, answers, start, memory } = setup(LONG);
 		service.hold = true;
 		const { index, states } = start();

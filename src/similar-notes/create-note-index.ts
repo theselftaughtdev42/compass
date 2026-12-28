@@ -17,6 +17,7 @@ export function createNoteIndex(app: App, { folders, key, lintState }: NoteIndex
 	return new NoteIndex({
 		key,
 		lintState,
+		scope: () => JSON.stringify([folders().mainNotesFolder, folders().sleepingFolder]),
 		notes: () => notesToIndex(app, folders()),
 		read: (path) => readNote(app, path, folders),
 		embeddings: new VoyageEmbeddingService(send),

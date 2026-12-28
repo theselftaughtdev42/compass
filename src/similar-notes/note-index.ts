@@ -30,6 +30,9 @@ export type NoteIndexState =
 	| { kind: 'ready'; total: number }
 	| { kind: 'stopped'; reason: StopReason };
 
+/** How long embeddings wait to be saved, so that a run of requests doesn't rewrite, and sync, a file each time. */
+export const SAVE_EVERY_MS = 10_000;
+
 /** A main note or sleeping note. */
 export interface NoteToIndex {
 	path: string;
@@ -43,6 +46,8 @@ export interface NoteIndexDeps {
 	/** The user's Voyage key while the feature is on, else null. */
 	key(): string | null;
 	lintState(): LintState;
+	/** Changes whenever the folders that decide which notes there are do. */
+	scope(): string;
 	/** Every main note and sleeping note, as they are now. */
 	notes(): NoteToIndex[];
 	/** The content of the note at `path`, or null if it can't be read or is no longer a main note or sleeping note. */
@@ -58,18 +63,46 @@ interface PreparedNote {
 	fingerprint: string;
 }
 
+/** The index's entries, saved or about to be. */
+class Entries {
+	/** One embedding for each text, by fingerprint. */
+	private readonly embeddings = new Map<string, string>();
+	private readonly owned = new Set<string>();
+
+	add({ note, fingerprint, embedding }: IndexEntry): void {
+		this.embeddings.set(fingerprint, embedding);
+		this.owned.add(`${fingerprint} ${note}`);
+	}
+
+	/** Whether `note` has an entry of its own for the text. */
+	has(note: string, fingerprint: string): boolean {
+		return this.owned.has(`${fingerprint} ${note}`);
+	}
+
+	/** The text's embedding, whichever note it was made for. */
+	embeddingOf(fingerprint: string): string | undefined {
+		return this.embeddings.get(fingerprint);
+	}
+}
+
 /**
- * Embeds every note once, in the background, saving after each request. It works only while lint results are clean,
- * and looks for notes to process again each time they become so.
+ * Embeds every note once, in the background, while lint results are clean. Once every note is done it looks for no
+ * more changes until it is turned off and on, the folders change or Obsidian restarts.
  */
 export class NoteIndex {
 	private key: string | null = null;
 	private stopReason: StopReason | null = null;
-	/** Fingerprints of the texts in the index files, or null until they are loaded. */
-	private stored: Set<string> | null = null;
+	private scope: string | null = null;
+	/** Every entry, or null until the index files are loaded. */
+	private entries: Entries | null = null;
+	/** Entries not yet saved. */
+	private unsaved: IndexEntry[] = [];
+	private saveTimer: number | null = null;
+	/** Settles when every save so far has finished, so that saves never overlap. */
+	private saving: Promise<void> = Promise.resolve();
 	/** The fingerprint of each non-empty note found by the latest pass, by path. Null until it has found them all. */
 	private found: Map<string, string> | null = null;
-	/** Whether a pass has finished since processing was last allowed. */
+	/** Whether a pass has finished, so there is no more to do. */
 	private complete = false;
 	/** Counts the times processing was held up, so a pass that outlives one gives way to a new pass. */
 	private interruptions = 0;
@@ -97,7 +130,7 @@ export class NoteIndex {
 		if (!this.found) return { kind: 'starting' };
 		const total = this.found.size;
 		if (this.complete) return { kind: 'ready', total };
-		const done = [...this.found.values()].filter((print) => this.stored?.has(print)).length;
+		const done = [...this.found].filter(([path, print]) => this.entries?.has(path, print)).length;
 		return { kind: 'preparing', done, total };
 	}
 
@@ -111,12 +144,15 @@ export class NoteIndex {
 	refresh(): void {
 		if (this.disposed) return;
 		const key = this.deps.key();
+		const scope = this.deps.scope();
+		if (key !== this.key || scope !== this.scope) this.complete = false;
+		this.scope = scope;
 		if (key !== this.key) {
 			this.key = key;
 			// The user may have fixed what stopped it.
 			this.stopReason = null;
 			// Turned on again, look at the files afresh: they may have been deleted while it was off.
-			if (key === null) this.stored = null;
+			if (key === null) this.entries = null;
 			this.interrupt();
 		} else if (!this.mayProcess()) {
 			this.interrupt();
@@ -125,9 +161,10 @@ export class NoteIndex {
 		this.tell();
 	}
 
-	/** Stops sending, saving and telling listeners. */
+	/** Stops sending and telling listeners, saving what there is so far. */
 	dispose(): void {
 		this.disposed = true;
+		void this.save();
 		this.listeners.clear();
 	}
 
@@ -137,8 +174,8 @@ export class NoteIndex {
 
 	private interrupt(): void {
 		this.interruptions++;
-		this.complete = false;
-		this.found = null;
+		if (!this.complete) this.found = null;
+		void this.save();
 	}
 
 	/** Makes passes until one finishes or processing isn't allowed. Does nothing while already running. */
@@ -146,9 +183,14 @@ export class NoteIndex {
 		if (this.running) return;
 		this.running = true;
 		try {
-			while (this.mayProcess() && !this.complete) await this.pass();
+			for (;;) {
+				while (this.mayProcess() && !this.complete) await this.pass();
+				await this.save();
+				// Saving takes time, in which processing may have been allowed again.
+				if (!this.mayProcess() || this.complete) break;
+			}
 		} catch {
-			// Only the index files can fail: the embedding service returns its failures, and an unreadable note is null.
+			// Only loading can fail: the embedding service returns its failures, and an unreadable note is null.
 			this.stopReason = 'index-files';
 		} finally {
 			this.running = false;
@@ -161,10 +203,13 @@ export class NoteIndex {
 		const { interruptions } = this;
 		const interrupted = () => interruptions !== this.interruptions || !this.mayProcess();
 
-		if (!this.stored) {
-			const entries = await this.deps.files.load();
+		if (!this.entries) {
+			// Or what is still being saved would be missing from the files.
+			await this.save();
+			const saved = await this.deps.files.load();
 			if (interrupted()) return;
-			this.stored = new Set(entries.filter((entry) => entry.model === EMBEDDING_MODEL).map((entry) => entry.fingerprint));
+			this.entries = new Entries();
+			for (const entry of saved) if (entry.model === EMBEDDING_MODEL) this.entries.add(entry);
 		}
 
 		const notes = this.deps.notes();
@@ -177,8 +222,11 @@ export class NoteIndex {
 		this.found = found;
 		this.tell();
 
-		const { stored } = this;
-		const queue = notes.filter(({ path }) => found.has(path) && !stored.has(found.get(path) ?? ''));
+		const { entries } = this;
+		const queue = notes.filter(({ path }) => {
+			const print = found.get(path);
+			return print !== undefined && !entries.has(path, print);
+		});
 		for (;;) {
 			const batch = await this.nextBatch(queue);
 			if (interrupted()) return;
@@ -187,11 +235,14 @@ export class NoteIndex {
 			if (interrupted()) return;
 			this.tell();
 		}
+		await this.save();
+		if (interrupted()) return;
 		this.complete = true;
 	}
 
 	/**
-	 * Takes the notes for the next request off `queue`, leaving out any that needn't be sent after all. Each is read
+	 * Takes the notes for the next request off `queue`, leaving out any that needn't be sent after all. A
+	 * note whose text is embedded already, such as one that was renamed, gets its own entry without sending it. Each is read
 	 * again now, just before it is sent, as since the pass began it may have changed or stopped being one to send.
 	 */
 	private async nextBatch(queue: NoteToIndex[]): Promise<PreparedNote[]> {
@@ -211,14 +262,19 @@ export class NoteIndex {
 			}
 			const print = fingerprint(text);
 			this.found?.set(note.path, print);
-			if (this.stored?.has(print)) continue;
+			if (this.entries?.has(note.path, print)) continue;
+			const embedding = this.entries?.embeddingOf(print);
+			if (embedding !== undefined) {
+				this.add({ note: note.path, model: EMBEDDING_MODEL, fingerprint: print, embedding });
+				continue;
+			}
 			batch.push({ note: note.path, text, fingerprint: print });
 			chars += text.length;
 		}
 		return batch;
 	}
 
-	/** Embeds and saves `batch`, or stops processing. What has been sent is saved even if interrupted meanwhile. */
+	/** Embeds `batch`, or stops processing. What has been sent is kept even if interrupted meanwhile. */
 	private async embed(batch: PreparedNote[]): Promise<void> {
 		const { key } = this;
 		if (key === null) return;
@@ -232,15 +288,33 @@ export class NoteIndex {
 			if (key === this.key) this.stopReason = result.reason;
 			return;
 		}
-		await this.deps.files.add(
-			batch.map(({ note, fingerprint }, i) => ({
-				note,
-				model: EMBEDDING_MODEL,
-				fingerprint,
-				embedding: encodeEmbedding(result.embeddings[i] ?? []),
-			})),
+		batch.forEach(({ note, fingerprint }, i) =>
+			this.add({ note, model: EMBEDDING_MODEL, fingerprint, embedding: encodeEmbedding(result.embeddings[i] ?? []) }),
 		);
-		for (const { fingerprint } of batch) this.stored?.add(fingerprint);
+	}
+
+	/** Adds an entry, to be saved within {@link SAVE_EVERY_MS}. */
+	private add(entry: IndexEntry): void {
+		this.entries?.add(entry);
+		this.unsaved.push(entry);
+		this.saveTimer ??= window.setTimeout(() => void this.save(), SAVE_EVERY_MS);
+	}
+
+	/** Saves what isn't saved yet. If that fails, processing stops, and the files are loaded again before it goes on. */
+	private save(): Promise<void> {
+		if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
+		this.saveTimer = null;
+		const entries = this.unsaved;
+		this.unsaved = [];
+		if (entries.length === 0) return this.saving;
+		this.saving = this.saving
+			.then(() => this.deps.files.add(entries))
+			.catch(() => {
+				this.entries = null;
+				this.stopReason = 'index-files';
+				this.tell();
+			});
+		return this.saving;
 	}
 
 	/** The fingerprint of a note's text, or null if it has none or can't be read. */

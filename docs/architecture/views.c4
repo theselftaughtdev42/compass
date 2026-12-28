@@ -139,7 +139,7 @@ views {
       compass.note-index -> obsidian 'reads the next notes using'
       compass.note-index -> compass.embedding-service 'embeds their texts using'
       compass.embedding-service -> voyage 'sends the texts to'
-      compass.note-index -> obsidian 'saves the embeddings in the index files using'
+      compass.note-index -> obsidian 'saves new embeddings about every 10 seconds using'
       compass.compass-panel <- compass.note-index 'notifies of progress'
     }
   }

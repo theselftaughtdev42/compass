@@ -56,7 +56,7 @@ A sleeping note needs no ID and is never linted, in subfolders of the Sleeping f
 
 Compass uses the network for nothing except **Similar notes**, which is off until you turn on **Find similar notes** in **Settings → Compass**. A **Similar notes** tab then appears in the Compass panel. Once you add your key, Compass prepares your notes in the background and the tab shows how far it is. This version can't show similar notes yet.
 
-Preparing carries on where it stopped after a restart. It waits while your main notes have lint issues, and stops if a request to Voyage fails: the tab says why.
+Preparing carries on where it stopped after a restart. It waits while your main notes have lint issues, and stops if a request to Voyage fails: the tab says why. Once every note is ready, this version doesn't pick up later changes until you restart Obsidian or turn the setting off and on.
 
 - **What is sent**: the title and body of your main notes and sleeping notes, without their IDs or properties, to [Voyage](https://www.voyageai.com) at `api.voyageai.com`, which turns it into numbers that Compass keeps in your vault to compare on your device. Only the first 30,000 characters of a note are sent. No other notes are sent, and there is no Compass server. Turning the setting off stops all sending.
 - **Training**: Voyage trains its models on what it is sent unless you opt out in your Voyage account, under **Terms of Service**. Opting out needs a payment card on file ([Voyage's FAQ](https://docs.voyageai.com/docs/faq)).
