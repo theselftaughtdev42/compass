@@ -1,5 +1,5 @@
 /** Connects the note index to Obsidian: the vault's notes, the index folder and the network. */
-import { App, requestUrl, TFile } from 'obsidian';
+import { App, Component, requestUrl, TFile } from 'obsidian';
 import { titleFromBasename } from 'dotted-folgezettel';
 import { mainNoteFiles, sleepingNoteFiles } from '../lint/vault-notes';
 import { INDEX_FOLDER } from '../utils/constants';
@@ -20,14 +20,33 @@ export function createNoteIndex(app: App, { folders, key, lintState }: NoteIndex
 		scope: () => JSON.stringify([folders().mainNotesFolder, folders().sleepingFolder]),
 		notes: () => notesToIndex(app, folders()),
 		read: (path) => readNote(app, path, folders),
+		exists: (path) => app.vault.getFileByPath(path) !== null,
 		embeddings: new VoyageEmbeddingService(send),
 		files: new IndexFiles(vaultIndexFolder(app)),
 	});
 }
 
+/** Tells `index` of every change to a main note, sleeping note or index file, for as long as `owner` is loaded. */
+export function watchVault({ vault }: App, owner: Component, index: NoteIndex, folders: () => NoteFolders): void {
+	const changed = (...paths: string[]) => {
+		if (paths.some((path) => path === INDEX_FOLDER || path.startsWith(`${INDEX_FOLDER}/`))) index.indexFilesChanged();
+		const notes = paths.filter((path) => isNoteToIndex(path, folders()));
+		if (notes.length > 0) index.notesChanged(...notes);
+	};
+	owner.registerEvent(vault.on('create', (file) => changed(file.path)));
+	owner.registerEvent(vault.on('modify', (file) => changed(file.path)));
+	owner.registerEvent(vault.on('delete', (file) => changed(file.path)));
+	owner.registerEvent(vault.on('rename', (file, oldPath) => changed(file.path, oldPath)));
+}
+
+function isNoteToIndex(path: string, folders: NoteFolders): boolean {
+	const kind = noteKind(path, folders);
+	return kind === 'main' || kind === 'sleeping';
+}
+
 /** Every main note and sleeping note. A main note's title comes after its ID; a sleeping note has no ID. */
 export function notesToIndex(app: App, folders: NoteFolders): NoteToIndex[] {
-	const toIndex = (file: TFile, title: string) => ({ path: file.path, title, version: `${file.stat.mtime} ${file.stat.size}` });
+	const toIndex = (file: TFile, title: string) => ({ path: file.path, title, version: versionOf(file) });
 	return [
 		...(mainNoteFiles(app, folders) ?? []).map((file) => toIndex(file, titleFromBasename(file.basename) ?? '')),
 		...sleepingNoteFiles(app, folders).map((file) => toIndex(file, file.basename)),
@@ -40,12 +59,16 @@ export async function readNote(app: App, path: string, folders: () => NoteFolder
 	if (!file) return null;
 	try {
 		const content = await app.vault.cachedRead(file);
-		const kind = noteKind(file.path, folders());
 		// At another path it may be another kind of note, with another title.
-		return file.path === path && (kind === 'main' || kind === 'sleeping') ? content : null;
+		return file.path === path && isNoteToIndex(path, folders()) ? content : null;
 	} catch {
 		return null;
 	}
+}
+
+/** Changes whenever the file's content does. */
+function versionOf({ stat }: TFile): string {
+	return `${stat.mtime} ${stat.size}`;
 }
 
 /** The index folder at the top of the vault. */
@@ -56,7 +79,7 @@ export function vaultIndexFolder({ vault }: App): IndexFolder {
 		list: () =>
 			(vault.getFolderByPath(INDEX_FOLDER)?.children ?? [])
 				.filter((file): file is TFile => file instanceof TFile && file.extension === 'json')
-				.map((file) => file.name),
+				.map((file) => ({ name: file.name, version: versionOf(file) })),
 		read: async (name) => {
 			const file = fileOf(name);
 			return file ? vault.read(file) : '';

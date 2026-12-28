@@ -1,7 +1,8 @@
-import type { App } from 'obsidian';
+import type { App, Component } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestUrl, TAbstractFile, TFile, TFolder } from '../tests/support/obsidian';
-import { createNoteIndex, notesToIndex, readNote, vaultIndexFolder } from './create-note-index';
+import type { NoteIndex } from './note-index';
+import { createNoteIndex, notesToIndex, readNote, vaultIndexFolder, watchVault } from './create-note-index';
 
 const FOLDERS = { mainNotesFolder: 'Main', sleepingFolder: 'Main/Asleep' };
 
@@ -112,12 +113,45 @@ describe('vaultIndexFolder', () => {
 		await folder.create('a.json', 'one');
 		await folder.create('b.json', 'two');
 		await folder.create('note.md', 'mine');
-		expect(folder.list()).toEqual(['a.json', 'b.json']);
+		expect(folder.list().map(({ name }) => name)).toEqual(['a.json', 'b.json']);
+		const version = () => folder.list()[0]?.version;
+		const before = version();
+		app.vault.getFileByPath('compass-embeddings/a.json')!.stat.mtime++;
+		expect(version()).not.toBe(before);
 		expect(await folder.update('a.json', (content) => `${content}!`)).toBe(true);
 		expect(contents.get('compass-embeddings/a.json')).toBe('one!');
 		expect(await folder.read('b.json')).toBe('two');
 		expect(await folder.update('gone.json', () => '')).toBe(false);
 		expect(await folder.read('gone.json')).toBe('');
+	});
+});
+
+describe('watchVault', () => {
+	it('tells the index of changes to main notes, sleeping notes and index files only', () => {
+		const handlers = new Map<string, (file: TAbstractFile, oldPath?: string) => void>();
+		const app = { vault: { on: (name: string, cb: () => void) => handlers.set(name, cb) } } as unknown as App;
+		const index = { notesChanged: vi.fn(), indexFilesChanged: vi.fn() };
+		const owner = { registerEvent: vi.fn() };
+		watchVault(app, owner as unknown as Component, index as unknown as NoteIndex, () => FOLDERS);
+		expect(owner.registerEvent).toHaveBeenCalledTimes(4);
+
+		for (const name of ['create', 'modify', 'delete']) handlers.get(name)!(new TFile('Main/1a.md'));
+		for (const path of ['Main/pic.png', 'Main/Inbox/In.md', 'Other.md']) handlers.get('modify')!(new TFile(path));
+		handlers.get('rename')!(new TFile('Main/Asleep/An idea.md'), 'Main/1b.md');
+		handlers.get('rename')!(new TFile('Other.md'), 'Main/1c.md');
+		expect(index.notesChanged.mock.calls).toEqual([
+			['Main/1a.md'],
+			['Main/1a.md'],
+			['Main/1a.md'],
+			['Main/Asleep/An idea.md', 'Main/1b.md'],
+			['Main/1c.md'],
+		]);
+		expect(index.indexFilesChanged).not.toHaveBeenCalled();
+
+		handlers.get('create')!(new TFile('compass-embeddings/a.json'));
+		handlers.get('delete')!(new TFolder('compass-embeddings'));
+		handlers.get('modify')!(new TFile('compass-embeddings-2/a.json'));
+		expect(index.indexFilesChanged).toHaveBeenCalledTimes(2);
 	});
 });
 

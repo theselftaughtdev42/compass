@@ -22,6 +22,7 @@ async function load(data: unknown = null, secrets: string[] = []) {
 				return cb;
 			},
 		},
+		workspace: { onLayoutReady: (cb: () => void) => cb() },
 	};
 	const plugin = new CompassPlugin(app as never, {} as never);
 	const fake = plugin as unknown as { data: unknown; addSettingTab: () => void };

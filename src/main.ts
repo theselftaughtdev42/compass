@@ -10,7 +10,7 @@ import {
 	normalizeFolderPath,
 } from './settings';
 import { lintOptionsFrom } from './settings-defaults';
-import { createNoteIndex } from './similar-notes/create-note-index';
+import { createNoteIndex, watchVault } from './similar-notes/create-note-index';
 import type { NoteIndex } from './similar-notes/note-index';
 import { SimilarNotes } from './similar-notes/similar-notes';
 import { registerPutToSleep } from './sleep/put-to-sleep';
@@ -32,6 +32,8 @@ export default class CompassPlugin extends Plugin {
 		this.lintStore = lintStore;
 		this.register(lintStore.onStateChange(() => this.noteIndex.refresh()));
 		this.noteIndex.refresh();
+		// Not before: Obsidian fires `create` for every file as it loads the vault.
+		this.app.workspace.onLayoutReady(() => watchVault(this.app, this, this.noteIndex, () => this.settings));
 		registerNoteCreation(this);
 		registerPutToSleep(this);
 		followFolderRenames(this);

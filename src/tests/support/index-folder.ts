@@ -4,7 +4,7 @@ import type { IndexFolder } from '../../similar-notes/index-files';
 export function memoryFolder(initial: Record<string, string> = {}) {
 	const files = new Map(Object.entries(initial));
 	const folder: IndexFolder = {
-		list: () => [...files.keys()],
+		list: () => [...files].map(([name, content]) => ({ name, version: content })),
 		read: async (name) => files.get(name) ?? '',
 		create: async (name, content) => {
 			if (files.has(name)) throw new Error('File already exists.');
