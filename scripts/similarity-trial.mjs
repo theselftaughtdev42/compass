@@ -6,16 +6,17 @@
  * all, asks which are similar in meaning, and only then works out the numbers. Needs Node 22 or later.
  *
  *   read -rs VOYAGE_API_KEY; export VOYAGE_API_KEY     (paste the key, press Enter)
- *   node scripts/similarity-trial.mjs <vault> [--main "Main Notes"] [--sleeping "Sleeping"]
+ *   cd <vault>
+ *   node <repo>/scripts/similarity-trial.mjs [--main "Main Notes"] [--sleeping "Sleeping"]
  *
  * Stop at any point and run it again to carry on. Once every pair is marked, `--cutoff 0.5 --strong 0.7` shows
  * how well numbers of your own separate them. Embeddings and marks are kept in ~/.compass-similarity-trial,
  * outside the repo: delete it when done, or to start again with new pairs. The key is never saved.
  */
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash, randomInt } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 
@@ -33,8 +34,7 @@ const STATE_DIR = join(homedir(), '.compass-similarity-trial');
 const EMBEDDINGS_FILE = join(STATE_DIR, 'embeddings.json');
 const PAIRS_FILE = join(STATE_DIR, 'pairs.json');
 
-const { values: options, positionals } = parseArgs({
-	allowPositionals: true,
+const { values: options } = parseArgs({
 	options: {
 		main: { type: 'string', default: 'Main Notes' },
 		sleeping: { type: 'string', default: 'Sleeping' },
@@ -52,10 +52,11 @@ function prepare(title, content) {
 }
 
 /** Main notes sit directly in their folder and carry an ID. Sleeping notes have none, and may be in subfolders. */
-function collectNotes(vault) {
+function collectNotes() {
+	const vault = realpathSync(process.cwd());
+	if (!existsSync(join(vault, '.obsidian'))) fail('Run this from the top folder of your vault.');
 	const read = (folder, recursive, titleOf) => {
-		const root = join(vault, folder);
-		if (!existsSync(root)) fail(`Folder not found: ${root}`);
+		const root = folderInVault(vault, folder);
 		return readdirSync(root, { recursive, withFileTypes: true })
 			.filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
 			.map((entry) => {
@@ -67,6 +68,15 @@ function collectNotes(vault) {
 	return [...read(options.main, false, afterId), ...read(options.sleeping, true, (name) => name)]
 		.filter((note) => note.text !== '')
 		.map((note) => ({ ...note, hash: createHash('sha256').update(note.text).digest('hex') }));
+}
+
+/** The full path of a folder in the vault. Refuses any other, as its notes would be sent to Voyage. */
+function folderInVault(vault, folder) {
+	const names = readdirSync(vault, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => join(entry.parentPath, entry.name));
+	const path = names.find((name) => relative(vault, name).split(sep).join('/') === folder);
+	return path ?? fail(`No such folder in this vault: ${folder}`);
 }
 
 // --- Voyage ---
@@ -114,7 +124,9 @@ async function requestEmbeddings(input, key) {
 			if (vectors.length !== input.length) fail('Voyage returned the wrong number of embeddings.');
 			return vectors;
 		}
-		if (response.status !== 429 || attempt === 6) fail(`Voyage refused (${response.status}): ${await response.text()}`);
+		if (response.status !== 429 || attempt === 6) {
+			fail(`Voyage refused with status ${Number(response.status)}. See https://docs.voyageai.com/docs/error-codes`);
+		}
 		console.log('Too many requests: waiting a minute.');
 		await new Promise((done) => setTimeout(done, 61_000));
 	}
@@ -168,7 +180,7 @@ function pickPairs(notes, embeddings) {
 
 function shuffle(items) {
 	for (let i = items.length - 1; i > 0; i--) {
-		const j = Math.floor(Math.random() * (i + 1));
+		const j = randomInt(i + 1);
 		[items[i], items[j]] = [items[j], items[i]];
 	}
 	return items;
@@ -336,12 +348,11 @@ function save(file, data) {
 
 // --- Run ---
 
-if (positionals.length !== 1) fail('Usage: node scripts/similarity-trial.mjs <vault> [--main <folder>] [--sleeping <folder>]');
 mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
 const embeddings = load(EMBEDDINGS_FILE) ?? {};
 let pairs = load(PAIRS_FILE);
 if (!pairs) {
-	const notes = collectNotes(resolve(positionals[0]));
+	const notes = collectNotes();
 	await embedMissing(notes, embeddings);
 	pairs = pickPairs(notes, embeddings);
 	save(PAIRS_FILE, pairs);
