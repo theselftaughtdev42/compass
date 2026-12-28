@@ -1,0 +1,81 @@
+/** Connects the note index to Obsidian: the vault's notes, the index folder and the network. */
+import { App, requestUrl, TFile } from 'obsidian';
+import { titleFromBasename } from 'dotted-folgezettel';
+import { mainNoteFiles, sleepingNoteFiles } from '../lint/vault-notes';
+import { INDEX_FOLDER } from '../utils/constants';
+import { NoteFolders, noteKind } from '../utils/folder-path';
+import { SendRequest, VoyageEmbeddingService } from './embedding-service';
+import { IndexFiles, IndexFolder } from './index-files';
+import { NoteIndex, NoteIndexDeps, NoteToIndex } from './note-index';
+
+export interface NoteIndexOptions extends Pick<NoteIndexDeps, 'key' | 'lintState'> {
+	/** The folder settings, as they are now. */
+	folders: () => NoteFolders;
+}
+
+export function createNoteIndex(app: App, { folders, key, lintState }: NoteIndexOptions): NoteIndex {
+	return new NoteIndex({
+		key,
+		lintState,
+		scope: () => JSON.stringify([folders().mainNotesFolder, folders().sleepingFolder]),
+		notes: () => notesToIndex(app, folders()),
+		read: (path) => readNote(app, path, folders),
+		embeddings: new VoyageEmbeddingService(send),
+		files: new IndexFiles(vaultIndexFolder(app)),
+	});
+}
+
+/** Every main note and sleeping note. A main note's title comes after its ID; a sleeping note has no ID. */
+export function notesToIndex(app: App, folders: NoteFolders): NoteToIndex[] {
+	const toIndex = (file: TFile, title: string) => ({ path: file.path, title, version: `${file.stat.mtime} ${file.stat.size}` });
+	return [
+		...(mainNoteFiles(app, folders) ?? []).map((file) => toIndex(file, titleFromBasename(file.basename) ?? '')),
+		...sleepingNoteFiles(app, folders).map((file) => toIndex(file, file.basename)),
+	];
+}
+
+/** A note's content, or null if it can't be read or, once read, isn't a main note or sleeping note. */
+export async function readNote(app: App, path: string, folders: () => NoteFolders): Promise<string | null> {
+	const file = app.vault.getFileByPath(path);
+	if (!file) return null;
+	try {
+		const content = await app.vault.cachedRead(file);
+		const kind = noteKind(file.path, folders());
+		// At another path it may be another kind of note, with another title.
+		return file.path === path && (kind === 'main' || kind === 'sleeping') ? content : null;
+	} catch {
+		return null;
+	}
+}
+
+/** The index folder at the top of the vault. */
+export function vaultIndexFolder({ vault }: App): IndexFolder {
+	const pathOf = (name: string) => `${INDEX_FOLDER}/${name}`;
+	const fileOf = (name: string) => vault.getFileByPath(pathOf(name));
+	return {
+		list: () =>
+			(vault.getFolderByPath(INDEX_FOLDER)?.children ?? [])
+				.filter((file): file is TFile => file instanceof TFile && file.extension === 'json')
+				.map((file) => file.name),
+		read: async (name) => {
+			const file = fileOf(name);
+			return file ? vault.read(file) : '';
+		},
+		create: async (name, content) => {
+			if (!vault.getFolderByPath(INDEX_FOLDER)) await vault.createFolder(INDEX_FOLDER);
+			await vault.create(pathOf(name), content);
+		},
+		update: async (name, change) => {
+			const file = fileOf(name);
+			if (!file) return false;
+			await vault.process(file, change);
+			return true;
+		},
+	};
+}
+
+/** Through Obsidian, not `fetch`, which Voyage would have to allow from Obsidian's own origin. */
+const send: SendRequest = async (request) => {
+	const { status, text } = await requestUrl({ ...request, throw: false });
+	return { status, text };
+};

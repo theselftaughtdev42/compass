@@ -50,9 +50,12 @@ The `obsidian` fixture gives you:
 - `screenshot(name)`: saves a PNG to `e2e-results/screenshots/` and attaches it to the report. A failing test saves a `failure` screenshot by itself.
 - `vaultPath`: the vault copy on disk, to read what a test wrote.
 - `openSettings(tab)`: opens **Settings** on a tab, such as `'Compass'`, and returns its window: `setting(name)` finds one setting's row, and `close()` closes Settings and gives the vault window focus back. Obsidian 1.15 opens Settings in a window of its own, so assert on its `page`, not the vault window's.
+- `reload()`: reloads the vault window and waits for Compass to load again, as restarting Obsidian would.
 - `emulateMobile()`: switches Obsidian to its mobile layout (`app.emulateMobile`), which reloads the vault window, and waits for Compass to load again. Mobile has no status bar, and the ribbon is in the left sidebar.
 
 `launch.files` writes more files into the vault copy, by vault path, for content too big or repetitive to commit, such as hundreds of generated notes. `launch.secrets` puts secrets in Obsidian's secret storage, by name, before Compass loads: `{ secrets: { voyage: 'pa-test' }, settings: { similarNotes: true, voyageKeySecret: 'voyage' } }` starts with Similar notes on and a key set. The container has no keyring, so Obsidian stores them unencrypted there, and a notice says so when the window reloads; use made-up keys only. `launch.beforePlugins(page)` runs in the vault window before Compass loads, for example to start recording what its status bar shows from the first lint on.
+
+The `voyage` fixture is a fake Voyage server on this machine. Every test's Obsidian is launched with options that point Voyage's address at it (`support/fake-voyage.ts`, which needs `openssl` in `/usr/bin`, or its path in `OPENSSL_PATH`), so no test reaches the real one. Ask for it beside `obsidian` to read its `requests` and `texts()`, answer with another `status`, or `hold()` and `release()` its answers.
 
 Add a vault for a new scenario as a folder under `vaults/`. Don't commit a `.obsidian/` folder in it unless the test needs one: the harness writes what Obsidian needs.
 

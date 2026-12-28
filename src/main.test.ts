@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CompassPlugin from './main';
 import { DEFAULT_SETTINGS } from './settings-defaults';
 
-const store = { settingsChanged: vi.fn() };
+const store = { settingsChanged: vi.fn(), onStateChange: vi.fn(() => () => {}), state: 'has-issues' };
 vi.mock('./commands/lint', () => ({ registerLint: vi.fn(() => store) }));
 vi.mock('./create/new-note', () => ({ registerNoteCreation: vi.fn() }));
 vi.mock('./sleep/put-to-sleep', () => ({ registerPutToSleep: vi.fn() }));
@@ -13,7 +13,7 @@ async function load(data: unknown = null, secrets: string[] = []) {
 	const secretListeners: (() => void)[] = [];
 	const app = {
 		secretStorage: {
-			listSecrets: () => secrets,
+			getSecret: (name: string) => (secrets.includes(name) ? ' pa-made-up\n' : null),
 			on: (_: string, cb: () => void) => (secretListeners.push(cb), cb),
 		},
 		vault: {
@@ -137,5 +137,22 @@ describe('Similar notes', () => {
 		await plugin.setSetting('similarNotes', false);
 		// Told twice that it needs a key: once with none chosen, once with the name of the missing one.
 		expect(states).toEqual(['needs-key', 'needs-key', 'has-key', 'off']);
+	});
+
+	it('runs the note index only while it is on with a key, holding it up for lint issues', async () => {
+		const { plugin, addSecret } = await load({ similarNotes: true, voyageKeySecret: 'voyage' });
+		expect(plugin.noteIndex.state).toEqual({ kind: 'off' });
+		addSecret('voyage');
+		expect(plugin.noteIndex.state).toEqual({ kind: 'lint-issues' });
+		await plugin.setSetting('similarNotes', false);
+		expect(plugin.noteIndex.state).toEqual({ kind: 'off' });
+	});
+
+	it('looks at the note index again when the lint state changes', async () => {
+		const { plugin } = await load({ similarNotes: true, voyageKeySecret: 'voyage' }, ['voyage']);
+		const refresh = vi.spyOn(plugin.noteIndex, 'refresh');
+		const [told] = store.onStateChange.mock.calls[0] as unknown as [() => void];
+		told();
+		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 });

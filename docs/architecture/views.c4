@@ -12,6 +12,8 @@ views {
   style compass.note-creation { color sky; icon bootstrap:file-earmark-plus }
   style compass.put-to-sleep { color sky; icon bootstrap:moon }
   style compass.similar-notes { color red; icon bootstrap:search-heart }
+  style compass.note-index { color red; icon bootstrap:collection }
+  style compass.embedding-service { color red; icon bootstrap:cloud-arrow-up }
   style dotted-folgezettel { color slate; icon bootstrap:rulers }
 
   view index {
@@ -22,7 +24,7 @@ views {
     group 'Obsidian app' {
       include compass, obsidian
     }
-    include dotted-folgezettel
+    include dotted-folgezettel, voyage
   }
 
   view components of compass {
@@ -51,7 +53,7 @@ views {
       color red
       opacity 10%
       border dashed
-      include compass.similar-notes
+      include compass.similar-notes, compass.note-index, compass.embedding-service
     }
     group 'Lint' {
       color green
@@ -68,10 +70,10 @@ views {
     include compass.note-creation -> compass.plugin with { line dotted; color muted }
     include compass.put-to-sleep -> compass.plugin with { line dotted; color muted }
 
-    // The standard sits outside Compass, which depends on it.
-    include dotted-folgezettel
+    // The standard and Voyage sit outside Compass, which depends on them.
+    include dotted-folgezettel, voyage
 
-    rank sink { dotted-folgezettel }
+    rank sink { dotted-folgezettel, voyage }
 
     autoLayout LeftRight 140 140
   }
@@ -110,6 +112,35 @@ views {
     parallel {
       compass.compass-panel <- compass.lint-store 'notifies of the new lint run'
       compass.status-bar <- compass.lint-store 'notifies of the new lint run'
+    }
+  }
+
+  dynamic view prepare-notes {
+    variant sequence
+
+    title 'Prepare notes for Similar notes'
+    description 'How main notes and sleeping notes are embedded once, in the background (ADR-0003)'
+
+    alt {
+      when 'lint state changed' {
+        compass.plugin <- compass.lint-store 'notifies of the new state'
+        compass.plugin -> compass.note-index 'reports the change to'
+      }
+      else 'feature or key changed' {
+        user -> compass.settings 'turns Similar notes on or adds a key in'
+        compass.settings -> compass.plugin 'saves the setting through'
+        compass.plugin -> compass.note-index 'reports the change to'
+      }
+    }
+    compass.note-index -> compass.lint-store 'goes on only with clean lint results from'
+    compass.note-index -> obsidian 'loads the index files using'
+    compass.note-index -> compass.vault-notes 'lists main notes and sleeping notes using'
+    loop 'until every note is in the index' {
+      compass.note-index -> obsidian 'reads the next notes using'
+      compass.note-index -> compass.embedding-service 'embeds their texts using'
+      compass.embedding-service -> voyage 'sends the texts to'
+      compass.note-index -> obsidian 'saves new embeddings about every 10 seconds using'
+      compass.compass-panel <- compass.note-index 'notifies of progress'
     }
   }
 }

@@ -40,6 +40,10 @@ _Avoid_: Location, slot
 To turn an existing note into a main note at a place the user picked: it gets the place's ID and previous link, and moves into the main notes folder. Making a note that didn't exist before is creating, not establishing.
 _Avoid_: File, place (as a verb), promote
 
+**Note index**:
+What Compass keeps of each main note's and sleeping note's meaning, in the index folder at the top of the vault, so that notes can be compared without sending them again. It is made only while lint results are clean.
+_Avoid_: Cache, database
+
 ## Linting
 
 **Lint run**:

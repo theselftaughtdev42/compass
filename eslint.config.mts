@@ -79,7 +79,7 @@ export default defineConfig(
 					],
 				},
 			],
-			// Compass reads only the main notes folder. Listing every file in the vault gets flagged
+			// Compass reads only the main notes folder, the Sleeping folder and its own index folder. Listing every file in the vault gets flagged
 			// in plugin review as vault enumeration: walk the folder with `Vault.recurseChildren`.
 			'no-restricted-syntax': [
 				'error',
@@ -87,7 +87,7 @@ export default defineConfig(
 					selector:
 						'MemberExpression[property.name=/^(getFiles|getMarkdownFiles|getAllLoadedFiles|getAllFolders)$/]',
 					message:
-						'Don\'t enumerate the whole vault. Walk the main notes folder with Vault.recurseChildren instead.',
+						'Don\'t enumerate the whole vault. Walk the main notes folder or the Sleeping folder with Vault.recurseChildren instead.',
 				},
 			],
 		},

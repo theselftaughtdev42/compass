@@ -5,6 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, Locator, Page } from '@playwright/test';
+import { FakeCertificate, FakeVoyage, makeCertificate, startFakeVoyage } from './fake-voyage';
 import { REPO_ROOT } from './install-obsidian';
 import {
 	Capture,
@@ -33,6 +34,8 @@ export interface Obsidian extends ObsidianApp {
 	 * On desktop Obsidian opens Settings in a window of its own.
 	 */
 	openSettings(tab: string): Promise<SettingsWindow>;
+	/** Reloads the vault window, as **Reload app without saving** does, and waits for the plugin again. */
+	reload(): Promise<void>;
 	/** Switches Obsidian to mobile emulation, which reloads the vault window, and waits for the plugin again. */
 	emulateMobile(): Promise<void>;
 }
@@ -47,13 +50,26 @@ export interface SettingsWindow {
 	close(): Promise<void>;
 }
 
-type Fixtures = { launch: LaunchOptions; obsidian: Obsidian };
+type Fixtures = { launch: LaunchOptions; voyage: FakeVoyage; obsidian: Obsidian };
+type WorkerFixtures = { certificate: FakeCertificate };
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures, WorkerFixtures>({
 	// The vault and plugin settings Obsidian starts with. Override per file or describe block:
 	// test.use({ launch: { vault: 'basic', settings: {...} } }).
 	launch: [{ vault: 'basic' }, { option: true }],
-	obsidian: async ({ launch }, use, testInfo) => {
+	certificate: [
+		// eslint-disable-next-line no-empty-pattern -- Playwright needs the first argument destructured.
+		async ({}, use) => {
+			await use(makeCertificate());
+		},
+		{ scope: 'worker' },
+	],
+	voyage: async ({ certificate }, use) => {
+		const voyage = await startFakeVoyage(certificate);
+		await use(voyage);
+		await voyage.close();
+	},
+	obsidian: async ({ launch, voyage }, use, testInfo) => {
 		const slug = testInfo.titlePath.join(' ').replace(/[^\w-]+/g, '-').toLowerCase();
 		const capture: Capture = async (page, name) => {
 			mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -62,7 +78,7 @@ export const test = base.extend<Fixtures>({
 			await testInfo.attach(name, { path: file, contentType: 'image/png' });
 		};
 
-		const app = await launchObsidian(launch, capture);
+		const app = await launchObsidian(launch, voyage.launchArgs, capture);
 		const { page } = app;
 		try {
 			await use({
@@ -73,6 +89,10 @@ export const test = base.extend<Fixtures>({
 				},
 				screenshot: (name) => capture(page, name),
 				openSettings: (tab) => openSettings(page, tab, capture),
+				reload: async () => {
+					await page.reload();
+					await waitForPlugin(page, 30_000);
+				},
 				emulateMobile: () => emulateMobile(page),
 			});
 		} finally {

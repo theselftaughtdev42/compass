@@ -108,7 +108,7 @@ export class CompassSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: 'Find similar notes',
-						desc: "Compare notes by meaning with Voyage, an online service. While this is on, Compass sends the text of your main notes and sleeping notes to Voyage. Off: nothing is sent. Not finished: this version doesn't send anything or make the index folder yet.",
+						desc: "Compare notes by meaning with Voyage, an online service. While this is on, Compass sends the text of your main notes and sleeping notes to Voyage. Off: nothing is sent. Not finished: this version gets your notes ready, but can't show similar notes yet.",
 						control: { type: 'toggle', key: 'similarNotes' },
 					},
 					{

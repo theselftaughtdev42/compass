@@ -5,13 +5,13 @@ model {
 
   compass = system 'Compass' {
     description '''
-      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules, creates new main notes with the right ID, and moves notes with no place yet to the Sleeping folder.
+      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules, creates new main notes with the right ID, and moves notes with no place yet to the Sleeping folder. If the user turns on Similar notes, it also has Voyage embed main notes and sleeping notes.
 
       There is no Container view: Compass is one bundled script running in Obsidian\'s process, and its settings are stored by Obsidian, so a Container view would hold a single box.
     '''
 
     plugin = component 'Plugin' {
-      description 'Lifecycle and wiring: loads settings; registers the view, commands, ribbon icon, status bar and note events; creates the lint store'
+      description 'Lifecycle and wiring: loads settings; registers the view, commands, ribbon icon, status bar and note events; creates the lint store and the note index'
       link ../../src/main.ts
       link ../../src/commands/lint.ts
       link ../../src/utils/constants.ts
@@ -29,7 +29,7 @@ model {
     }
 
     vault-notes = component 'Vault notes' {
-      description 'Tells main notes, sleeping notes and notes in subfolders apart; walks the main notes folder and reads each note to lint from Obsidian\'s metadata cache'
+      description 'Tells main notes, sleeping notes and notes in subfolders apart; walks both folders, and reads each note to lint from Obsidian\'s metadata cache'
       link ../../src/lint/vault-notes.ts
       link ../../src/utils/folder-path.ts
     }
@@ -49,6 +49,7 @@ model {
       link ../../src/ui/compass-view.ts
       link ../../src/ui/panel-chrome.ts
       link ../../src/ui/lint-tree.ts
+      link ../../src/ui/similar-notes-tab.ts
       link ../../src/lint/panel-state.ts
     }
 
@@ -72,6 +73,26 @@ model {
       description 'Holds whether the Similar notes feature is off, needs a Voyage key or has one'
       link ../../src/similar-notes/similar-notes.ts
     }
+
+    note-index = component 'Note index' {
+      description 'Embeds main notes and sleeping notes once, in the background, while lint results are clean; holds how far it is and keeps the embeddings in files in the vault'
+      link ../../src/similar-notes/note-index.ts
+      link ../../src/similar-notes/index-files.ts
+      link ../../src/similar-notes/note-text.ts
+      link ../../src/similar-notes/create-note-index.ts
+    }
+
+    embedding-service = component 'Embedding service' {
+      description 'The adapter to Voyage: turns texts into embeddings, or says why it couldn\'t'
+      link ../../src/similar-notes/embedding-service.ts
+    }
+
+    plugin -> note-index 'creates and reports setting, secret and lint state changes to'
+    note-index -> lint-store 'waits for clean lint results from'
+    note-index -> vault-notes 'lists main notes and sleeping notes using'
+    note-index -> embedding-service 'embeds note texts using'
+    compass-panel -> note-index 'shows progress from'
+    compass-panel -> vault-notes 'words a missing main notes folder using'
 
     plugin -> similar-notes 'creates and reports setting and secret changes to'
     settings -> similar-notes 'includes the feature\'s settings and shows the name of a missing key, as defined by'
@@ -123,6 +144,11 @@ model {
     icon tech:obsidian-icon
   }
 
+  voyage = external-system 'Voyage' {
+    description 'Online service that turns text into embeddings. Used only while the user has Similar notes on, with their own key.'
+    link https://www.voyageai.com
+  }
+
   user -> compass 'reviews lint issues, creates notes, puts notes to sleep, changes settings using'
   user -> obsidian 'edits notes using'
 
@@ -135,15 +161,22 @@ model {
   compass -> obsidian 'creates and opens notes using'
   compass -> obsidian 'moves notes to the Sleeping folder using'
 
+  compass -> obsidian 'reads notes and keeps the index files in the vault of'
+  compass -> voyage 'sends the text of main notes and sleeping notes to'
+
   compass.note-creation -> dotted-folgezettel 'plans the next note, branch or new chain and checks its title using'
   compass.settings -> dotted-folgezettel 'reads title heading modes from'
   compass.vault-notes -> dotted-folgezettel 'tells main notes from notes in subfolders using'
   compass.compass-rules -> dotted-folgezettel 'runs the standard\'s lint, then checks previous links using the ID helpers of'
   compass.lint-report -> dotted-folgezettel 'reads Dotted Folgezettel IDs from'
 
-  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings, checks secret storage for the Voyage key using'
+  compass.note-index -> dotted-folgezettel 'takes the ID off main notes\' titles using'
+
+  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings, reads the Voyage key from secret storage using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames, lets the user store the Voyage key using'
-  compass.vault-notes -> obsidian 'walks the main notes folder, reads the metadata cache using'
+  compass.vault-notes -> obsidian 'walks the main notes folder and the Sleeping folder, reads the metadata cache using'
+  compass.note-index -> obsidian 'reads notes, keeps the index files and sends requests using'
+  compass.embedding-service -> voyage 'sends note texts to'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'
   compass.status-bar -> obsidian 'adds the status bar item to'
   compass.note-creation -> obsidian 'adds file menu items, creates notes in the vault, opens them in the workspace using'
