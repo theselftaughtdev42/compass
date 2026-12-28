@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { memoryFolder } from '../tests/support/index-folder';
-import { encodeEmbedding, FULL_FILE_CHARS, IndexEntry, IndexFiles } from './index-files';
+import { cosineSimilarity, decodeEmbedding, encodeEmbedding, FULL_FILE_CHARS, IndexEntry, IndexFiles } from './index-files';
 
 /** An entry of a real one's size. */
 const entry = (n: number): IndexEntry => ({
@@ -174,5 +174,28 @@ describe('encodeEmbedding', () => {
 		const bytes = Uint8Array.from(atob(encodeEmbedding([0.5, -1.25])), (c) => c.charCodeAt(0));
 		const view = new DataView(bytes.buffer);
 		expect([view.byteLength, view.getFloat32(0, true), view.getFloat32(4, true)]).toEqual([8, 0.5, -1.25]);
+	});
+});
+
+describe('decodeEmbedding', () => {
+	it('gives back what was encoded', () => {
+		expect([...decodeEmbedding(encodeEmbedding([0.5, -1.25, 0]))]).toEqual([0.5, -1.25, 0]);
+	});
+
+	it('gives nothing for a damaged one', () => {
+		expect(decodeEmbedding('not base64!')).toHaveLength(0);
+	});
+});
+
+describe('cosineSimilarity', () => {
+	it.each([
+		['the same direction', [3, 4], [6, 8], 1],
+		['the opposite direction', [1, 0], [-2, 0], -1],
+		['a right angle', [1, 0], [0, 5], 0],
+		['in between', [1, 0], [3, 4], 0.6],
+		['no direction', [0, 0], [1, 1], 0],
+		['different lengths, as from a damaged file', [1], [1, 1], 0],
+	])('compares %s', (_, a, b, expected) => {
+		expect(cosineSimilarity(new Float32Array(a), new Float32Array(b))).toBeCloseTo(expected);
 	});
 });

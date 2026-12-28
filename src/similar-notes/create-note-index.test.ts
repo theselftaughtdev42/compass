@@ -2,7 +2,7 @@ import type { App, Component } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestUrl, TAbstractFile, TFile, TFolder } from '../tests/support/obsidian';
 import type { NoteIndex } from './note-index';
-import { createNoteIndex, notesToIndex, readNote, vaultIndexFolder, watchVault } from './create-note-index';
+import { createNoteIndex, notesToIndex, readNote, readOtherNote, vaultIndexFolder, watchVault } from './create-note-index';
 
 const FOLDERS = { mainNotesFolder: 'Main', sleepingFolder: 'Main/Asleep' };
 
@@ -102,6 +102,23 @@ describe('readNote', () => {
 		expect(await reading).toBeNull();
 		contents.delete('Main/1-Topic.md');
 		expect(await readNote(app, 'Main/1-Topic.md', () => FOLDERS)).toBeNull();
+	});
+});
+
+describe('readOtherNote', () => {
+	it('reads any note but a main note, titled by its whole name', async () => {
+		const { app } = setup();
+		const read = (path: string) => readOtherNote(app, path, () => FOLDERS);
+		expect(await read('Other.md')).toEqual({ title: 'Other', content: 'Text of Other.md' });
+		expect(await read('Main/Inbox/In.md')).toEqual({ title: 'In', content: 'Text of Main/Inbox/In.md' });
+		for (const path of ['Main/1a.md', 'Main/pic.png', 'Gone.md']) expect(await read(path)).toBeNull();
+	});
+
+	it('is null for a note that is moved while it is read', async () => {
+		const { app } = setup();
+		const reading = readOtherNote(app, 'Other.md', () => FOLDERS);
+		app.vault.getFileByPath('Other.md')!.path = 'Main/1b.md';
+		expect(await reading).toBeNull();
 	});
 });
 

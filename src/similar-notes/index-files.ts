@@ -263,3 +263,34 @@ export function encodeEmbedding(embedding: number[]): string {
 	for (let i = 0; i < view.byteLength; i++) binary += String.fromCharCode(view.getUint8(i));
 	return btoa(binary);
 }
+
+/** The numbers in an embedding from {@link encodeEmbedding}. None if it is damaged. */
+export function decodeEmbedding(encoded: string): Float32Array {
+	let binary: string;
+	try {
+		binary = atob(encoded);
+	} catch {
+		return new Float32Array();
+	}
+	const view = new DataView(new ArrayBuffer(binary.length));
+	for (let i = 0; i < binary.length; i++) view.setUint8(i, binary.charCodeAt(i));
+	const embedding = new Float32Array(Math.floor(binary.length / 4));
+	for (let i = 0; i < embedding.length; i++) embedding[i] = view.getFloat32(i * 4, true);
+	return embedding;
+}
+
+/** How close two embeddings are in direction, from -1 to 1. 0 if either has no direction or they can't be compared. */
+export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
+	if (a.length !== b.length) return 0;
+	let dot = 0;
+	let aa = 0;
+	let bb = 0;
+	for (let i = 0; i < a.length; i++) {
+		const x = a[i] ?? 0;
+		const y = b[i] ?? 0;
+		dot += x * y;
+		aa += x * x;
+		bb += y * y;
+	}
+	return aa === 0 || bb === 0 ? 0 : dot / Math.sqrt(aa * bb);
+}

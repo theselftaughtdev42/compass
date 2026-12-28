@@ -22,14 +22,20 @@ const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 /** Lets everything that isn't waiting on a held request or a timer finish. */
 const settle = () => pass(5);
 
+/** A text that starts with a number between 0 and 1 is that similar to one that starts with 1. */
 const embedded = (texts: string[]): EmbeddingResult => ({
 	ok: true,
-	embeddings: texts.map(() => Array.from({ length: EMBEDDING_DIMENSION }, () => 0.1)),
+	embeddings: texts.map((text) => {
+		const similarity = Number.parseFloat(text);
+		if (Number.isNaN(similarity)) return Array.from({ length: EMBEDDING_DIMENSION }, () => 0.1);
+		// Not of length 1, as cosine similarity doesn't depend on it.
+		return Array.from({ length: EMBEDDING_DIMENSION }, (_, i) => [2 * similarity, 2 * Math.sqrt(1 - similarity ** 2)][i] ?? 0);
+	}),
 });
 
 /** A note index over notes, settings and a fake embedding service the test can change. */
 function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = memoryFolder()) {
-	const world = { key: KEY as string | null, lint: 'clean' as LintState, scope: 'Main', contents: { ...contents }, unreadable: new Set<string>(), elsewhere: new Set<string>() };
+	const world = { key: KEY as string | null, lint: 'clean' as LintState, scope: 'Main', contents: { ...contents }, unreadable: new Set<string>(), elsewhere: new Set<string>(), others: {} as Record<string, string> };
 	const sent: string[][] = [];
 	const answers: ((result?: EmbeddingResult) => void)[] = [];
 	const service = { hold: false, result: null as EmbeddingResult | null };
@@ -40,6 +46,10 @@ function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = m
 			scope: () => world.scope,
 			notes: () => Object.keys(world.contents).map((path) => ({ path, title: '', version: world.contents[path] ?? '' })),
 			read: async (path) => (world.unreadable.has(path) ? null : (world.contents[path] ?? null)),
+			readOther: async (path) => {
+				const content = world.others[path];
+				return content === undefined ? null : { title: '', content };
+			},
 			exists: (path) => path in world.contents || world.elsewhere.has(path),
 			embeddings: {
 				embed: (texts, key) => {
@@ -537,6 +547,116 @@ describe('NoteIndex, keeping up to date', () => {
 		});
 	});
 
+	describe('findSimilar', () => {
+		/** The notes found, each with its similarity to two places. */
+		const found = async (index: NoteIndex, path: string) => {
+			const result = await index.findSimilar(path);
+			return result.ok ? result.notes.map((note) => [note.path, Number(note.similarity.toFixed(2))]) : result.reason;
+		};
+
+		it('ranks every other note by cosine similarity, sending an outside note only when asked, and once', async () => {
+			const { world, index, sent, service } = await ready({ low: '0.2', high: '0.9', mid: '0.6', empty: '' });
+			world.others.inbox = '---\nx: y\n---\n1 idea';
+			await pass(SETTLE_MS);
+			expect(sent).toEqual([]);
+			expect(await found(index, 'inbox')).toEqual([['high', 0.9], ['mid', 0.6], ['low', 0.2]]);
+			expect(sent).toEqual([['1 idea']]);
+			service.result = { ok: false, reason: 'offline' };
+			expect(await found(index, 'inbox')).toHaveLength(3);
+			expect(sent).toHaveLength(1);
+			expect(index.state).toEqual({ kind: 'ready', total: 3, waiting: 0 });
+		});
+
+		it('leaves out the note itself, sending nothing for one in the index', async () => {
+			const { index, sent } = await ready({ asleep: '1', a: '0.9' });
+			expect(await found(index, 'asleep')).toEqual([['a', 0.9]]);
+			expect(sent).toEqual([]);
+		});
+
+		it('sends the latest text of a note in the index that is still settling', async () => {
+			const { index, sent, write } = await ready({ asleep: '0.1', a: '0.9' });
+			await write('asleep', '1 now');
+			expect(await found(index, 'asleep')).toEqual([['a', 0.9]]);
+			expect(sent).toEqual([['1 now']]);
+		});
+
+		it('sends nothing when there is no note to compare with', async () => {
+			const { world, index, sent } = await ready({});
+			world.others.inbox = '1';
+			expect(await found(index, 'inbox')).toEqual([]);
+			expect(sent).toEqual([]);
+		});
+
+		it('compares with the old text of a note that is out of date, and leaves out one with no entry', async () => {
+			const { world, index, write } = await ready({ a: '0.9', b: '0.6' });
+			world.others.inbox = '1';
+			expect(index.outOfDate).toBe(0);
+			await write('a', '0.1');
+			await write('new', '0.8');
+			expect(index.outOfDate).toBe(2);
+			expect(await found(index, 'inbox')).toEqual([['a', 0.9], ['b', 0.6]]);
+			await pass(SETTLE_MS);
+			expect(index.outOfDate).toBe(0);
+			expect(await found(index, 'inbox')).toEqual([['new', 0.8], ['b', 0.6], ['a', 0.1]]);
+		});
+
+		it('says why it failed, without stopping background processing', async () => {
+			const { world, index, service } = await ready({ a: '0.9' });
+			world.others.inbox = '1';
+			service.result = { ok: false, reason: 'offline' };
+			expect(await found(index, 'inbox')).toBe('offline');
+			expect(index.state.kind).toBe('ready');
+			expect(await found(index, 'gone')).toBe('unreadable');
+			service.result = null;
+			expect(await found(index, 'inbox')).toEqual([['a', 0.9]]);
+		});
+
+		it('sends nothing with lint issues, and is interrupted if they come up meanwhile', async () => {
+			const { world, index, sent, service, answers, lint } = await ready({ a: '0.9' });
+			world.others.inbox = '1';
+			await lint(index, 'has-issues');
+			expect(await found(index, 'inbox')).toBe('interrupted');
+			expect(sent).toEqual([]);
+			await lint(index, 'clean');
+			service.hold = true;
+			const asked = found(index, 'inbox');
+			await settle();
+			await lint(index, 'has-issues');
+			answers[0]!();
+			expect(await asked).toBe('interrupted');
+			await lint(index, 'clean');
+			expect(await found(index, 'inbox')).toEqual([['a', 0.9]]);
+			expect(sent).toHaveLength(1);
+		});
+
+		it('sends a note asked about only once if it then becomes a sleeping note', async () => {
+			const { world, index, sent, write } = await ready({ a: '0.9' });
+			world.others.inbox = '1';
+			await found(index, 'inbox');
+			await write('asleep', '1');
+			await pass(SETTLE_MS);
+			expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+			expect(sent).toEqual([['1']]);
+		});
+	});
+
+	it('carries on where it stopped when asked to try again', async () => {
+		const { sent, service, start } = setup();
+		service.result = { ok: false, reason: 'offline' };
+		const { index } = start();
+		index.refresh();
+		await settle();
+		expect(index.state).toEqual({ kind: 'stopped', reason: 'offline' });
+		expect(await index.findSimilar('a')).toEqual({ ok: false, reason: 'offline' });
+		service.result = null;
+		index.tryAgain();
+		await settle();
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+		index.tryAgain();
+		await settle();
+		expect(sent).toHaveLength(2);
+	});
+
 	it('replaces the old entry in the index files, saving changes together', async () => {
 		const { memory, write } = await ready({ a: 'A', b: 'B', c: 'C' });
 		await write('a', 'A1');
@@ -832,7 +952,8 @@ function titledSetup() {
 		lintState: () => 'clean',
 		scope: () => '',
 		notes: () => [{ path: 'a', title: 'Title', version: '1' }],
-		read: async () => '',
+		readOther: async () => null,
+			read: async () => '',
 		exists: () => true,
 		embeddings: { embed: async (texts) => (sent.push(texts), embedded(texts)) },
 		files: new IndexFiles(memoryFolder().folder),

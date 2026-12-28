@@ -20,6 +20,7 @@ export function createNoteIndex(app: App, { folders, key, lintState }: NoteIndex
 		scope: () => JSON.stringify([folders().mainNotesFolder, folders().sleepingFolder]),
 		notes: () => notesToIndex(app, folders()),
 		read: (path) => readNote(app, path, folders),
+		readOther: (path) => readOtherNote(app, path, folders),
 		exists: (path) => app.vault.getFileByPath(path) !== null,
 		embeddings: new VoyageEmbeddingService(send),
 		files: new IndexFiles(vaultIndexFolder(app)),
@@ -51,6 +52,22 @@ export function notesToIndex(app: App, folders: NoteFolders): NoteToIndex[] {
 		...(mainNoteFiles(app, folders) ?? []).map((file) => toIndex(file, titleFromBasename(file.basename) ?? '')),
 		...sleepingNoteFiles(app, folders).map((file) => toIndex(file, file.basename)),
 	];
+}
+
+/** Any note but a main note, titled as a sleeping note is, or null if it can't be read or, once read, is something else. */
+export async function readOtherNote(
+	app: App,
+	path: string,
+	folders: () => NoteFolders,
+): Promise<{ title: string; content: string } | null> {
+	const file = app.vault.getFileByPath(path);
+	if (file?.extension !== 'md') return null;
+	try {
+		const content = await app.vault.cachedRead(file);
+		return file.path === path && noteKind(path, folders()) !== 'main' ? { title: file.basename, content } : null;
+	} catch {
+		return null;
+	}
 }
 
 /** A note's content, or null if it can't be read or, once read, isn't a main note or sleeping note. */
