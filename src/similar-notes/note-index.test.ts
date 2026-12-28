@@ -3,7 +3,7 @@ import type { LintState } from '../lint/lint-store';
 import { memoryFolder } from '../tests/support/index-folder';
 import { EMBEDDING_DIMENSION, EmbeddingResult } from './embedding-service';
 import { IndexEntry, IndexFiles } from './index-files';
-import { NoteIndex, NoteIndexState, READ_AGAIN_MS, SAVE_EVERY_MS, SAVE_UPDATES_EVERY_MS, SETTLE_MS } from './note-index';
+import { AWAIT_NOTE_MS, NoteIndex, NoteIndexState, READ_AGAIN_MS, SAVE_EVERY_MS, SAVE_UPDATES_EVERY_MS, SETTLE_MS } from './note-index';
 import { fingerprint } from './note-text';
 
 const KEY = 'pa-made-up';
@@ -581,12 +581,103 @@ describe('NoteIndex, keeping up to date', () => {
 		expect(savedNotes(memory)).toEqual(['b']);
 	});
 
-	it('removes the entries of notes deleted while Obsidian was closed', async () => {
-		const memory = memoryFolder(indexFiles({ '1.json': [['a', 'A'], ['gone', 'G']] }));
-		const { sent } = await ready({ a: 'A' }, memory);
+	it('keeps the entries of notes this device has never had, as another may have them', async () => {
+		const memory = memoryFolder(indexFiles({ '1.json': [['a', 'A'], ['afar', 'F']] }));
+		const { sent, sync } = await ready({ a: 'A' }, memory);
+		await pass(AWAIT_NOTE_MS * 2);
+		expect(savedNotes(memory)).toEqual(['a', 'afar']);
+		await sync(indexFiles({ '1.json': [['a', 'A'], ['afar', 'F'], ['further', 'G']] }));
+		await pass(AWAIT_NOTE_MS * 2);
+		expect(savedNotes(memory)).toEqual(['a', 'afar', 'further']);
+		expect(sent).toEqual([]);
+	});
+
+	it('removes the entry of a note deleted while the feature is off', async () => {
+		const { world, index, memory, write } = await ready({ a: 'A', b: 'B' });
+		world.key = null;
+		index.refresh();
+		await write('b', null);
+		world.key = KEY;
+		index.refresh();
 		await pass(SETTLE_MS);
 		expect(savedNotes(memory)).toEqual(['a']);
-		expect(sent).toEqual([]);
+	});
+
+	it.each([
+		['before its old entry is removed', 0],
+		['after', SETTLE_MS],
+	])('keeps the new entry of a deleted note that another device makes again, %s', async (_, wait) => {
+		const { memory, write, sync } = await ready({ a: 'A', b: 'B' });
+		await write('b', null);
+		await pass(wait);
+		await sync(indexFiles({ '1.json': [['a', 'A'], ['b', 'B1']] }));
+		await pass(AWAIT_NOTE_MS * 2);
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+	});
+
+	describe('when sync brings an entry for another text than the note has', () => {
+		const printsOf = (memory: ReturnType<typeof memoryFolder>) => entriesIn(memory).map(({ fingerprint: print }) => print);
+
+		it.each([
+			['the old text', 'A'],
+			['no text yet', ''],
+		])('leaves it until the edited note follows, while the note has %s', async (_, text) => {
+			const { index, sent, memory, write, sync } = await ready({ a: text });
+			await sync(indexFiles({ '1.json': [['a', 'A1']] }));
+			await pass(AWAIT_NOTE_MS - 1000);
+			expect(printsOf(memory)).toEqual([fingerprint('A1')]);
+			await write('a', 'A1');
+			expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+			await pass(AWAIT_NOTE_MS * 2);
+			expect(printsOf(memory)).toEqual([fingerprint('A1')]);
+			expect(sent).toEqual([]);
+		});
+
+		it('sends nothing at startup until the note has had time to follow', async () => {
+			const memory = memoryFolder(indexFiles({ '1.json': [['a', 'A1']] }));
+			const { index, sent } = await ready({ a: 'A' }, memory);
+			expect(index.state).toEqual({ kind: 'ready', total: 0, waiting: 1 });
+			await pass(AWAIT_NOTE_MS - 1000);
+			expect(sent).toEqual([]);
+			await pass(1000);
+			expect(sent).toEqual([['A']]);
+			await pass(SAVE_UPDATES_EVERY_MS);
+			expect(printsOf(memory)).toEqual([fingerprint('A')]);
+		});
+
+		it('puts its own entry back, sending nothing, if the note never follows', async () => {
+			const { index, sent, memory, sync } = await ready({ a: 'A' });
+			await sync(indexFiles({ '1.json': [['a', 'A1']] }));
+			expect(index.state).toEqual({ kind: 'ready', total: 0, waiting: 1 });
+			await pass(AWAIT_NOTE_MS + SAVE_UPDATES_EVERY_MS);
+			expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+			expect(printsOf(memory)).toEqual([fingerprint('A')]);
+			expect(sent).toEqual([]);
+			expect(vi.getTimerCount()).toBe(0);
+		});
+
+		it('waits no longer than usual once the note is edited here', async () => {
+			const { sent, write, sync } = await ready({ a: 'A' });
+			await sync(indexFiles({ '1.json': [['a', 'A1']] }));
+			await write('a', 'A2');
+			await pass(SETTLE_MS);
+			expect(sent).toEqual([['A2']]);
+		});
+
+		it('goes on waiting when only a property changes here', async () => {
+			const { memory, write, sync } = await ready({ a: 'A' });
+			await sync(indexFiles({ '1.json': [['a', 'A1']] }));
+			await write('a', '---\nx: 1\n---\nA');
+			await pass(SETTLE_MS + SAVE_UPDATES_EVERY_MS);
+			expect(printsOf(memory)).toEqual([fingerprint('A1')]);
+		});
+
+		it('processes the note at once when asked', async () => {
+			const memory = memoryFolder(indexFiles({ '1.json': [['a', 'A1']] }));
+			const { index, sent } = await ready({ a: 'A' }, memory);
+			expect(await index.processNow('a')).toBe(true);
+			expect(sent).toEqual([['A']]);
+		});
 	});
 
 	it('keeps the entry of a note that a folder setting leaves out, so that changing it back sends nothing', async () => {
@@ -617,7 +708,7 @@ describe('NoteIndex, keeping up to date', () => {
 			const { index, sent, sync } = await ready({ a: 'A' }, memory);
 			await sync(indexFiles({ '1.json': first, '2.json': second }));
 			expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
-			await pass(SETTLE_MS);
+			await pass(AWAIT_NOTE_MS);
 			expect(entriesIn(memory).map(({ fingerprint: print }) => print)).toEqual([fingerprint(text)]);
 			expect(sent).toEqual([]);
 		},

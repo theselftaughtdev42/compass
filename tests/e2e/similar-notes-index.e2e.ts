@@ -194,6 +194,56 @@ test.describe('once every note is ready', () => {
 	});
 });
 
+test.describe('when index files sync before the notes', () => {
+	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED, 'Sleeping/Old.md': 'As it was.' } } });
+
+	/** Writes the index file as another device would, with `note` given an entry for `text`. */
+	function syncEntry(vaultPath: string, note: string, text: string): void {
+		const [name] = readdirSync(indexFolder(vaultPath));
+		const file = path.join(indexFolder(vaultPath), name!);
+		const { version, entries } = JSON.parse(readFileSync(file, 'utf8')) as {
+			version: number;
+			entries: { note: string; fingerprint: string }[];
+		};
+		const synced = { ...entries[0]!, note, fingerprint: fingerprint(text) };
+		writeFileSync(file, JSON.stringify({ version, entries: [...entries.filter((entry) => entry.note !== note), synced] }));
+	}
+
+	test('keeps the entry of a note this device does not have', async ({ obsidian, voyage }) => {
+		test.slow();
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 4 notes');
+		voyage.requests.length = 0;
+
+		syncEntry(vaultPath, 'Sleeping/Afar.md', 'Afar\n\nFrom afar.');
+		// Past the 30 seconds after which entries are removed.
+		await page.waitForTimeout(40_000);
+		expect(indexedNotes(vaultPath)).toContain('Sleeping/Afar.md');
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'Afar.md'), 'From afar.');
+		await expect(panel(page)).toContainText('Ready: 5 notes prepared. Compass');
+		expect(voyage.requests).toEqual([]);
+	});
+
+	test('keeps the new entry of an edited note until the edit arrives', async ({ obsidian, voyage }) => {
+		test.slow();
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 4 notes');
+		voyage.requests.length = 0;
+
+		const edited = 'Old\n\nAs it is now.';
+		syncEntry(vaultPath, 'Sleeping/Old.md', edited);
+		// Past the minute in which changes are saved.
+		await page.waitForTimeout(70_000);
+		expect(indexFiles(vaultPath).join('')).toContain(fingerprint(edited));
+		await expect(panel(page)).toContainText('Ready: 3 notes prepared. 1 changed note is to be updated soon.');
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'Old.md'), 'As it is now.');
+		await expect(panel(page)).toContainText('Ready: 4 notes prepared. Compass');
+		expect(voyage.requests).toEqual([]);
+	});
+});
+
 test.describe('with notes that take several requests', () => {
 	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED, ...LONG } } });
 

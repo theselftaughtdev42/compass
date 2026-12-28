@@ -20,8 +20,8 @@ export type StopReason = EmbeddingFailure | 'index-files';
  * - `lint-issues`: it does nothing until they are fixed;
  * - `no-usable-folder`: the main notes folder isn't set or is missing;
  * - `starting`: finding out which notes need processing;
- * - `preparing`: `done` of `total` notes are in the index, not counting those still being edited;
- * - `ready`: every one of `total` notes is, and `waiting` more are to be processed once editing has settled;
+ * - `preparing`: `done` of `total` notes are in the index, not counting those still being edited or synced;
+ * - `ready`: every one of `total` notes is, and `waiting` more are to be processed once editing or sync has settled;
  * - `stopped`: something failed.
  */
 export type NoteIndexState =
@@ -41,6 +41,12 @@ export const SAVE_UPDATES_EVERY_MS = 60_000;
  * have gone unchanged for as long, as sync can bring an entry before its note.
  */
 export const SETTLE_MS = 30_000;
+
+/**
+ * How long a note's own entry is left alone after sync brings one for another text, as the note itself may be on
+ * its way. Longer than {@link SETTLE_MS}, as sync can take minutes, and waiting only leaves the note out of date.
+ */
+export const AWAIT_NOTE_MS = 5 * 60_000;
 
 /** How long until a note that couldn't be read is tried again. */
 export const READ_AGAIN_MS = 30_000;
@@ -105,6 +111,11 @@ class Entries {
 		this.embeddings.set(fingerprint, embedding);
 	}
 
+	/** Whether `note` has an entry of its own for any other text. */
+	hasOther(note: string, fingerprint: string | null): boolean {
+		return [...(this.owned.get(note) ?? [])].some((print) => print !== fingerprint);
+	}
+
 	/** Whether `note` has an entry of its own for the text. */
 	has(note: string, fingerprint: string): boolean {
 		return this.owned.get(note)?.has(fingerprint) ?? false;
@@ -131,6 +142,15 @@ export class NoteIndex {
 	private filesChanged = false;
 	/** When the index files will have gone unchanged for {@link SETTLE_MS}. */
 	private filesSettleAt = 0;
+	/** The {@link entryId} of each entry in the index files when last loaded, or saved since. */
+	private inFiles = new Set<string>();
+	/** Notes whose entry sync has brought or changed, by path, with when to stop waiting for the note to follow. */
+	private readonly awaited = new Map<string, number>();
+	/**
+	 * Paths this device saw a note deleted or renamed from. Only their entries are removed: any other note that isn't
+	 * here may be on another device, and not synced yet or at all.
+	 */
+	private readonly gone = new Set<string>();
 	/** Entries not yet saved, by note. */
 	private readonly unsaved = new Map<string, IndexEntry>();
 	private saveTimer: number | null = null;
@@ -221,7 +241,11 @@ export class NoteIndex {
 
 	/** Takes note of main notes or sleeping notes created, written, deleted or renamed, at each of `paths`. */
 	notesChanged(...paths: string[]): void {
-		// While off nothing is tracked: once on, every note is looked at.
+		for (const path of paths) {
+			if (this.deps.exists(path)) this.gone.delete(path);
+			else this.gone.add(path);
+		}
+		// While off nothing else is tracked: once on, every note is looked at.
 		if (this.disposed || this.key === null) return;
 		for (const path of paths) this.settling.set(path, Date.now() + SETTLE_MS);
 		this.needsPass = true;
@@ -324,6 +348,10 @@ export class NoteIndex {
 		const found = await this.findTexts(notes, interrupted);
 		if (!found) return false;
 		this.found = found;
+		for (const [path, until] of this.awaited) {
+			const print = found.get(path);
+			if (until <= now || print === undefined || !this.entries?.hasOther(path, print)) this.awaited.delete(path);
+		}
 		this.tell();
 		this.answerAsks();
 
@@ -352,8 +380,9 @@ export class NoteIndex {
 			await this.save();
 			if (interrupted()) return false;
 			this.prepared = true;
-		} else if (this.mayTidy() && this.deps.files.isUntidy(this.wantedEntry)) {
-			void this.save();
+		} else if (this.mayTidy()) {
+			if (this.deps.files.isUntidy(this.wantedEntry)) void this.save();
+			else this.forgetGone();
 		}
 		// Whatever is left can't be processed now.
 		for (const path of [...this.asks.keys()]) this.answer(path, false);
@@ -368,7 +397,10 @@ export class NoteIndex {
 			if (interrupted()) return null;
 			if (print === null && !this.isListed(note.path)) continue;
 			found.set(note.path, print);
-			if (print) this.adopt(note.path, print);
+			const before = this.found?.get(note.path);
+			// The note has changed here, so it is no longer an old one that sync has yet to replace.
+			if (before !== undefined && before !== null && print !== null && before !== print) this.awaited.delete(note.path);
+			if (print && !this.isAwaited(note.path)) this.adopt(note.path, print);
 		}
 		for (const path of this.known.keys()) if (!found.has(path)) this.known.delete(path);
 		return found;
@@ -390,7 +422,18 @@ export class NoteIndex {
 			const embedding = print ? before?.embeddingOf(print) : undefined;
 			if (print && embedding !== undefined) entries.addEmbedding(print, embedding);
 		}
-		for (const entry of files.entries()) if (entry.model === EMBEDDING_MODEL) entries.addSaved(entry);
+		const inFiles = new Set<string>();
+		for (const entry of files.entries()) {
+			if (entry.model !== EMBEDDING_MODEL) continue;
+			entries.addSaved(entry);
+			const id = entryId(entry);
+			inFiles.add(id);
+			if (this.inFiles.has(id)) continue;
+			this.awaited.set(entry.note, Date.now() + AWAIT_NOTE_MS);
+			// Another device has the note. The first load says nothing of that: every entry is new to it.
+			if (before) this.gone.delete(entry.note);
+		}
+		this.inFiles = inFiles;
 		for (const entry of this.unsaved.values()) entries.replace(entry);
 		this.entries = entries;
 	}
@@ -475,8 +518,10 @@ export class NoteIndex {
 			const entries = [...this.unsaved.values()];
 			const left = entries.length === 0 ? [] : await this.deps.files.save(entries);
 			for (const entry of entries) {
+				if (left.includes(entry)) continue;
+				this.inFiles.add(entryId(entry));
 				// Unless a newer one has taken its place meanwhile.
-				if (!left.includes(entry) && this.unsaved.get(entry.note) === entry) this.unsaved.delete(entry.note);
+				if (this.unsaved.get(entry.note) === entry) this.unsaved.delete(entry.note);
 			}
 			if (left.length > 0) {
 				this.entries = null;
@@ -486,6 +531,7 @@ export class NoteIndex {
 				this.tell();
 			} else if (this.mayTidy()) {
 				await this.deps.files.tidy(this.wantedEntry);
+				this.forgetGone();
 			}
 		});
 		return this.fileWork;
@@ -500,21 +546,29 @@ export class NoteIndex {
 
 	/**
 	 * The entry the files should have for a note. A note that is there but is no longer a main note or sleeping
-	 * note keeps what it has, so that changing a folder setting and back sends nothing.
+	 * note keeps what it has, so that changing a folder setting and back sends nothing. So does one that isn't
+	 * there but wasn't seen to go.
 	 */
 	private readonly wantedEntry = (path: string): string | null | undefined => {
+		if (this.isAwaited(path)) return undefined;
 		const print = this.found?.get(path);
 		if (print) return print;
-		return print === '' || !this.deps.exists(path) ? null : undefined;
+		return print === '' || (this.gone.has(path) && !this.deps.exists(path)) ? null : undefined;
 	};
 
-	/** Starts another pass when the next note settles, or it is time to read a note again or tidy the files. */
+	/** Forgets the notes that are gone and have no entry left, so that one made again elsewhere keeps its new entry. */
+	private forgetGone(): void {
+		const left = new Set([...this.deps.files.entries().map(({ note }) => note), ...this.unsaved.keys()]);
+		for (const path of this.gone) if (!left.has(path)) this.gone.delete(path);
+	}
+
+	/** Starts another pass when the next note settles or is no longer awaited, or it is time to read a note again or tidy the files. */
 	private wakeLater(): void {
 		this.stopWakeTimer();
 		// Held up: the pass made once it goes on sees to the rest.
 		if (!this.mayProcess() || !this.found) return;
 		const now = Date.now();
-		const times = [...this.settling.values()];
+		const times = [...this.settling.values(), ...this.awaited.values()];
 		if ([...this.found.values()].includes(null)) times.push(now + READ_AGAIN_MS);
 		if (now < this.filesSettleAt && this.deps.files.isUntidy(this.wantedEntry)) times.push(this.filesSettleAt);
 		if (times.length === 0) return;
@@ -548,9 +602,14 @@ export class NoteIndex {
 		return print !== null && (this.entries?.has(path, print) ?? false);
 	}
 
-	/** Whether the note's text is left for now, as it is still being edited and no one has asked for it. */
+	/** Whether the note's text is left for now, as it is still being edited or synced and no one has asked for it. */
 	private isSettling(path: string): boolean {
-		return this.settling.has(path) && !this.asks.has(path);
+		return (this.settling.has(path) && !this.asks.has(path)) || this.isAwaited(path);
+	}
+
+	/** Whether the note may be an old one that sync has yet to replace, and no one has asked for it. */
+	private isAwaited(path: string): boolean {
+		return (this.awaited.get(path) ?? 0) > Date.now() && !this.asks.has(path);
 	}
 
 	/** Whether the note at `path` is still a main note or sleeping note. */
@@ -582,4 +641,9 @@ export class NoteIndex {
 		this.told = state;
 		for (const listener of this.listeners) listener();
 	}
+}
+
+/** Tells apart entries that differ in note or text. */
+function entryId({ note, fingerprint }: IndexEntry): string {
+	return `${fingerprint} ${note}`;
 }
