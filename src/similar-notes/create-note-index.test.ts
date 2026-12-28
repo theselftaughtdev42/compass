@@ -2,7 +2,7 @@ import type { App, Component } from 'obsidian';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestUrl, TAbstractFile, TFile, TFolder } from '../tests/support/obsidian';
 import type { NoteIndex } from './note-index';
-import { createNoteIndex, notesToIndex, readNote, vaultIndexFolder, watchVault } from './create-note-index';
+import { createNoteIndex, notesToIndex, readNote, readOtherNote, vaultIndexFolder, watchVault } from './create-note-index';
 
 const FOLDERS = { mainNotesFolder: 'Main', sleepingFolder: 'Main/Asleep' };
 
@@ -105,6 +105,23 @@ describe('readNote', () => {
 	});
 });
 
+describe('readOtherNote', () => {
+	it('reads any note but a main note, titled by its whole name', async () => {
+		const { app } = setup();
+		const read = (path: string) => readOtherNote(app, path, () => FOLDERS);
+		expect(await read('Other.md')).toEqual({ title: 'Other', content: 'Text of Other.md' });
+		expect(await read('Main/Inbox/In.md')).toEqual({ title: 'In', content: 'Text of Main/Inbox/In.md' });
+		for (const path of ['Main/1a.md', 'Main/pic.png', 'Gone.md']) expect(await read(path)).toBeNull();
+	});
+
+	it('is null for a note that is moved while it is read', async () => {
+		const { app } = setup();
+		const reading = readOtherNote(app, 'Other.md', () => FOLDERS);
+		app.vault.getFileByPath('Other.md')!.path = 'Main/1b.md';
+		expect(await reading).toBeNull();
+	});
+});
+
 describe('vaultIndexFolder', () => {
 	it('makes the folder when first needed, and lists, reads and changes its files', async () => {
 		const { app, contents } = setup();
@@ -130,7 +147,7 @@ describe('watchVault', () => {
 	it('tells the index of changes to main notes, sleeping notes and index files only', () => {
 		const handlers = new Map<string, (file: TAbstractFile, oldPath?: string) => void>();
 		const app = { vault: { on: (name: string, cb: () => void) => handlers.set(name, cb) } } as unknown as App;
-		const index = { notesChanged: vi.fn(), indexFilesChanged: vi.fn() };
+		const index = { notesChanged: vi.fn(), noteRenamed: vi.fn(), indexFilesChanged: vi.fn() };
 		const owner = { registerEvent: vi.fn() };
 		watchVault(app, owner as unknown as Component, index as unknown as NoteIndex, () => FOLDERS);
 		expect(owner.registerEvent).toHaveBeenCalledTimes(4);
@@ -146,6 +163,9 @@ describe('watchVault', () => {
 			['Main/Asleep/An idea.md', 'Main/1b.md'],
 			['Main/1c.md'],
 		]);
+		// The note's new path with its old one, before its text is looked at.
+		expect(index.noteRenamed.mock.calls[0]).toEqual(['Main/Asleep/An idea.md', 'Main/1b.md']);
+		expect(index.noteRenamed.mock.invocationCallOrder[0]).toBeLessThan(index.notesChanged.mock.invocationCallOrder[3]!);
 		expect(index.indexFilesChanged).not.toHaveBeenCalled();
 
 		handlers.get('create')!(new TFile('compass-embeddings/a.json'));

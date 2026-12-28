@@ -7,7 +7,7 @@ import {
 	MAX_BYTES_PER_REQUEST,
 	MAX_TEXTS_PER_REQUEST,
 } from './embedding-service';
-import { encodeEmbedding, IndexEntry, IndexFiles } from './index-files';
+import { decodeEmbedding, encodeEmbedding, IndexEntry, IndexFiles } from './index-files';
 import { fingerprint, noteText } from './note-text';
 
 /** Why processing stopped: Voyage's failure, or the index files couldn't be read or saved. */
@@ -29,6 +29,35 @@ export type NoteIndexState =
 	| { kind: 'preparing'; done: number; total: number }
 	| { kind: 'ready'; total: number; waiting: number }
 	| { kind: 'stopped'; reason: StopReason };
+
+/** What an index does while the lint state is `lint`, or null if that doesn't hold it up. */
+export function waitingOnLint(lint: LintState): NoteIndexState | null {
+	switch (lint) {
+		case 'pending':
+			return { kind: 'waiting' };
+		case 'has-issues':
+			return { kind: 'lint-issues' };
+		case 'no-usable-folder':
+			return { kind: 'no-usable-folder' };
+		case 'clean':
+			return null;
+	}
+}
+
+/** A note in the index, and how close in meaning it is to the note asked about. */
+export interface RankedNote {
+	path: string;
+	/** Cosine similarity, at most 1. */
+	similarity: number;
+}
+
+/**
+ * Why no similar notes could be found: what stopped processing or the request, the note couldn't be read, or
+ * processing was held up meanwhile, so it is worth asking again once {@link NoteIndex.state} is `ready`.
+ */
+export type SearchFailure = StopReason | 'unreadable' | 'interrupted';
+
+export type SearchResult = { ok: true; notes: RankedNote[] } | { ok: false; reason: SearchFailure };
 
 /** How long embeddings wait to be saved while notes are first prepared, so that not every request rewrites, and syncs, a file. */
 export const SAVE_EVERY_MS = 10_000;
@@ -70,6 +99,8 @@ export interface NoteIndexDeps {
 	notes(): NoteToIndex[];
 	/** The content of the note at `path`, or null if it can't be read or is no longer a main note or sleeping note. */
 	read(path: string): Promise<string | null>;
+	/** The title and content of the note at `path`, or null if it can't be read or is a main note. */
+	readOther(path: string): Promise<{ title: string; content: string } | null>;
 	/** Whether there is a file at `path`, whatever kind of note it is. */
 	exists(path: string): boolean;
 	embeddings: EmbeddingService;
@@ -121,6 +152,13 @@ class Entries {
 		return this.owned.get(note)?.has(fingerprint) ?? false;
 	}
 
+	/** The embedding to compare `note` by: its text's, or that of an older text if it has no entry for this one yet. */
+	latestFor(note: string, fingerprint: string | null): string | undefined {
+		const prints = this.owned.get(note);
+		const print = fingerprint !== null && prints?.has(fingerprint) ? fingerprint : [...(prints ?? [])].pop();
+		return print === undefined ? undefined : this.embeddings.get(print);
+	}
+
 	/** The text's embedding, whichever note it was made for. */
 	embeddingOf(fingerprint: string): string | undefined {
 		return this.embeddings.get(fingerprint);
@@ -151,6 +189,8 @@ export class NoteIndex {
 	 * here may be on another device, and not synced yet or at all.
 	 */
 	private readonly gone = new Set<string>();
+	/** The embeddings of renamed notes' old texts, by new path, until their new ones are in the index. */
+	private readonly renamed = new Map<string, string>();
 	/** Entries not yet saved, by note. */
 	private readonly unsaved = new Map<string, IndexEntry>();
 	private saveTimer: number | null = null;
@@ -176,6 +216,8 @@ export class NoteIndex {
 	private disposed = false;
 	/** Fingerprints already worked out, so an unchanged note is read once. By path, with what they depend on. */
 	private readonly known = new Map<string, { basis: string; fingerprint: string }>();
+	/** The embedding of the latest text sent only because someone asked about its note. Never saved. */
+	private askedText: { fingerprint: string; embedding: string } | null = null;
 	private readonly listeners = new Set<() => void>();
 	/** The state {@link listeners} were last told of. */
 	private told = JSON.stringify(this.state);
@@ -183,16 +225,10 @@ export class NoteIndex {
 	constructor(private readonly deps: NoteIndexDeps) {}
 
 	get state(): NoteIndexState {
-		if (this.key === null) return { kind: 'off' };
+		if (this.key === null || this.disposed) return { kind: 'off' };
 		if (this.stopReason) return { kind: 'stopped', reason: this.stopReason };
-		switch (this.deps.lintState()) {
-			case 'pending':
-				return { kind: 'waiting' };
-			case 'has-issues':
-				return { kind: 'lint-issues' };
-			case 'no-usable-folder':
-				return { kind: 'no-usable-folder' };
-		}
+		const onLint = waitingOnLint(this.deps.lintState());
+		if (onLint) return onLint;
 		if (!this.found) return { kind: 'starting' };
 		let done = 0;
 		let due = 0;
@@ -205,6 +241,11 @@ export class NoteIndex {
 		}
 		if (this.prepared && due === 0) return { kind: 'ready', total: done, waiting };
 		return { kind: 'preparing', done, total: done + due };
+	}
+
+	/** How many main notes and sleeping notes have text that isn't in the index yet. */
+	get outOfDate(): number {
+		return [...(this.found ?? [])].filter(([path, print]) => print !== '' && !this.isDone(path, print)).length;
 	}
 
 	/** Calls `listener` whenever {@link state} changes. Returns a function that stops it. */
@@ -234,6 +275,8 @@ export class NoteIndex {
 				// Turned on again, look at everything afresh: files may have been deleted while it was off.
 				this.entries = null;
 				this.settling.clear();
+				this.renamed.clear();
+				this.askedText = null;
 			}
 		}
 		this.start();
@@ -243,13 +286,26 @@ export class NoteIndex {
 	notesChanged(...paths: string[]): void {
 		for (const path of paths) {
 			if (this.deps.exists(path)) this.gone.delete(path);
-			else this.gone.add(path);
+			else {
+				this.gone.add(path);
+				this.renamed.delete(path);
+			}
 		}
 		// While off nothing else is tracked: once on, every note is looked at.
 		if (this.disposed || this.key === null) return;
 		for (const path of paths) this.settling.set(path, Date.now() + SETTLE_MS);
 		this.needsPass = true;
 		this.start();
+	}
+
+	/**
+	 * Takes note that a note was renamed or moved, so that it can still be compared by its old text until its new text,
+	 * which its title is part of, is in the index. {@link notesChanged} must be told too, afterwards.
+	 */
+	noteRenamed(path: string, oldPath: string): void {
+		const embedding = this.comparable(oldPath);
+		if (embedding === undefined) this.renamed.delete(path);
+		else this.renamed.set(path, embedding);
 	}
 
 	/** Takes note of index files created, written or deleted, by sync, the user or this index itself. */
@@ -275,6 +331,44 @@ export class NoteIndex {
 		});
 	}
 
+	/**
+	 * Every other main note and sleeping note, most similar in meaning to the note at `path` first. That can be any
+	 * note but a main note. One that isn't asleep is sent to Voyage for this alone, unless its text was the last one
+	 * sent that way or there is nothing to compare it with. A note that is out of date is compared by its old text.
+	 * A failure to send it doesn't stop background processing.
+	 */
+	async findSimilar(path: string): Promise<SearchResult> {
+		// For a note outside the index too, as this looks at every changed note first.
+		const isIndexed = await this.processNow(path);
+		const heldUp = this.whyNotReady();
+		if (heldUp) return heldUp;
+		if (this.othersThan(path).length === 0) return { ok: true, notes: [] };
+
+		let embedding = isIndexed ? this.comparable(path) : undefined;
+		if (embedding === undefined) {
+			const sent = await this.embedOther(path);
+			if (!sent.ok) return sent;
+			embedding = sent.embedding;
+			const heldUpSince = this.whyNotReady();
+			if (heldUpSince) return heldUpSince;
+		}
+		const asked = decodeEmbedding(embedding);
+		// Listed again, as notes may have been renamed or deleted while the text was being sent.
+		const ranked = this.othersThan(path).map((other) => ({
+			path: other.path,
+			similarity: cosineSimilarity(asked, decodeEmbedding(other.embedding)),
+		}));
+		return { ok: true, notes: ranked.sort((a, b) => b.similarity - a.similarity) };
+	}
+
+	/** Goes on processing after something stopped it. */
+	tryAgain(): void {
+		if (this.stopReason === null) return;
+		this.stopReason = null;
+		this.needsPass = true;
+		this.start();
+	}
+
 	/** Stops sending and telling listeners, saving what there is so far. */
 	dispose(): void {
 		this.disposed = true;
@@ -282,6 +376,54 @@ export class NoteIndex {
 		void this.save();
 		this.refuseAsks();
 		this.listeners.clear();
+	}
+
+	/** Null if notes can be compared now. */
+	private whyNotReady(): { ok: false; reason: SearchFailure } | null {
+		const { state } = this;
+		if (state.kind === 'ready') return null;
+		return { ok: false, reason: state.kind === 'stopped' ? state.reason : 'interrupted' };
+	}
+
+	/** Every note but the one at `path` that has an embedding to compare, as they are now. */
+	private othersThan(path: string): { path: string; embedding: string }[] {
+		return this.deps.notes().flatMap((note) => {
+			const embedding = note.path === path ? undefined : this.comparable(note.path);
+			return embedding === undefined ? [] : [{ path: note.path, embedding }];
+		});
+	}
+
+	/** The embedding to compare the note at `path` by: its text's, or that of an older text if it is out of date. */
+	private comparable(path: string): string | undefined {
+		const print = this.found?.get(path) ?? null;
+		const renamed = this.isDone(path, print) ? undefined : this.renamed.get(path);
+		return renamed ?? this.entries?.latestFor(path, print);
+	}
+
+	/** The embedding of a note outside the index, sent now unless its text is known. */
+	private async embedOther(path: string): Promise<{ ok: true; embedding: string } | { ok: false; reason: SearchFailure }> {
+		const note = await this.deps.readOther(path);
+		if (!note) return { ok: false, reason: 'unreadable' };
+		const text = noteText(note.title, note.content);
+		const print = fingerprint(text);
+		const known = this.embeddingOf(print);
+		if (known !== undefined) return { ok: true, embedding: known };
+		const heldUp = this.whyNotReady();
+		if (heldUp) return heldUp;
+		const { key } = this;
+		if (key === null) return { ok: false, reason: 'interrupted' };
+		const result = await this.deps.embeddings.embed([text], key);
+		// Turned off, or given another key, since: what the old one says no longer counts.
+		if (this.disposed || key !== this.key) return { ok: false, reason: 'interrupted' };
+		if (!result.ok) return result;
+		const embedding = encodeEmbedding(result.embeddings[0] ?? []);
+		this.askedText = { fingerprint: print, embedding };
+		return { ok: true, embedding };
+	}
+
+	/** A text's embedding if it has been sent before, whichever note it was sent for. */
+	private embeddingOf(print: string): string | undefined {
+		return this.entries?.embeddingOf(print) ?? (this.askedText?.fingerprint === print ? this.askedText.embedding : undefined);
 	}
 
 	private mayProcess(): boolean {
@@ -493,7 +635,7 @@ export class NoteIndex {
 	 */
 	private adopt(path: string, print: string): boolean {
 		if (this.isDone(path, print)) return true;
-		const embedding = this.entries?.embeddingOf(print);
+		const embedding = this.embeddingOf(print);
 		if (embedding === undefined) return false;
 		this.add(path, print, embedding);
 		return true;
@@ -503,6 +645,7 @@ export class NoteIndex {
 	private add(note: string, fingerprint: string, embedding: string): void {
 		const entry: IndexEntry = { note, model: EMBEDDING_MODEL, fingerprint, embedding };
 		this.entries?.replace(entry);
+		this.renamed.delete(note);
 		this.unsaved.set(note, entry);
 		this.saveTimer ??= window.setTimeout(() => void this.save(), this.prepared ? SAVE_UPDATES_EVERY_MS : SAVE_EVERY_MS);
 	}
@@ -646,4 +789,20 @@ export class NoteIndex {
 /** Tells apart entries that differ in note or text. */
 function entryId({ note, fingerprint }: IndexEntry): string {
 	return `${fingerprint} ${note}`;
+}
+
+/** How close two embeddings are in direction, from -1 to 1. 0 if either has no direction or they can't be compared. */
+export function cosineSimilarity(a: Float32Array, b: Float32Array): number {
+	if (a.length !== b.length) return 0;
+	let dot = 0;
+	let aa = 0;
+	let bb = 0;
+	for (let i = 0; i < a.length; i++) {
+		const x = a[i] ?? 0;
+		const y = b[i] ?? 0;
+		dot += x * y;
+		aa += x * x;
+		bb += y * y;
+	}
+	return aa === 0 || bb === 0 ? 0 : dot / Math.sqrt(aa * bb);
 }

@@ -50,7 +50,7 @@ test.describe('from a fresh start', () => {
 		const settings = await obsidian.openSettings('Compass');
 		const similarNotes = settings.setting('Find similar notes');
 		await expect(similarNotes).toContainText('sends the text of your main notes and sleeping notes to Voyage');
-		await expect(similarNotes).toContainText("can't show similar notes yet");
+		await expect(similarNotes).toContainText('any other note only when you ask about it');
 		await expect(similarNotes.locator('.checkbox-container')).not.toHaveClass(/is-enabled/);
 		await expect(settings.setting('Voyage key')).toContainText('trains its models on what it is sent unless you opt out');
 		await expect(settings.setting('Voyage key')).toContainText('needs a payment card on file');

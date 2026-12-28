@@ -1,7 +1,7 @@
 import { Notice, TFile } from 'obsidian';
+import { addNoteMenuItem } from '../commands/note-menu';
 import type CompassPlugin from '../main';
-import { sleepingFolderProblem } from '../lint/vault-notes';
-import { MENU_SECTION } from '../utils/constants';
+import { notANoteProblem, sleepingFolderProblem } from '../lint/vault-notes';
 import { noteKind, pathInFolder } from '../utils/folder-path';
 
 const NAME = 'Put to sleep';
@@ -20,18 +20,12 @@ export function registerPutToSleep(plugin: CompassPlugin): void {
 			else new Notice(sleepingFolderProblem(plugin.app, plugin.settings) ?? 'Open a note first');
 		},
 	});
-	plugin.registerEvent(
-		workspace.on('file-menu', (menu, file) => {
-			if (!(file instanceof TFile) || putToSleepProblem(plugin, file)) return;
-			menu.addItem((item) =>
-				item
-					.setTitle(NAME)
-					.setIcon(ICON)
-					.setSection(MENU_SECTION)
-					.onClick(() => void putToSleep(plugin, file)),
-			);
-		}),
-	);
+	addNoteMenuItem(plugin, {
+		name: NAME,
+		icon: ICON,
+		isOffered: (file) => putToSleepProblem(plugin, file) === null,
+		run: (note) => void putToSleep(plugin, note),
+	});
 }
 
 /**
@@ -62,9 +56,8 @@ export async function putToSleep(plugin: CompassPlugin, note: TFile): Promise<vo
 
 /** Why `note` can't be put to sleep, or null if it can, going by the folder settings and where the note is. */
 function putToSleepProblem(plugin: CompassPlugin, note: TFile): string | null {
-	const problem = sleepingFolderProblem(plugin.app, plugin.settings);
+	const problem = sleepingFolderProblem(plugin.app, plugin.settings) ?? notANoteProblem(note);
 	if (problem) return problem;
-	if (note.extension !== 'md') return `"${note.name}" isn't a note`;
 	switch (noteKind(note.path, plugin.settings)) {
 		case 'main':
 			return `"${note.basename}" is a main note, so it can't be put to sleep`;

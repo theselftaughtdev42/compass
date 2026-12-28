@@ -1,10 +1,10 @@
 import { Platform, TAbstractFile, TFile } from 'obsidian';
 import type CompassPlugin from '../main';
 import { LintStore } from '../lint/lint-store';
-import { LintTabId } from '../lint/panel-state';
 import { collectMainNotes } from '../lint/vault-notes';
 import { lintOptionsFrom } from '../settings-defaults';
 import { COMPASS_VIEW_TYPE, CompassView } from '../ui/compass-view';
+import type { PanelTabId } from '../ui/panel-chrome';
 import { addStatusBarItem } from '../ui/status-bar';
 import { COMPASS_ICON } from '../utils/constants';
 import { noteKind } from '../utils/folder-path';
@@ -66,7 +66,7 @@ function watchPaths(plugin: CompassPlugin, store: LintStore): void {
 }
 
 /** Reveals the Compass panel on `tab`. */
-async function showPanelTab(plugin: CompassPlugin, tab: LintTabId): Promise<void> {
+export async function showPanelTab(plugin: CompassPlugin, tab: PanelTabId): Promise<void> {
 	const view = await openCompassPanel(plugin);
 	view?.selectTab(tab);
 }

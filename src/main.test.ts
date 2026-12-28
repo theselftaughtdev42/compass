@@ -6,6 +6,7 @@ const store = { settingsChanged: vi.fn(), onStateChange: vi.fn(() => () => {}), 
 vi.mock('./commands/lint', () => ({ registerLint: vi.fn(() => store) }));
 vi.mock('./create/new-note', () => ({ registerNoteCreation: vi.fn() }));
 vi.mock('./sleep/put-to-sleep', () => ({ registerPutToSleep: vi.fn() }));
+vi.mock('./similar-notes/ask', () => ({ registerFindSimilarNotes: vi.fn() }));
 
 /** A loaded plugin over saved `data`, with a vault that can fire renames. */
 async function load(data: unknown = null, secrets: string[] = []) {

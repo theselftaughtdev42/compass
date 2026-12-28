@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import '../tests/support/dom';
 import { press, texts } from '../tests/support/dom';
-import type { NoteGroup, NoteRef, ReportIssue } from '../lint/report';
+import type { NoteGroup, ReportIssue } from '../lint/report';
+import type { NoteRef } from '../utils/folder-path';
 import { AddNoteLink, renderGroups, renderIssues } from './lint-tree';
 
 const ORPHAN: ReportIssue = {

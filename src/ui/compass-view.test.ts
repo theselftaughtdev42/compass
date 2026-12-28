@@ -7,8 +7,10 @@ import { AUTO_LINT_MS, LintSettings, LintStore } from '../lint/lint-store';
 import type { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 import { TFile } from '../tests/support/obsidian';
-import type { NoteIndex, NoteIndexState } from '../similar-notes/note-index';
+import type { NoteIndex, NoteIndexState, SearchResult } from '../similar-notes/note-index';
 import { SimilarNotes } from '../similar-notes/similar-notes';
+import { similarNotesDeps } from '../tests/support/similar-notes';
+import { noteKind } from '../utils/folder-path';
 import { CompassView } from './compass-view';
 
 function note(basename: string, previous?: string): CompassNoteInput {
@@ -58,7 +60,21 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	}
 	const isMainNote = (file: ObsidianFile) => file.path.startsWith('Main/');
 	const similarSettings = { similarNotes, voyageKeySecret: '' };
-	const similar = new SimilarNotes({ settings: () => similarSettings, hasSecret: (name) => name === 'voyage' });
+	const putToSleep = vi.fn();
+	const tryAgain = vi.fn();
+	/** What asking for similar notes finds. */
+	const search = { result: { ok: true, notes: [] } as SearchResult };
+	const folders = { mainNotesFolder: 'Main', sleepingFolder: 'Sleeping' };
+	const similar = new SimilarNotes(
+		similarNotesDeps({
+			settings: () => similarSettings,
+			hasSecret: (name) => name === 'voyage',
+			index: () => ({ state: index.state, outOfDate: 0, findSimilar: async () => search.result, tryAgain }),
+			noteKind: (path) => (files.has(path) ? noteKind(path, folders) : null),
+			mainNoteNames: () => [...files].filter((path) => path.startsWith('Main/')).map((path) => path.slice(5, -3)),
+			putToSleep,
+		}),
+	);
 	/** Changes the Similar notes settings, as the settings tab does. */
 	const setSimilar = (changed: Partial<typeof similarSettings>) => {
 		Object.assign(similarSettings, changed);
@@ -81,7 +97,7 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...args);
 	const emptyText = () => texts(el, '.compass-lint-empty-text')[0];
 	const groups = () => texts(el, '.compass-lint-group > .tree-item-self .tree-item-inner');
-	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar, setIndex };
+	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar, setIndex, similar, search, putToSleep, tryAgain };
 }
 
 beforeEach(() => {
@@ -246,7 +262,7 @@ describe('CompassView', () => {
 			setIndex({ kind: 'preparing', done: 40, total: 900 });
 			expect(emptyText()).toBe('Preparing your notes: 40 of 900');
 			setIndex({ kind: 'ready', total: 900, waiting: 0 });
-			expect(emptyText()).toBe("Ready: 900 notes prepared. Compass can't show similar notes yet.");
+			expect(emptyText()).toContain('Ready: 900 notes prepared. Run "Find similar notes" on a note');
 			setIndex({ kind: 'ready', total: 899, waiting: 1 });
 			expect(emptyText()).toContain('Ready: 899 notes prepared. 1 changed note is to be updated soon.');
 			setIndex({ kind: 'ready', total: 898, waiting: 2 });
@@ -262,6 +278,69 @@ describe('CompassView', () => {
 			all.view.selectTab('similar');
 			return all;
 		}
+
+		describe('once asked', () => {
+			/** Asks about a note outside the main notes, with `result` found. */
+			async function asked(result: SearchResult) {
+				const all = await withKey();
+				all.files.add('Inbox/Idea.md').add('Sleeping/Old.md');
+				all.setIndex({ kind: 'ready', total: 2, waiting: 0 });
+				all.search.result = result;
+				const ask = async (path: string) => {
+					all.similar.ask(path);
+					await vi.advanceTimersByTimeAsync(0);
+				};
+				await ask('Inbox/Idea.md');
+				return { ...all, ask, panel: () => texts(all.el, '[role=tabpanel]')[0] };
+			}
+			const FOUND: SearchResult = {
+				ok: true,
+				notes: [
+					{ path: 'Main/1a-B.md', similarity: 0.9 },
+					{ path: 'Sleeping/Old.md', similarity: 0.6 },
+				],
+			};
+
+			it('lists similar notes, which open, with strength and place', async () => {
+				const { el, openFile } = await asked(FOUND);
+				expect(texts(el, '.compass-lint-summary')).toEqual(['Idea']);
+				expect(texts(el, '.compass-similar-note-name')).toEqual(['1a-B', 'Old']);
+				expect(texts(el, '.compass-similar-strength')).toEqual(['Strong', 'Weak']);
+				expect(texts(el, '.compass-similar-place')).toEqual(['Next note: 1b', 'Sleeping']);
+				expect(texts(el, '.compass-similar-new-chain')).toEqual(['New chain: 2a']);
+				el.querySelector<HTMLElement>('.compass-similar-note a.internal-link')!.click();
+				await Promise.resolve();
+				expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ path: 'Main/1a-B.md' }));
+				expect(texts(el, '.compass-similar-note-name')).toHaveLength(2);
+			});
+
+			it('says nothing is similar, still offering a new chain and putting the note to sleep', async () => {
+				const { el, emptyText, putToSleep, ask } = await asked({ ok: true, notes: [] });
+				expect(emptyText()).toBe('No similar notes found.');
+				expect(texts(el, '.compass-similar-new-chain')).toEqual(['New chain: 2a']);
+				el.querySelector<HTMLElement>('.compass-similar-sleep')!.click();
+				expect(putToSleep).toHaveBeenCalledWith('Inbox/Idea.md');
+				await ask('Sleeping/Old.md');
+				expect(el.querySelector('.compass-similar-new-chain')).not.toBeNull();
+				expect(el.querySelector('.compass-similar-sleep')).toBeNull();
+			});
+
+			it('says why it failed and tries again', async () => {
+				const { el, emptyText, search } = await asked({ ok: false, reason: 'offline' });
+				expect(emptyText()).toBe(`Couldn't find notes similar to "Idea". Compass couldn't reach Voyage.`);
+				search.result = FOUND;
+				el.querySelector<HTMLElement>('.compass-lint-empty-state a')!.click();
+				await vi.advanceTimersByTimeAsync(0);
+				expect(texts(el, '.compass-similar-note-name')).toHaveLength(2);
+			});
+		});
+
+		it('offers to go on preparing notes once it has stopped', async () => {
+			const { el, setIndex, tryAgain } = await withKey();
+			setIndex({ kind: 'stopped', reason: 'offline' });
+			el.querySelector<HTMLElement>('.compass-lint-empty-state a')!.click();
+			expect(tryAgain).toHaveBeenCalledTimes(1);
+		});
 
 		it('links to the lint issues that hold it up', async () => {
 			const { el, emptyText, setIndex } = await withKey();

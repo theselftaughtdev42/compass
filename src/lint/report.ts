@@ -6,6 +6,7 @@
 import { compareIds, DottedFolgezettelId, idFromBasename } from 'dotted-folgezettel';
 import { LINT_ISSUE_NAMES, LINT_RULE_SUMMARIES, LintIssue, LintIssueKind, LintRuleId } from '../compass-rules/combined-lint';
 import { CompassNoteInput } from '../compass-rules/lint';
+import { basenameOf, NoteRef } from '../utils/folder-path';
 
 /** A fix the panel can offer for a lint issue. None exist yet (#6). */
 export type LintAction = never;
@@ -19,12 +20,6 @@ export interface ReportIssue {
 	rule: LintRuleId;
 	ruleSummary: string;
 	actions: LintAction[];
-}
-
-/** A main note named in a lint issue's detail. */
-export interface NoteRef {
-	path: string;
-	name: string;
 }
 
 export type DetailPart = string | NoteRef;
@@ -250,11 +245,6 @@ function isInSubfolder(issue: LintIssue): boolean {
 /** Only N1 has two kinds, and a note has at most one of them, so the rule decides the order. */
 function byRule(a: LintIssue, b: LintIssue): number {
 	return RULE_ORDER.indexOf(a.rule) - RULE_ORDER.indexOf(b.rule);
-}
-
-/** Filename without folder or `.md` extension. */
-export function basenameOf(path: string): string {
-	return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
 }
 
 function compareText(a: string, b: string): number {

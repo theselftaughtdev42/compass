@@ -11,6 +11,11 @@ export interface NoteFolders {
 	sleepingFolder: string;
 }
 
+/** Differs whenever either folder setting does. */
+export function foldersKey({ mainNotesFolder, sleepingFolder }: NoteFolders): string {
+	return JSON.stringify([mainNotesFolder, sleepingFolder]);
+}
+
 /** Whether a folder is set (the vault root counts). */
 export function isFolderSet(folder: string): boolean {
 	return folder !== NO_FOLDER;
@@ -72,6 +77,18 @@ function isInFolder(path: string, folder: string): boolean {
 /** The path of the file named `name` at the top level of `folder`, which must be set. */
 export function pathInFolder(folder: string, name: string): string {
 	return folder === VAULT_ROOT ? name : `${folder}/${name}`;
+}
+
+/** A note named in the Compass panel. */
+export interface NoteRef {
+	path: string;
+	/** The filename without `.md`, so with a main note's ID. */
+	name: string;
+}
+
+/** Filename without folder or `.md` extension. */
+export function basenameOf(path: string): string {
+	return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
 }
 
 /** The folder as the standard's path checks take it: `''` for the vault root. */

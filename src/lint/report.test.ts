@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lintMainNotes } from '../compass-rules/combined-lint';
 import { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS, LintOptions, titleFromBasename } from 'dotted-folgezettel';
-import { ALL_NOTES, basenameOf, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
+import { ALL_NOTES, buildReport, countText, DetailPart, LintReport, LintScope } from './report';
 
 /** Builds a note whose heading is its title unless given. */
 function note(
@@ -332,12 +332,6 @@ describe('detailParts', () => {
 		const sub: CompassNoteInput = { ...note('3-T'), heading: { text: 'Section', level: 2 } };
 		const r = report([sub]);
 		expect(partsOf(r, '3-T')).toEqual([['first heading "Section" isn\'t a # heading, should be "# T"']]);
-	});
-});
-
-describe('basenameOf', () => {
-	it('drops the folder and only a final .md extension', () => {
-		expect(basenameOf('Main/Sub/3a-Notes.md files.md')).toBe('3a-Notes.md files');
 	});
 });
 

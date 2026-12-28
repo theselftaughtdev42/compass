@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings-defaults';
 import { SimilarNotes } from '../similar-notes/similar-notes';
+import { similarNotesDeps } from '../tests/support/similar-notes';
 import { Notice, Platform, TFile, TFolder } from '../tests/support/obsidian';
 import { addStatusBarItem } from '../ui/status-bar';
 import { openCompassPanel, registerLint, toggleCompassPanel } from './lint';
@@ -158,7 +159,7 @@ function registerSetup() {
 	Object.assign(workspace, { onLayoutReady: (cb: () => void) => (layoutReady = cb) });
 	const fake = Object.assign(plugin, {
 		settings: { ...DEFAULT_SETTINGS, mainNotesFolder: 'Main' },
-		similarNotes: new SimilarNotes({ settings: () => DEFAULT_SETTINGS, hasSecret: () => false }),
+		similarNotes: new SimilarNotes(similarNotesDeps({ settings: () => DEFAULT_SETTINGS })),
 		noteIndex: {},
 		register: (cb: () => unknown) => cleanups.push(cb),
 		registerEvent: vi.fn(),

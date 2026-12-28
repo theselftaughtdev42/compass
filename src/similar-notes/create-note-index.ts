@@ -3,7 +3,7 @@ import { App, Component, requestUrl, TFile } from 'obsidian';
 import { titleFromBasename } from 'dotted-folgezettel';
 import { mainNoteFiles, sleepingNoteFiles } from '../lint/vault-notes';
 import { INDEX_FOLDER } from '../utils/constants';
-import { NoteFolders, noteKind } from '../utils/folder-path';
+import { basenameOf, foldersKey, NoteFolders, noteKind } from '../utils/folder-path';
 import { SendRequest, VoyageEmbeddingService } from './embedding-service';
 import { IndexFiles, IndexFolder } from './index-files';
 import { NoteIndex, NoteIndexDeps, NoteToIndex } from './note-index';
@@ -17,9 +17,10 @@ export function createNoteIndex(app: App, { folders, key, lintState }: NoteIndex
 	return new NoteIndex({
 		key,
 		lintState,
-		scope: () => JSON.stringify([folders().mainNotesFolder, folders().sleepingFolder]),
+		scope: () => foldersKey(folders()),
 		notes: () => notesToIndex(app, folders()),
 		read: (path) => readNote(app, path, folders),
+		readOther: (path) => readOtherNote(app, path, folders),
 		exists: (path) => app.vault.getFileByPath(path) !== null,
 		embeddings: new VoyageEmbeddingService(send),
 		files: new IndexFiles(vaultIndexFolder(app)),
@@ -36,7 +37,12 @@ export function watchVault({ vault }: App, owner: Component, index: NoteIndex, f
 	owner.registerEvent(vault.on('create', (file) => changed(file.path)));
 	owner.registerEvent(vault.on('modify', (file) => changed(file.path)));
 	owner.registerEvent(vault.on('delete', (file) => changed(file.path)));
-	owner.registerEvent(vault.on('rename', (file, oldPath) => changed(file.path, oldPath)));
+	owner.registerEvent(
+		vault.on('rename', (file, oldPath) => {
+			index.noteRenamed(file.path, oldPath);
+			changed(file.path, oldPath);
+		}),
+	);
 }
 
 function isNoteToIndex(path: string, folders: NoteFolders): boolean {
@@ -53,14 +59,30 @@ export function notesToIndex(app: App, folders: NoteFolders): NoteToIndex[] {
 	];
 }
 
+/** Any note but a main note, titled as a sleeping note is, or null if it can't be read or, once read, is something else. */
+export async function readOtherNote(
+	app: App,
+	path: string,
+	folders: () => NoteFolders,
+): Promise<{ title: string; content: string } | null> {
+	if (app.vault.getFileByPath(path)?.extension !== 'md') return null;
+	const content = await readWhile(app, path, () => noteKind(path, folders()) !== 'main');
+	return content === null ? null : { title: basenameOf(path), content };
+}
+
 /** A note's content, or null if it can't be read or, once read, isn't a main note or sleeping note. */
 export async function readNote(app: App, path: string, folders: () => NoteFolders): Promise<string | null> {
+	return readWhile(app, path, () => isNoteToIndex(path, folders()));
+}
+
+/** The content of the file at `path`, or null if it can't be read or, once read, has moved or isn't `wanted`. */
+async function readWhile(app: App, path: string, wanted: () => boolean): Promise<string | null> {
 	const file = app.vault.getFileByPath(path);
 	if (!file) return null;
 	try {
 		const content = await app.vault.cachedRead(file);
 		// At another path it may be another kind of note, with another title.
-		return file.path === path && isNoteToIndex(path, folders()) ? content : null;
+		return file.path === path && wanted() ? content : null;
 	} catch {
 		return null;
 	}

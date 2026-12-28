@@ -69,6 +69,7 @@ views {
     include compass.status-bar -> compass.plugin with { line dotted; color muted }
     include compass.note-creation -> compass.plugin with { line dotted; color muted }
     include compass.put-to-sleep -> compass.plugin with { line dotted; color muted }
+    include compass.similar-notes -> compass.plugin with { line dotted; color muted }
 
     // The standard and Voyage sit outside Compass, which depends on them.
     include dotted-folgezettel, voyage
@@ -129,10 +130,14 @@ views {
       when 'note or index file changed' {
         obsidian -> compass.note-index 'reports a note or index file created, written, deleted or renamed'
       }
-      else 'feature or key changed' {
-        user -> compass.settings 'turns Similar notes on or adds a key in'
+      when 'feature, key or folder setting changed' {
+        user -> compass.settings 'turns Similar notes on, adds a key or sets a folder in'
         compass.settings -> compass.plugin 'saves the setting through'
         compass.plugin -> compass.note-index 'reports the change to'
+      }
+      else 'user tries again after it stopped' {
+        user -> compass.similar-notes 'chooses Try again, or asks for similar notes, using'
+        compass.similar-notes -> compass.note-index 'has processing go on using'
       }
     }
     compass.note-index -> compass.lint-store 'goes on only with clean lint results from'
@@ -146,5 +151,44 @@ views {
       compass.compass-panel <- compass.note-index 'notifies of progress'
     }
     compass.note-index -> obsidian 'removes the entries of deleted and renamed notes once nothing has changed for a while using'
+  }
+
+  dynamic view find-similar-notes {
+    variant sequence
+
+    title 'Find similar notes'
+    description 'How the notes similar to one the user asks about are found and shown (ADR-0003)'
+
+    alt {
+      when 'the user asks' {
+        user -> compass.similar-notes 'asks about a note that isn\'t a main note using'
+        compass.similar-notes -> compass.note-index 'has processing go on, if it has stopped, using'
+        compass.similar-notes -> compass.plugin 'opens the Similar notes tab through'
+      }
+      when 'the user tries the latest request again' {
+        user -> compass.compass-panel 'chooses Try again or Ask again in'
+        compass.compass-panel -> compass.similar-notes 'passes that on to'
+        compass.similar-notes -> compass.note-index 'has processing go on, if it has stopped, using'
+      }
+      else 'a folder setting changes, or the key does after a failure' {
+        compass.plugin -> compass.similar-notes 'reports the change to, which makes the latest request again'
+      }
+    }
+    compass.similar-notes -> compass.lint-store 'waits for clean lint results from'
+    compass.similar-notes -> compass.note-index 'waits for every note to be prepared, then asks for the most similar notes from'
+    opt 'the note\'s latest text isn\'t in the index' {
+      compass.note-index -> compass.embedding-service 'embeds the note\'s text using'
+      compass.embedding-service -> voyage 'sends the text to'
+    }
+    alt {
+      when 'the request succeeds' {
+        compass.similar-notes <- compass.note-index 'returns every other note, most similar first'
+        compass.similar-notes -> dotted-folgezettel 'plans the place each similar note offers using'
+      }
+      else 'the request fails' {
+        compass.similar-notes <- compass.note-index 'says why'
+      }
+    }
+    compass.compass-panel <- compass.similar-notes 'notifies of the results, or the failure'
   }
 }

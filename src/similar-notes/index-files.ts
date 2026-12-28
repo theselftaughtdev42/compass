@@ -263,3 +263,18 @@ export function encodeEmbedding(embedding: number[]): string {
 	for (let i = 0; i < view.byteLength; i++) binary += String.fromCharCode(view.getUint8(i));
 	return btoa(binary);
 }
+
+/** The numbers in an embedding from {@link encodeEmbedding}. None if it is damaged. */
+export function decodeEmbedding(encoded: string): Float32Array {
+	let binary: string;
+	try {
+		binary = atob(encoded);
+	} catch {
+		return new Float32Array();
+	}
+	const view = new DataView(new ArrayBuffer(binary.length));
+	for (let i = 0; i < binary.length; i++) view.setUint8(i, binary.charCodeAt(i));
+	const embedding = new Float32Array(Math.floor(binary.length / 4));
+	for (let i = 0; i < embedding.length; i++) embedding[i] = view.getFloat32(i * 4, true);
+	return embedding;
+}
