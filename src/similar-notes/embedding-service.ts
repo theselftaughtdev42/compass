@@ -10,11 +10,12 @@ export const EMBEDDING_DIMENSION = 1024;
 export const MAX_TEXTS_PER_REQUEST = 1_000;
 
 /**
- * The most characters sent in one request. It keeps within both of Voyage's token limits: 10,000 a minute
- * without a payment card, for ordinary text, and 120,000 a request, for any text, as a character is at most
- * 3 bytes and a byte at most one token.
+ * The most UTF-8 bytes put together in one request, to fit the 10,000 tokens a minute Voyage allows without a
+ * payment card. It takes a token to be about 3 bytes: a Japanese or Chinese character, or three English letters.
+ * One note can hold more by itself, up to 90,000 bytes. That is still within the 120,000 tokens Voyage takes in
+ * a request, as a byte is at most one token.
  */
-export const MAX_CHARS_PER_REQUEST = 30_000;
+export const MAX_BYTES_PER_REQUEST = 30_000;
 
 /** How long to wait for an answer, as a request that is never answered would stall processing for good. */
 export const REQUEST_TIMEOUT_MS = 120_000;

@@ -4,7 +4,7 @@ import {
 	EMBEDDING_MODEL,
 	EmbeddingFailure,
 	EmbeddingService,
-	MAX_CHARS_PER_REQUEST,
+	MAX_BYTES_PER_REQUEST,
 	MAX_TEXTS_PER_REQUEST,
 } from './embedding-service';
 import { encodeEmbedding, IndexEntry } from './index-files';
@@ -53,7 +53,7 @@ export interface NoteIndexDeps {
 	/** The content of the note at `path`, or null if it can't be read or is no longer a main note or sleeping note. */
 	read(path: string): Promise<string | null>;
 	embeddings: EmbeddingService;
-	files: { load(): Promise<IndexEntry[]>; add(entries: IndexEntry[]): Promise<void> };
+	files: { load(): Promise<IndexEntry[]>; add(entries: IndexEntry[]): Promise<IndexEntry[]> };
 }
 
 /** A text to send, and the path of the note it is from. */
@@ -247,14 +247,15 @@ export class NoteIndex {
 	 */
 	private async nextBatch(queue: NoteToIndex[]): Promise<PreparedNote[]> {
 		const batch: PreparedNote[] = [];
-		let chars = 0;
+		let bytes = 0;
 		while (batch.length < MAX_TEXTS_PER_REQUEST) {
 			const note = queue[0];
 			if (!note) break;
 			const content = await this.deps.read(note.path);
 			const text = content === null ? '' : noteText(note.title, content);
+			const size = new TextEncoder().encode(text).length;
 			// Left in the queue, to be read again for the next request.
-			if (batch.length > 0 && chars + text.length > MAX_CHARS_PER_REQUEST) break;
+			if (batch.length > 0 && bytes + size > MAX_BYTES_PER_REQUEST) break;
 			queue.shift();
 			if (text === '') {
 				this.found?.delete(note.path);
@@ -269,7 +270,7 @@ export class NoteIndex {
 				continue;
 			}
 			batch.push({ note: note.path, text, fingerprint: print });
-			chars += text.length;
+			bytes += size;
 		}
 		return batch;
 	}
@@ -300,7 +301,10 @@ export class NoteIndex {
 		this.saveTimer ??= window.setTimeout(() => void this.save(), SAVE_EVERY_MS);
 	}
 
-	/** Saves what isn't saved yet. If that fails, processing stops, and the files are loaded again before it goes on. */
+	/**
+	 * Saves what isn't saved yet. If that fails, processing stops, and what is left is kept for the next save.
+	 * The files are loaded again before processing goes on.
+	 */
 	private save(): Promise<void> {
 		if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
 		this.saveTimer = null;
@@ -309,7 +313,9 @@ export class NoteIndex {
 		if (entries.length === 0) return this.saving;
 		this.saving = this.saving
 			.then(() => this.deps.files.add(entries))
-			.catch(() => {
+			.then((left) => {
+				if (left.length === 0) return;
+				this.unsaved = [...left, ...this.unsaved];
 				this.entries = null;
 				this.stopReason = 'index-files';
 				this.tell();

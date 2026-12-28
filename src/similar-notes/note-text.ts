@@ -1,8 +1,8 @@
 /** A note's text as it is embedded, and the fingerprint that tells when it has changed. */
 
 /**
- * The most characters of a note that are sent, which also fits the 10,000 tokens a minute Voyage allows
- * without a payment card.
+ * The most characters of a note that are sent. For ordinary English text, that also fits the 10,000 tokens a
+ * minute Voyage allows without a payment card.
  */
 export const MAX_TEXT_CHARS = 30_000;
 

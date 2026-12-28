@@ -183,6 +183,51 @@ test.describe('with notes that take several requests', () => {
 	});
 });
 
+test.describe('with notes in Japanese', () => {
+	const files = Object.fromEntries(['一', '二', '三'].map((name) => [`Sleeping/${name}.md`, '眠'.repeat(4000)]));
+	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED, ...files } } });
+
+	test('sends less at a time, as such text takes more tokens', async ({ obsidian, voyage }) => {
+		await openTab(obsidian);
+		await expect(panel(obsidian.page)).toContainText('Ready: 6 notes');
+		expect(voyage.texts()).toHaveLength(6);
+		for (const { body } of voyage.requests) expect(Buffer.byteLength(body.input.join(''))).toBeLessThanOrEqual(30_000);
+	});
+});
+
+test.describe('when the index files fail to save', () => {
+	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED } } });
+
+	test('saves what was prepared once they can be, without sending it again', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 3 notes');
+		await toggle(obsidian);
+		await page.evaluate(async () => {
+			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
+			await vault.delete(vault.getFolderByPath('compass-embeddings'), true);
+			// Hides the vault's own method until it is deleted below.
+			vault.create = () => Promise.reject(new Error('locked'));
+		});
+		voyage.requests.length = 0;
+		await toggle(obsidian);
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Preparing your notes has stopped.');
+		expect(voyage.texts()).toHaveLength(3);
+		expect(indexedNotes(vaultPath)).toEqual([]);
+
+		await page.evaluate(() => {
+			delete (window as unknown as { app: { vault: FolderVault } }).app.vault.create;
+		});
+		await toggle(obsidian);
+		await toggle(obsidian);
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 3 notes');
+		expect(voyage.texts()).toHaveLength(3);
+		expect(indexedNotes(vaultPath)).toEqual(['main/1.md', 'main/1a.md', 'main/1b.md']);
+	});
+});
+
 test.describe('with a lint issue', () => {
 	test.use({ launch: LAUNCH });
 
@@ -257,5 +302,6 @@ for (const [mainNotesFolder, message] of [
 interface FolderVault {
 	getFolderByPath(path: string): object | null;
 	delete(file: object | null, force: boolean): Promise<void>;
+	create?: () => Promise<never>;
 	adapter: { write(path: string, content: string): Promise<void> };
 }

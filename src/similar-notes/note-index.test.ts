@@ -295,6 +295,33 @@ describe('NoteIndex', () => {
 		expect(index.state).toEqual({ kind: 'stopped', reason: 'index-files' });
 	});
 
+	it('keeps what failed to save, to save it later without sending it again', async () => {
+		const { world, sent, start, memory } = setup();
+		const working = { ...memory.folder };
+		memory.folder.create = () => Promise.reject(new Error('locked'));
+		const { index } = start();
+		index.refresh();
+		await settle();
+		expect(savedNotes(memory)).toEqual([]);
+		Object.assign(memory.folder, working);
+		world.key = null;
+		index.refresh();
+		world.key = KEY;
+		index.refresh();
+		await settle();
+		expect(sent).toEqual([['A', 'B']]);
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		expect(index.state).toEqual({ kind: 'ready', total: 2 });
+	});
+
+	it('puts less text that takes more tokens in a request, but always at least one note', async () => {
+		const contents = { a: '眠'.repeat(6000), b: '夢'.repeat(6000), c: '朝'.repeat(20_000), d: 'd' };
+		const { sent, start } = setup(contents);
+		start().index.refresh();
+		await settle();
+		expect(sent).toEqual([[contents.a], [contents.b], [contents.c], [contents.d]]);
+	});
+
 	it('gives notes with the same text an entry each', async () => {
 		const { start, memory } = setup({ a: 'Same', b: 'Same' });
 		start().index.refresh();

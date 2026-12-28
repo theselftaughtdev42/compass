@@ -39,6 +39,21 @@ describe('IndexFiles', () => {
 		expect(notes(await index.load())).toEqual(notes(entries(0, 1000)));
 	});
 
+	it('returns only the entries it could not save', async () => {
+		const { folder } = memoryFolder();
+		const index = new IndexFiles(folder);
+		expect(await index.add([entry(0)])).toEqual([]);
+		const working = { ...folder };
+		folder.create = () => Promise.reject(new Error('locked'));
+		const left = await index.add(entries(1, 400));
+		const saved = await index.load();
+		expect(saved.length).toBeGreaterThan(1);
+		expect([...saved, ...left]).toEqual(entries(0, 400));
+		Object.assign(folder, working);
+		expect(await index.add(left)).toEqual([]);
+		expect(await index.load()).toHaveLength(400);
+	});
+
 	it('goes on filling the last file after a restart', async () => {
 		const { folder, files } = memoryFolder();
 		await new IndexFiles(folder).add(entries(0, 200));

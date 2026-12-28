@@ -49,32 +49,39 @@ export class IndexFiles {
 		return all;
 	}
 
-	/** Saves `entries`, in as many files as they need. */
-	async add(entries: IndexEntry[]): Promise<void> {
+	/** Saves `entries`, in as many files as they need. Never rejects: returns those it couldn't save. */
+	async add(entries: IndexEntry[]): Promise<IndexEntry[]> {
 		let rest = entries;
-		while (rest.length > 0) {
-			if (this.filling === null) {
-				const name = uniqueName();
-				const { content, left } = fill([], rest);
-				await this.folder.create(name, content);
-				if (content.length < FULL_FILE_CHARS) this.filling = name;
-				rest = left;
-				continue;
-			}
-			let full = true;
-			let left = rest;
-			// From what the file holds now, not when it was loaded: sync may have changed it since.
-			const found = await this.folder.update(this.filling, (content) => {
-				const existing = parse(content);
-				if (!existing || content.length >= FULL_FILE_CHARS) return content;
-				const filled = fill(existing, rest);
-				left = filled.left;
-				full = filled.content.length >= FULL_FILE_CHARS;
-				return filled.content;
-			});
-			if (!found || full) this.filling = null;
-			rest = left;
+		try {
+			while (rest.length > 0) rest = await this.addToOneFile(rest);
+		} catch {
+			// What is left goes back to the caller.
 		}
+		return rest;
+	}
+
+	/** Saves as many of `entries` as the file being filled, or a new one, has room for. Returns the rest. */
+	private async addToOneFile(entries: IndexEntry[]): Promise<IndexEntry[]> {
+		if (this.filling === null) {
+			const name = uniqueName();
+			const { content, left } = fill([], entries);
+			await this.folder.create(name, content);
+			if (content.length < FULL_FILE_CHARS) this.filling = name;
+			return left;
+		}
+		let full = true;
+		let left = entries;
+		// From what the file holds now, not when it was loaded: sync may have changed it since.
+		const found = await this.folder.update(this.filling, (content) => {
+			const existing = parse(content);
+			if (!existing || content.length >= FULL_FILE_CHARS) return content;
+			const filled = fill(existing, entries);
+			left = filled.left;
+			full = filled.content.length >= FULL_FILE_CHARS;
+			return filled.content;
+		});
+		if (!found || full) this.filling = null;
+		return left;
 	}
 }
 
