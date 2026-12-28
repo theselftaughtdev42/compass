@@ -1,5 +1,6 @@
 import { setIcon, setTooltip } from 'obsidian';
-import { NoteGroup, NoteRef, ReportIssue } from '../lint/report';
+import { NoteGroup, ReportIssue } from '../lint/report';
+import type { NoteRef } from '../utils/folder-path';
 
 /** Adds a note's name, which opens it, to `parent`. */
 export type AddNoteLink = (parent: HTMLElement, note: NoteRef) => void;

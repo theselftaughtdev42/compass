@@ -14,6 +14,7 @@ model {
       description 'Lifecycle and wiring: loads settings; registers the view, commands, ribbon icon, status bar and note events; creates the lint store and the note index'
       link ../../src/main.ts
       link ../../src/commands/lint.ts
+      link ../../src/commands/note-menu.ts
       link ../../src/utils/constants.ts
     }
 
@@ -96,8 +97,8 @@ model {
     compass-panel -> vault-notes 'words a missing main notes folder and names notes using'
 
     plugin -> similar-notes 'creates, registers, and reports setting, secret, lint state and note index changes to'
-    similar-notes -> plugin 'reads settings from and opens the Compass panel through'
-    similar-notes -> note-index 'finds the notes most similar to a given one using'
+    similar-notes -> plugin 'reads settings from, and adds its file menu item and opens the Compass panel through'
+    similar-notes -> note-index 'finds the notes most similar to a given one, and has processing that stopped go on, using'
     similar-notes -> lint-store 'holds results back until lint results are clean, as told by'
     similar-notes -> vault-notes 'tells main notes and sleeping notes apart and names them using'
     similar-notes -> put-to-sleep 'puts the note asked about to sleep using'
@@ -110,7 +111,7 @@ model {
 
     plugin -> put-to-sleep 'registers'
     put-to-sleep -> vault-notes 'checks the Sleeping folder and what a note is using'
-    put-to-sleep -> plugin 'reads the folder settings from'
+    put-to-sleep -> plugin 'reads the folder settings from and adds its file menu item through'
 
     plugin -> settings 'loads settings and adds the settings tab using'
     plugin -> lint-store 'creates and reports path and setting changes to'
@@ -180,14 +181,14 @@ model {
   compass.similar-notes -> dotted-folgezettel 'plans the place beside each similar note and a new chain using'
   compass.note-index -> dotted-folgezettel 'takes the ID off main notes\' titles using'
 
-  compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings, reads the Voyage key from secret storage using'
+  compass.plugin -> obsidian 'listens to note events, adds the panel, commands, file menu items and ribbon icon, saves settings, reads the Voyage key from secret storage using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames, lets the user store the Voyage key using'
   compass.vault-notes -> obsidian 'walks the main notes folder and the Sleeping folder, reads the metadata cache using'
-  compass.similar-notes -> obsidian 'adds a command and file menu item, saves the open note, listens to renames, shows notices using'
+  compass.similar-notes -> obsidian 'adds a command, saves the open note, listens to renames, shows notices using'
   compass.note-index -> obsidian 'listens to note and index file events, reads notes, keeps the index files and sends requests using'
   compass.embedding-service -> voyage 'sends note texts to'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'
   compass.status-bar -> obsidian 'adds the status bar item to'
   compass.note-creation -> obsidian 'adds file menu items, creates notes in the vault, opens them in the workspace using'
-  compass.put-to-sleep -> obsidian 'adds a file menu item, moves notes with the file manager, shows notices using'
+  compass.put-to-sleep -> obsidian 'adds a command, moves notes with the file manager, shows notices using'
 }

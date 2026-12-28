@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basenameOf, affectsLint, areFoldersSame, isLinted, noteKind, NoteKind, pathInFolder, renamedFolderPath } from './folder-path';
+import { basenameOf, affectsLint, areFoldersSame, foldersKey, isLinted, noteKind, NoteKind, pathInFolder, renamedFolderPath } from './folder-path';
 
 describe('renamedFolderPath', () => {
 	it.each([
@@ -14,6 +14,16 @@ describe('renamedFolderPath', () => {
 		['/', '/', 'Other', null],
 	])('%j after %j → %j is %j', (folder, oldPath, newPath, expected) => {
 		expect(renamedFolderPath(folder, oldPath, newPath)).toBe(expected);
+	});
+});
+
+describe('foldersKey', () => {
+	it('differs whenever either folder does, even if one takes the name of the other', () => {
+		const keys = [['Main', ''], ['', 'Main'], ['Main', 'Asleep'], ['Asleep', 'Main']].map(([mainNotesFolder = '', sleepingFolder = '']) =>
+			foldersKey({ mainNotesFolder, sleepingFolder }),
+		);
+		expect(new Set(keys).size).toBe(4);
+		expect(foldersKey({ mainNotesFolder: 'Main', sleepingFolder: '' })).toBe(keys[0]);
 	});
 });
 

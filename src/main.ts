@@ -16,7 +16,7 @@ import { createNoteIndex, watchVault } from './similar-notes/create-note-index';
 import type { NoteIndex } from './similar-notes/note-index';
 import { SimilarNotes } from './similar-notes/similar-notes';
 import { putToSleep, registerPutToSleep } from './sleep/put-to-sleep';
-import { noteKind } from './utils/folder-path';
+import { foldersKey, noteKind } from './utils/folder-path';
 
 /** The settings the lint doesn't read, so changing one never re-lints. */
 const NOT_LINTED: ReadonlySet<keyof CompassSettings> = new Set(['showInStatusBar', 'similarNotes', 'voyageKeySecret']);
@@ -49,10 +49,13 @@ export default class CompassPlugin extends Plugin {
 	private createSimilarNotes(): void {
 		const { secretStorage } = this.app;
 		const readKey = (name: string) => secretStorage.getSecret(name)?.trim() ?? '';
+		const key = () => (this.similarNotes.state === 'has-key' ? readKey(this.settings.voyageKeySecret) : null);
 		this.similarNotes = new SimilarNotes({
 			settings: () => this.settings,
 			hasSecret: (name) => readKey(name) !== '',
 			index: () => this.noteIndex,
+			folders: () => foldersKey(this.settings),
+			key,
 			lintState: () => this.lintStore?.state ?? 'pending',
 			noteKind: (path) => (this.app.vault.getFileByPath(path) ? noteKind(path, this.settings) : null),
 			mainNoteNames: () => (mainNoteFiles(this.app, this.settings) ?? []).map((file) => file.basename),
@@ -63,7 +66,7 @@ export default class CompassPlugin extends Plugin {
 		});
 		this.noteIndex = createNoteIndex(this.app, {
 			folders: () => this.settings,
-			key: () => (this.similarNotes.state === 'has-key' ? readKey(this.settings.voyageKeySecret) : null),
+			key,
 			lintState: () => this.lintStore?.state ?? 'pending',
 		});
 		this.register(() => this.noteIndex.dispose());

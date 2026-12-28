@@ -6,7 +6,7 @@
 import { compareIds, DottedFolgezettelId, idFromBasename } from 'dotted-folgezettel';
 import { LINT_ISSUE_NAMES, LINT_RULE_SUMMARIES, LintIssue, LintIssueKind, LintRuleId } from '../compass-rules/combined-lint';
 import { CompassNoteInput } from '../compass-rules/lint';
-import { basenameOf } from '../utils/folder-path';
+import { basenameOf, NoteRef } from '../utils/folder-path';
 
 /** A fix the panel can offer for a lint issue. None exist yet (#6). */
 export type LintAction = never;
@@ -20,12 +20,6 @@ export interface ReportIssue {
 	rule: LintRuleId;
 	ruleSummary: string;
 	actions: LintAction[];
-}
-
-/** A main note named in a lint issue's detail. */
-export interface NoteRef {
-	path: string;
-	name: string;
 }
 
 export type DetailPart = string | NoteRef;

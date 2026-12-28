@@ -3,7 +3,7 @@ import type { LintState } from '../lint/lint-store';
 import { memoryFolder } from '../tests/support/index-folder';
 import { EMBEDDING_DIMENSION, EmbeddingResult } from './embedding-service';
 import { IndexEntry, IndexFiles } from './index-files';
-import { AWAIT_NOTE_MS, NoteIndex, NoteIndexState, READ_AGAIN_MS, SAVE_EVERY_MS, SAVE_UPDATES_EVERY_MS, SETTLE_MS } from './note-index';
+import { AWAIT_NOTE_MS, cosineSimilarity, NoteIndex, NoteIndexState, READ_AGAIN_MS, SAVE_EVERY_MS, SAVE_UPDATES_EVERY_MS, SETTLE_MS } from './note-index';
 import { fingerprint } from './note-text';
 
 const KEY = 'pa-made-up';
@@ -600,6 +600,45 @@ describe('NoteIndex, keeping up to date', () => {
 			expect(await found(index, 'inbox')).toEqual([['new', 0.8], ['b', 0.6], ['a', 0.1]]);
 		});
 
+		it('goes by the notes there are once a note has been sent, not when it was asked about', async () => {
+			const { world, index, service, answers, write } = await ready({ old: '0.9', gone: '0.8', b: '0.6' });
+			world.others.inbox = '1';
+			service.hold = true;
+			const asked = found(index, 'inbox');
+			await settle();
+			delete world.contents.old;
+			world.contents.moved = '0.9';
+			index.notesChanged('moved', 'old');
+			await write('gone', null);
+			answers[0]!();
+			expect(await asked).toEqual([['moved', 0.9], ['b', 0.6]]);
+		});
+
+		it('compares a renamed note by its old text until its new one, which its title is part of, is in the index', async () => {
+			const { world, index, sent, write } = await ready({ a: '0.9', b: '0.6' });
+			world.others.inbox = '1';
+			const rename = async (path: string, oldPath: string, text: string) => {
+				delete world.contents[oldPath];
+				world.contents[path] = text;
+				index.noteRenamed(path, oldPath);
+				index.notesChanged(path, oldPath);
+				await settle();
+			};
+			await rename('c', 'a', '0.2 new title');
+			await rename('d', 'c', '0.3 newer title');
+			expect(await found(index, 'inbox')).toEqual([['d', 0.9], ['b', 0.6]]);
+			expect(index.outOfDate).toBe(1);
+			await pass(SETTLE_MS);
+			expect(await found(index, 'inbox')).toEqual([['b', 0.6], ['d', 0.3]]);
+			expect(sent).toEqual([['1'], ['0.3 newer title']]);
+
+			// Another note made at the path of one that was renamed and deleted has none of its text.
+			await rename('e', 'd', '0.4 newest title');
+			await write('e', null);
+			await write('e', '0.7');
+			expect(await found(index, 'inbox')).toEqual([['b', 0.6]]);
+		});
+
 		it('says why it failed, without stopping background processing', async () => {
 			const { world, index, service } = await ready({ a: '0.9' });
 			world.others.inbox = '1';
@@ -953,10 +992,23 @@ function titledSetup() {
 		scope: () => '',
 		notes: () => [{ path: 'a', title: 'Title', version: '1' }],
 		readOther: async () => null,
-			read: async () => '',
+		read: async () => '',
 		exists: () => true,
 		embeddings: { embed: async (texts) => (sent.push(texts), embedded(texts)) },
 		files: new IndexFiles(memoryFolder().folder),
 	});
 	return { index, sent };
 }
+
+describe('cosineSimilarity', () => {
+	it.each([
+		['the same direction', [3, 4], [6, 8], 1],
+		['the opposite direction', [1, 0], [-2, 0], -1],
+		['a right angle', [1, 0], [0, 5], 0],
+		['in between', [1, 0], [3, 4], 0.6],
+		['no direction', [0, 0], [1, 1], 0],
+		['different lengths, as from a damaged file', [1], [1, 1], 0],
+	])('compares %s', (_, a, b, expected) => {
+		expect(cosineSimilarity(new Float32Array(a), new Float32Array(b))).toBeCloseTo(expected);
+	});
+});

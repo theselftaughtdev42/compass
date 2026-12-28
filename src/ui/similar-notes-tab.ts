@@ -1,9 +1,9 @@
-import type { NoteRef } from '../lint/report';
 import { missingFolderMessage } from '../lint/vault-notes';
 import type { NoteIndexState, SearchFailure, StopReason } from '../similar-notes/note-index';
-import type { Place, SimilarNote, SimilarNotes, SimilarNotesRequest } from '../similar-notes/similar-notes';
+import type { PlaceBeside, SimilarNote, SimilarNotes, SimilarNotesRequest } from '../similar-notes/similar-notes';
 import { INDEX_FOLDER } from '../utils/constants';
-import { EmptyStateOptions, renderAction, renderEmptyState } from './panel-chrome';
+import type { NoteRef } from '../utils/folder-path';
+import { EmptyStateOptions, PanelAction, renderAction, renderEmptyState } from './panel-chrome';
 
 export interface SimilarNotesTabOptions {
 	similarNotes: Pick<SimilarNotes, 'state' | 'missingKey' | 'request' | 'tryAgain' | 'putToSleep'>;
@@ -25,7 +25,6 @@ type Results = Extract<SimilarNotesRequest, { kind: 'results' }>;
 export function renderSimilarNotes(panel: HTMLElement, options: SimilarNotesTabOptions): void {
 	const { similarNotes, index } = options;
 	const { state, missingKey, request } = similarNotes;
-	const tryAgain = { text: 'Try again', onSelect: () => similarNotes.tryAgain() };
 	if (state === 'needs-key') {
 		const how = missingKey ? `Add it under the name "${missingKey}"` : 'Add it';
 		renderEmptyState(panel, { icon: 'key-round', text: `Similar notes needs your Voyage key. ${how} in Settings → Compass.` });
@@ -35,7 +34,7 @@ export function renderSimilarNotes(panel: HTMLElement, options: SimilarNotesTabO
 		renderEmptyState(panel, {
 			icon: 'alert-triangle',
 			text: `Couldn't find notes similar to "${request.note.name}". ${FAILURES[request.reason]}`,
-			link: tryAgain,
+			link: tryAgainLink(similarNotes),
 		});
 	} else if (request?.on.kind === 'ready') {
 		renderEmptyState(panel, { icon: 'loader', text: `Finding notes similar to "${request.note.name}"…` });
@@ -72,9 +71,13 @@ function progressOf(index: NoteIndexState, { similarNotes, missingFolder, showLi
 			return {
 				icon: 'alert-triangle',
 				text: `Preparing your notes has stopped. ${FAILURES[index.reason]}`,
-				link: { text: 'Try again', onSelect: () => similarNotes.tryAgain() },
+				link: tryAgainLink(similarNotes),
 			};
 	}
+}
+
+function tryAgainLink(similarNotes: SimilarNotesTabOptions['similarNotes']): PanelAction {
+	return { text: 'Try again', onSelect: () => similarNotes.tryAgain() };
 }
 
 function waitingText(waiting: number): string {
@@ -135,7 +138,7 @@ function renderSimilarNote(list: HTMLElement, note: SimilarNote, addNoteLink: Si
 	if (detail) item.createDiv({ cls: 'compass-similar-place', text: detail });
 }
 
-function placeText(place: Place | null): string {
+function placeText(place: PlaceBeside | null): string {
 	if (!place) return '';
 	return `${place.kind === 'next' ? 'Next note' : 'Branch'}: ${place.id}`;
 }

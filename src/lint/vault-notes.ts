@@ -68,6 +68,11 @@ export function sleepingFolderProblem(app: App, folders: NoteFolders): string | 
 	return null;
 }
 
+/** Why a command that works on a note can't use `file`, or null if it is a note. */
+export function notANoteProblem(file: TFile): string | null {
+	return file.extension === 'md' ? null : `"${file.name}" isn't a note`;
+}
+
 /** What to tell the user when the main notes folder set doesn't exist. */
 export function missingFolderMessage(mainNotesFolder: string): string {
 	return `Main notes folder not found: "${mainNotesFolder}"`;

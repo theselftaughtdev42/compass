@@ -90,7 +90,7 @@ describe('SimilarNotes, asking', () => {
 
 	/** Similar notes with a key, over a vault, a lint state and a note index the test can change. */
 	function asking(result: SearchResult | null = FOUND) {
-		const world = { on: true, lint: 'clean' as LintState, state: READY, outOfDate: 0, result };
+		const world = { on: true, lint: 'clean' as LintState, state: READY, outOfDate: 0, result, folders: 'Main', key: 'pa-made-up' as string | null };
 		const kinds = new Map<string, NoteKind>([
 			['Main/1.md', 'main'],
 			['Main/1a-First.md', 'main'],
@@ -109,6 +109,8 @@ describe('SimilarNotes, asking', () => {
 			similarNotesDeps({
 				settings: () => ({ similarNotes: world.on, voyageKeySecret: 'voyage' }),
 				index: () => ({ state: world.state, outOfDate: world.outOfDate, findSimilar, tryAgain }),
+				folders: () => world.folders,
+				key: () => world.key,
 				lintState: () => world.lint,
 				noteKind: (path) => kinds.get(path) ?? null,
 				mainNoteNames: () =>
@@ -150,7 +152,7 @@ describe('SimilarNotes, asking', () => {
 					name: '1b-Last',
 					strength: 'strong',
 					asleep: false,
-					place: { kind: 'next', id: '1c', previous: '1b-Last' },
+					place: { kind: 'next', id: '1c' },
 				},
 				{ path: 'Sleeping/Old.md', name: 'Old', strength: 'strong', asleep: true, place: null },
 				{
@@ -158,7 +160,7 @@ describe('SimilarNotes, asking', () => {
 					name: '1a-First',
 					strength: 'weak',
 					asleep: false,
-					place: { kind: 'branch', id: '1a1', previous: '1a-First' },
+					place: { kind: 'branch', id: '1a1' },
 				},
 				{ path: 'Main/1.md', name: '1', strength: 'weak', asleep: false, place: expect.anything() as object },
 			],
@@ -181,7 +183,7 @@ describe('SimilarNotes, asking', () => {
 		const { similar, kinds } = asking();
 		await ask(similar);
 		kinds.set('Main/1c.md', 'main');
-		expect(results(similar).similar[0]?.place).toEqual({ kind: 'branch', id: '1b1', previous: '1b-Last' });
+		expect(results(similar).similar[0]?.place).toEqual({ kind: 'branch', id: '1b1' });
 		kinds.delete('Main/1b-Last.md');
 		expect(results(similar).similar[0]).toMatchObject({ name: '1b-Last', place: null });
 	});
@@ -204,7 +206,7 @@ describe('SimilarNotes, asking', () => {
 		kinds.set('Main/1b-New.md', 'main');
 		kinds.delete('Main/1b-Last.md');
 		similar.noteRenamed('Main/1b-New.md', 'Main/1b-Last.md');
-		expect(results(similar).similar[0]).toMatchObject({ name: '1b-New', place: { id: '1c', previous: '1b-New' } });
+		expect(results(similar).similar[0]).toMatchObject({ name: '1b-New', place: { kind: 'next', id: '1c' } });
 	});
 
 	it('waits for a pending lint and for notes to be prepared, then asks once', async () => {
@@ -232,6 +234,44 @@ describe('SimilarNotes, asking', () => {
 		expect(similar.request).toMatchObject({ kind: 'waiting', on: { kind: 'waiting' } });
 		await change({ lint: 'clean' });
 		expect(similar.request?.kind).toBe('results');
+	});
+
+	it('keeps results while notes are edited, but finds them again once a folder setting changes', async () => {
+		const { similar, findSimilar, change } = asking();
+		await ask(similar);
+		// An edit makes the lint pending, then the note out of date and embedded again.
+		await change({ lint: 'pending', state: { kind: 'waiting' } });
+		expect(similar.request?.kind).toBe('results');
+		await change({ lint: 'clean', state: { kind: 'ready', total: 3, waiting: 1 }, outOfDate: 1 });
+		await change({ state: { kind: 'preparing', done: 3, total: 4 } });
+		await change({ state: READY, outOfDate: 0 });
+		expect(similar.request?.kind).toBe('results');
+		expect(findSimilar).toHaveBeenCalledTimes(1);
+
+		const listener = vi.fn();
+		similar.onStateChange(listener);
+		await change({ folders: 'Other', lint: 'pending', state: { kind: 'waiting' } });
+		expect(listener).toHaveBeenCalled();
+		expect(similar.request).toMatchObject({ kind: 'waiting', on: { kind: 'waiting' } });
+		await change({ lint: 'clean', state: { kind: 'preparing', done: 1, total: 4 } });
+		expect(similar.request).toMatchObject({ kind: 'waiting', on: { kind: 'preparing', done: 1, total: 4 } });
+		await change({ state: READY });
+		expect(similar.request?.kind).toBe('results');
+		expect(findSimilar).toHaveBeenCalledTimes(2);
+	});
+
+	it('asks again by itself after a failure once there is another key, but keeps results', async () => {
+		const { similar, findSimilar, change } = asking({ ok: false, reason: 'rejected-key' });
+		await ask(similar);
+		await change({});
+		expect(similar.request).toMatchObject({ kind: 'failed', reason: 'rejected-key' });
+		await change({ key: 'pa-other', state: { kind: 'starting' }, result: FOUND });
+		expect(similar.request).toMatchObject({ kind: 'waiting', on: { kind: 'starting' } });
+		await change({ state: READY });
+		expect(similar.request?.kind).toBe('results');
+		await change({ key: 'pa-made-up', state: { kind: 'starting' } });
+		expect(similar.request?.kind).toBe('results');
+		expect(findSimilar).toHaveBeenCalledTimes(2);
 	});
 
 	it('says why a request failed, and tries again when asked', async () => {

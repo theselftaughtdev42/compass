@@ -147,7 +147,7 @@ describe('watchVault', () => {
 	it('tells the index of changes to main notes, sleeping notes and index files only', () => {
 		const handlers = new Map<string, (file: TAbstractFile, oldPath?: string) => void>();
 		const app = { vault: { on: (name: string, cb: () => void) => handlers.set(name, cb) } } as unknown as App;
-		const index = { notesChanged: vi.fn(), indexFilesChanged: vi.fn() };
+		const index = { notesChanged: vi.fn(), noteRenamed: vi.fn(), indexFilesChanged: vi.fn() };
 		const owner = { registerEvent: vi.fn() };
 		watchVault(app, owner as unknown as Component, index as unknown as NoteIndex, () => FOLDERS);
 		expect(owner.registerEvent).toHaveBeenCalledTimes(4);
@@ -163,6 +163,9 @@ describe('watchVault', () => {
 			['Main/Asleep/An idea.md', 'Main/1b.md'],
 			['Main/1c.md'],
 		]);
+		// The note's new path with its old one, before its text is looked at.
+		expect(index.noteRenamed.mock.calls[0]).toEqual(['Main/Asleep/An idea.md', 'Main/1b.md']);
+		expect(index.noteRenamed.mock.invocationCallOrder[0]).toBeLessThan(index.notesChanged.mock.invocationCallOrder[3]!);
 		expect(index.indexFilesChanged).not.toHaveBeenCalled();
 
 		handlers.get('create')!(new TFile('compass-embeddings/a.json'));

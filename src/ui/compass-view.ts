@@ -2,14 +2,14 @@ import { debounce, ItemView, Keymap, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { panelView } from '../lint/panel-state';
 import { missingFolderMessage } from '../lint/vault-notes';
-import { ALL_NOTES, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
+import { ALL_NOTES, buildReport, LintReport, LintScope } from '../lint/report';
 import type { NoteIndex } from '../similar-notes/note-index';
 import type { SimilarNotes } from '../similar-notes/similar-notes';
 import { renderGroups, renderIssues } from './lint-tree';
 import { panelId, PanelTabId, renderEmptyState, renderToolbar, tabButtonId } from './panel-chrome';
 import { renderSimilarNotes } from './similar-notes-tab';
 import { COMPASS_ICON } from '../utils/constants';
-import { basenameOf } from '../utils/folder-path';
+import { basenameOf, NoteRef } from '../utils/folder-path';
 
 export const COMPASS_VIEW_TYPE = 'compass';
 

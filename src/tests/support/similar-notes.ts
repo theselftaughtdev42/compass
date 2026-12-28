@@ -10,6 +10,8 @@ export function similarNotesDeps(deps: Pick<SimilarNotesDeps, 'settings'> & Part
 			findSimilar: () => Promise.resolve({ ok: true, notes: [] }),
 			tryAgain: () => undefined,
 		}),
+		folders: () => '',
+		key: () => 'pa-made-up',
 		lintState: () => 'clean',
 		noteKind: () => null,
 		mainNoteNames: () => [],

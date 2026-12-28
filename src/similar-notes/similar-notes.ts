@@ -1,8 +1,8 @@
 /** The Similar notes feature's state, request and results, kept free of `obsidian` imports so it can be tested. */
 import { idsOf, NewNotePlan, planBranch, planNewChain, planNextNote } from 'dotted-folgezettel';
 import type { LintState } from '../lint/lint-store';
-import { basenameOf, NoteKind } from '../utils/folder-path';
-import type { NoteIndex, NoteIndexState, RankedNote, SearchFailure } from './note-index';
+import { basenameOf, NoteKind, NoteRef } from '../utils/folder-path';
+import { NoteIndex, NoteIndexState, RankedNote, SearchFailure, waitingOnLint } from './note-index';
 
 /**
  * The least cosine similarity a similar note has, and the least a strong one has. Both come from a trial on real
@@ -37,6 +37,10 @@ export interface SimilarNotesDeps {
 	/** Whether this device's secret storage holds a secret called `name`. */
 	hasSecret(name: string): boolean;
 	index(): Pick<NoteIndex, 'state' | 'outOfDate' | 'findSimilar' | 'tryAgain'>;
+	/** Changes whenever the folders that decide which notes there are do. */
+	folders(): string;
+	/** The user's Voyage key while the feature is on, else null. */
+	key(): string | null;
 	lintState(): LintState;
 	/** What the note at `path` is, or null if there is none. */
 	noteKind(path: string): NoteKind | null;
@@ -46,36 +50,28 @@ export interface SimilarNotesDeps {
 	putToSleep(path: string): void;
 }
 
-export interface NoteName {
-	path: string;
-	/** The filename without `.md`, so with a main note's ID. */
-	name: string;
-}
-
-/** A place beside a similar note: its next note, or a branch off it. */
-export interface Place {
+/** A place beside a similar note: its next note, or a branch off it. The start of a new chain is a place too, but beside no note. */
+export interface PlaceBeside {
 	kind: 'next' | 'branch';
 	id: string;
-	/** The name of the similar note, which the place follows. */
-	previous: string | null;
 }
 
-export interface SimilarNote extends NoteName {
+export interface SimilarNote extends NoteRef {
 	strength: 'strong' | 'weak';
 	/** Whether it is a sleeping note. */
 	asleep: boolean;
 	/** The place it offers. Null for a sleeping note, and one that is no longer a main note. */
-	place: Place | null;
+	place: PlaceBeside | null;
 }
 
 /** The user's latest request for similar notes, as the Compass panel shows it. */
 export type SimilarNotesRequest =
 	/** No results can be shown yet, because of `on`. If that is a `ready` index, they are being found. */
-	| { kind: 'waiting'; note: NoteName; on: NoteIndexState }
-	| { kind: 'failed'; note: NoteName; reason: SearchFailure }
+	| { kind: 'waiting'; note: NoteRef; on: NoteIndexState }
+	| { kind: 'failed'; note: NoteRef; reason: SearchFailure }
 	| {
 			kind: 'results';
-			note: NoteName;
+			note: NoteRef;
 			/** Most similar first. */
 			similar: SimilarNote[];
 			/** The new chain the note could start, or why it can't. */
@@ -91,13 +87,16 @@ type Outcome = { ok: true; notes: RankedNote[]; outOfDate: boolean } | { ok: fal
 interface Asked {
 	path: string;
 	searching: boolean;
-	/** Null until it is answered. */
+	/** Null until it is answered, and again once it should be answered anew. */
 	outcome: Outcome | null;
+	/** The folders and key it was answered with. */
+	answeredWith: { folders: string; key: string | null } | null;
 }
 
 /**
  * Holds the feature's state, the user's latest request and its results, which the Compass panel draws without
- * keeping any of them. Results are kept until the user asks again, but places are worked out each time they are read.
+ * keeping any of them. Results are kept until the user asks again or a folder setting changes, but places are worked
+ * out each time they are read.
  */
 export class SimilarNotes {
 	private readonly listeners = new Set<() => void>();
@@ -161,6 +160,7 @@ export class SimilarNotes {
 		const lint = this.deps.lintState();
 		if (lint !== 'pending') this.lastLintClean = lint === 'clean';
 		const { asked } = this;
+		if (asked && this.isStale(asked)) asked.outcome = null;
 		if (asked?.outcome?.ok && this.deps.index().outOfDate > 0) asked.outcome.outOfDate = true;
 		if (asked) void this.search(asked);
 		if (this.summary() !== this.told) this.tell();
@@ -172,7 +172,7 @@ export class SimilarNotes {
 	 */
 	ask(path: string): void {
 		if (this.state !== 'has-key') return;
-		this.asked = { path, searching: false, outcome: null };
+		this.asked = { path, searching: false, outcome: null, answeredWith: null };
 		this.deps.index().tryAgain();
 		this.tell();
 		void this.search(this.asked);
@@ -229,21 +229,23 @@ export class SimilarNotes {
 
 	private finish(asked: Asked, outcome: Outcome): void {
 		asked.outcome = outcome;
+		asked.answeredWith = { folders: this.deps.folders(), key: this.deps.key() };
 		this.tell();
+	}
+
+	/**
+	 * Whether `asked` should be answered again: other folders hold other notes, and another key may put right what
+	 * failed. Edited notes only make results out of date, so they stay.
+	 */
+	private isStale({ outcome, answeredWith }: Asked): boolean {
+		if (!outcome || !answeredWith) return false;
+		return answeredWith.folders !== this.deps.folders() || (!outcome.ok && answeredWith.key !== this.deps.key());
 	}
 
 	/** What the lint state makes `asked` wait on, whether or not it has been answered, in the note index's terms. */
 	private waitingOn(asked: Asked): NoteIndexState | null {
-		switch (this.deps.lintState()) {
-			case 'has-issues':
-				return { kind: 'lint-issues' };
-			case 'no-usable-folder':
-				return { kind: 'no-usable-folder' };
-			case 'pending':
-				return asked.outcome && this.lastLintClean ? null : { kind: 'waiting' };
-			case 'clean':
-				return null;
-		}
+		const lint = this.deps.lintState();
+		return lint === 'pending' && asked.outcome && this.lastLintClean ? null : waitingOnLint(lint);
 	}
 
 	private toSimilarNote({ path, similarity }: RankedNote, ids: ReadonlySet<string>): SimilarNote {
@@ -260,7 +262,7 @@ export class SimilarNotes {
 	/** Differs whenever {@link refresh} has something to tell. */
 	private summary(): string {
 		const { asked } = this;
-		const request = asked && [this.waitingOn(asked), asked.outcome?.ok && asked.outcome.outOfDate];
+		const request = asked && [this.waitingOn(asked), asked.outcome !== null, asked.outcome?.ok && asked.outcome.outOfDate];
 		return JSON.stringify([this.state, this.missingKey, request]);
 	}
 
@@ -271,13 +273,13 @@ export class SimilarNotes {
 }
 
 /** The next note after a last note, or the next free branch off any other main note. */
-function placeBeside(name: string, ids: ReadonlySet<string>): Place | null {
+function placeBeside(name: string, ids: ReadonlySet<string>): PlaceBeside | null {
 	const next = planNextNote(name, ids);
-	if (next.ok) return { kind: 'next', id: next.id, previous: next.previous };
+	if (next.ok) return { kind: 'next', id: next.id };
 	const branch = planBranch(name, ids);
-	return branch.ok ? { kind: 'branch', id: branch.id, previous: branch.previous } : null;
+	return branch.ok ? { kind: 'branch', id: branch.id } : null;
 }
 
-function named(path: string): NoteName {
+function named(path: string): NoteRef {
 	return { path, name: basenameOf(path) };
 }

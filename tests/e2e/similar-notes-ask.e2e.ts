@@ -28,6 +28,9 @@ const menuItem = (page: Page) => page.locator('.menu .menu-item', { hasText: 'Fi
 const activePath = (page: Page) =>
 	page.evaluate(() => (window as unknown as ObsidianWindow).app?.workspace.getActiveFile()?.path);
 
+/** Obsidian's own vault, for changes a user can't make quickly. Don't return a file from it: Playwright would copy all it links to. */
+const vaultOf = (page: Page) => page.evaluateHandle(() => (window as unknown as { app: { vault: TestVault } }).app.vault);
+
 async function open(obsidian: Obsidian, note: string): Promise<void> {
 	await obsidian.openNote(note);
 	await expect.poll(() => activePath(obsidian.page)).toBe(note);
@@ -87,8 +90,7 @@ test.describe('with clean main notes', () => {
 		await expect(similar(page)).toHaveCount(3);
 
 		// Places follow the main notes.
-		await page.evaluate(async () => {
-			const { vault } = (window as unknown as { app: { vault: { create(path: string, text: string): Promise<unknown> } } }).app;
+		await (await vaultOf(page)).evaluate(async (vault) => {
 			await vault.create('main/1c.md', '---\nprevious: "[[1b]]"\n---\n');
 		});
 		await expect(similar(page).first()).toHaveText('1bStrongBranch: 1b1');
@@ -145,15 +147,45 @@ test.describe('with clean main notes', () => {
 		await page.locator('.workspace-leaf.mod-active .cm-content').click();
 		await page.keyboard.press('ControlOrMeta+End');
 		await page.keyboard.insertText(' Just typed.');
-		await page.evaluate(async () => {
-			const { vault } = (window as unknown as { app: { vault: ProcessVault } }).app;
-			await vault.process(vault.getFileByPath('main/1a.md'), (text) => `${text}More.`);
-		});
+		await (await vaultOf(page)).evaluate((vault) => vault.process(vault.getFileByPath('main/1a.md'), (text) => `${text}More.`));
 		await obsidian.runCommand('Compass: Find similar notes');
 		await expect(similar(page)).toHaveCount(3);
 		await expect(panel(page)).toContainText('Some main notes or sleeping notes are out of date in these results.');
 		await obsidian.screenshot('out-of-date');
 		expect(voyage.texts().at(-1)).toBe(`Idea\n\n${IDEA} Just typed.`);
+	});
+
+	test('lists a note renamed while the request is being sent under its new name', async ({ obsidian, voyage }) => {
+		const { page } = obsidian;
+		await expect.poll(() => voyage.texts().length).toBe(5);
+		voyage.hold();
+		await ask(obsidian);
+		await expect.poll(() => voyage.texts().length).toBe(6);
+		await expect(panel(page)).toHaveText('Finding notes similar to "Idea"…');
+		await page.evaluate(async () => {
+			const { app } = window as unknown as ObsidianWindow;
+			const note = app?.vault.getFileByPath('Sleeping/Old.md');
+			if (note) await app?.fileManager.renameFile(note, 'Sleeping/Renamed.md');
+		});
+		voyage.release();
+		await expect(similar(page)).toHaveText(['1bStrongNext note: 1c', 'RenamedStrongSleeping', '1aWeakBranch: 1a1']);
+		await expect(similar(page).locator('a')).toHaveCount(3);
+		await obsidian.screenshot('renamed-meanwhile');
+	});
+
+	test('asks again by itself once a rejected key is replaced', async ({ obsidian, voyage }) => {
+		const { page } = obsidian;
+		await expect.poll(() => voyage.texts().length).toBe(5);
+		voyage.status = 401;
+		await ask(obsidian);
+		await expect(panel(page)).toContainText('Voyage rejected your key.');
+		await obsidian.screenshot('1-rejected');
+		voyage.status = 200;
+		// As Settings → Keychain does.
+		await page.evaluate(() => (window as unknown as ObsidianWindow).app?.secretStorage.setSecret('voyage', 'pa-AnotherMadeUpKey'));
+		await expect(similar(page)).toHaveCount(3);
+		await obsidian.screenshot('2-new-key');
+		expect(voyage.requests.at(-1)?.authorization).toBe('Bearer pa-AnotherMadeUpKey');
 	});
 
 	test('says how preparing the notes is going, without results, and has no command when off', async ({ obsidian, voyage }) => {
@@ -169,8 +201,7 @@ test.describe('with clean main notes', () => {
 		await expect(menuItem(page)).toHaveCount(0);
 		await page.keyboard.press('Escape');
 
-		await page.evaluate(async () => {
-			const { vault } = (window as unknown as { app: { vault: ProcessVault } }).app;
+		await (await vaultOf(page)).evaluate(async (vault) => {
 			const folder = vault.getFolderByPath('compass-embeddings');
 			if (folder) await vault.delete(folder, true);
 		});
@@ -181,6 +212,29 @@ test.describe('with clean main notes', () => {
 		await obsidian.screenshot('preparing');
 		voyage.release();
 		await expect(similar(page)).toHaveCount(3);
+	});
+});
+
+test.describe('with another folder of notes to set as the Sleeping folder', () => {
+	test.use({ launch: { ...LAUNCH, files: { ...FILES, 'Archive/New.md': 'Not asleep yet, similarity 0.95.' } } });
+
+	test('replaces the results with how preparing the other notes is going, then finds similar notes again', async ({
+		obsidian,
+		voyage,
+	}) => {
+		const { page } = obsidian;
+		await expect.poll(() => voyage.texts().length).toBe(5);
+		await ask(obsidian);
+		await expect(similar(page).locator('a')).toHaveText(['1b', 'Old', '1a']);
+		voyage.hold();
+		const settings = await obsidian.openSettings('Compass');
+		await settings.setting('Sleeping folder').locator('input').fill('Archive');
+		await settings.close();
+		await expect(panel(page)).toHaveText('Preparing your notes: 3 of 4');
+		await obsidian.screenshot('1-preparing');
+		voyage.release();
+		await expect(similar(page).locator('a')).toHaveText(['New', '1b', '1a']);
+		await obsidian.screenshot('2-results');
 	});
 });
 
@@ -231,10 +285,10 @@ test.describe('with a lint issue', () => {
 		await panel(page).getByText('Show lint issues').click();
 		await expect(panel(page)).toContainText('Missing previous link');
 		await showTab(page);
-		await page.evaluate(async (fixed) => {
-			const { vault } = (window as unknown as { app: { vault: ProcessVault } }).app;
-			await vault.process(vault.getFileByPath('main/1b.md'), () => fixed);
-		}, FILES['main/1b.md']);
+		await (await vaultOf(page)).evaluate(
+			(vault, fixed) => vault.process(vault.getFileByPath('main/1b.md'), () => fixed),
+			FILES['main/1b.md'],
+		);
 		await expect(similar(page).first()).toBeVisible({ timeout: 45_000 });
 		await obsidian.screenshot('fixed');
 	});
@@ -256,7 +310,8 @@ for (const [mainNotesFolder, message] of [
 	});
 }
 
-interface ProcessVault {
+interface TestVault {
+	create(path: string, text: string): Promise<unknown>;
 	getFileByPath(path: string): object | null;
 	getFolderByPath(path: string): object | null;
 	process(file: object | null, change: (text: string) => string): Promise<string>;
