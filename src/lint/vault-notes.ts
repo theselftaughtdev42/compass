@@ -34,6 +34,17 @@ export function mainNoteFiles(app: App, folders: NoteFolders): TFile[] | null {
 	return folder.children.filter((file): file is TFile => file instanceof TFile && noteKind(file.path, folders) === 'main');
 }
 
+/** Every sleeping note, in subfolders of the Sleeping folder too. None if that folder isn't set or doesn't exist. */
+export function sleepingNoteFiles(app: App, folders: NoteFolders): TFile[] {
+	const folder = folderOf(app, folders.sleepingFolder);
+	if (!folder) return [];
+	const files: TFile[] = [];
+	Vault.recurseChildren(folder, (file) => {
+		if (file instanceof TFile && noteKind(file.path, folders) === 'sleeping') files.push(file);
+	});
+	return files;
+}
+
 /**
  * Why a command that needs the main notes folder can't run, or null if it can: no folder is set,
  * or the folder set doesn't exist (for example, deleted or renamed outside Obsidian).

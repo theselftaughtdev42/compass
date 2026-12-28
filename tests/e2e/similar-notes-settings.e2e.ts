@@ -8,6 +8,9 @@ import type { ObsidianWindow } from './support/obsidian';
 /** A made-up key, unlike anything else in the vault. */
 const KEY = 'pa-E2eMadeUpVoyageKey';
 
+/** The panel's text once there is a key: the basic vault has a lint issue, so nothing is sent. */
+const ON_HOLD = 'on hold while your main notes have lint issues';
+
 const tab = (page: Page, name: string) => page.locator('.compass-lint-toolbar').getByRole('tab', { name });
 const panel = (page: Page) => page.locator('.compass-lint-panel');
 
@@ -47,7 +50,7 @@ test.describe('from a fresh start', () => {
 		const settings = await obsidian.openSettings('Compass');
 		const similarNotes = settings.setting('Find similar notes');
 		await expect(similarNotes).toContainText('sends the text of your main notes and sleeping notes to Voyage');
-		await expect(similarNotes).toContainText("this version doesn't send anything or make the index folder yet");
+		await expect(similarNotes).toContainText("can't show similar notes yet");
 		await expect(similarNotes.locator('.checkbox-container')).not.toHaveClass(/is-enabled/);
 		await expect(settings.setting('Voyage key')).toContainText('trains its models on what it is sent unless you opt out');
 		await expect(settings.setting('Voyage key')).toContainText('needs a payment card on file');
@@ -67,7 +70,7 @@ test.describe('from a fresh start', () => {
 		await addSecret.getByPlaceholder('secret-name').fill('my-voyage-key');
 		await addSecret.locator('input[type="password"]').fill(KEY);
 		await addSecret.getByRole('button', { name: 'Save' }).click();
-		await expect(panel(page)).toContainText('Your Voyage key is set.');
+		await expect(panel(page)).toContainText(ON_HOLD);
 		await settings.setting('Voyage key').scrollIntoViewIfNeeded();
 		await settings.screenshot('2-key-added');
 		await obsidian.screenshot('2-key-set');
@@ -106,13 +109,13 @@ test.describe('with a key already stored', () => {
 		const { page, vaultPath } = obsidian;
 		await obsidian.runCommand('Compass: Toggle panel');
 		await tab(page, 'Similar notes').click();
-		await expect(panel(page)).toContainText('Your Voyage key is set.');
+		await expect(panel(page)).toContainText(ON_HOLD);
 		expect(filesContaining(vaultPath, KEY)).toEqual([]);
 
 		await obsidian.emulateMobile();
 		await obsidian.runCommand('Compass: Toggle panel');
 		await tab(page, 'Similar notes').click();
-		await expect(panel(page)).toContainText('Your Voyage key is set.');
+		await expect(panel(page)).toContainText(ON_HOLD);
 		await obsidian.screenshot('mobile');
 	});
 });
@@ -143,7 +146,7 @@ test.describe('with settings synced from another device', () => {
 			(key) => (window as unknown as ObsidianWindow).app?.secretStorage.setSecret('voyage', key),
 			KEY,
 		);
-		await expect(panel(page)).toContainText('Your Voyage key is set.');
+		await expect(panel(page)).toContainText(ON_HOLD);
 		await expect(key).not.toContainText('This device has no key');
 	});
 });

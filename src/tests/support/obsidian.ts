@@ -3,6 +3,8 @@
  * `obsidian` to: the package ships only types. Keep each stand-in as small as its callers need.
  */
 
+import { vi } from 'vitest';
+
 export abstract class TAbstractFile {
 	name: string;
 	parent: TFolder | null = null;
@@ -14,6 +16,7 @@ export abstract class TAbstractFile {
 export class TFile extends TAbstractFile {
 	basename: string;
 	extension: string;
+	stat = { ctime: 0, mtime: 0, size: 0 };
 	constructor(path: string) {
 		super(path);
 		const dot = this.name.lastIndexOf('.');
@@ -41,6 +44,9 @@ export const Vault = {
 		}
 	},
 };
+
+/** Each test says what it answers. No test reaches the network. */
+export const requestUrl = vi.fn<(request: unknown) => Promise<{ status: number; text: string }>>();
 
 export const Platform = { isMobile: false };
 

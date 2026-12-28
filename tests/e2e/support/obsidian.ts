@@ -69,10 +69,10 @@ export type ObsidianWindow = Window & {
 export type Capture = (page: Page, name: string) => Promise<void>;
 
 /**
- * Starts Obsidian on a fresh copy of the vault and waits until the plugin has loaded. If it doesn't
+ * Starts Obsidian, with `args` added to its command line, on a fresh copy of the vault and waits until the plugin has loaded. If it doesn't
  * start, `capture` saves a `startup-failure` screenshot before everything is cleaned up.
  */
-export async function launchObsidian(options: LaunchOptions, capture: Capture): Promise<ObsidianApp> {
+export async function launchObsidian(options: LaunchOptions, args: string[], capture: Capture): Promise<ObsidianApp> {
 	const executable = await obsidianExecutable();
 	if (!existsSync(path.join(REPO_ROOT, 'main.js'))) throw new Error('main.js is missing: run `pnpm run build` first.');
 	const deadline = Date.now() + STARTUP_TIMEOUT_MS;
@@ -106,6 +106,7 @@ export async function launchObsidian(options: LaunchOptions, capture: Capture): 
 				'--disable-dev-shm-usage',
 				'--remote-debugging-port=0',
 				`--user-data-dir=${path.join(configHome, 'obsidian')}`,
+				...args,
 			],
 			{
 				env: { ...process.env, ...display.env, HOME: root, XDG_CONFIG_HOME: configHome },

@@ -10,7 +10,7 @@ Dotted Folgezettel is a flavour of classic Folgezettel. Classic IDs alternate nu
 - **Lint checks**: missing, malformed and duplicate IDs; orphans and skipped branches; missing or mismatched previous links; and, optionally, headings that don't match the note's title. See the [note rules](packages/core/spec/dotted-folgezettel-ids.md#5-note-rules) and the [Compass rules](docs/spec/compass-rules.md) for what each check flags.
 - **New notes**: right-click a main note in the file explorer, or run the command on the open note, for **New next note** (on a last note: `3a` → `3b`), **New branch** (once the next note exists: `3a` → `3a1`, or the next free `3a.1`) and **New chain** (the next unused root: `5a`). Compass picks the ID, asks for a title and adds the previous link.
 - **Sleeping notes**: right-click a note with no place among your main notes yet, or run the command on the open note, and choose **Put to sleep** to move it to your Sleeping folder. Compass never lints sleeping notes.
-- **Similar notes** (off until you turn it on, and not finished: it can't find notes yet): compares notes by meaning using Voyage, an online service, with your own key. See [Similar notes and your privacy](#similar-notes-and-your-privacy).
+- **Similar notes** (off until you turn it on, and not finished: it gets your notes ready, but can't show similar ones yet): compares notes by meaning using Voyage, an online service, with your own key. See [Similar notes and your privacy](#similar-notes-and-your-privacy).
 - **Always up to date**: Compass lints when Obsidian starts, and again when a main note, the main notes folder or a setting changes. **Compass: Show lint issues for this note** and **Compass: Show lint issues for all notes** open the panel on either tab.
 
 ## Install
@@ -54,12 +54,14 @@ A sleeping note needs no ID and is never linted, in subfolders of the Sleeping f
 
 ## Similar notes and your privacy
 
-Compass uses the network for nothing except **Similar notes**, which is off until you turn on **Find similar notes** in **Settings → Compass**. A **Similar notes** tab then appears in the Compass panel. In this version you can turn it on and add your key, but Compass doesn't send anything or find notes yet.
+Compass uses the network for nothing except **Similar notes**, which is off until you turn on **Find similar notes** in **Settings → Compass**. A **Similar notes** tab then appears in the Compass panel. Once you add your key, Compass prepares your notes in the background and the tab shows how far it is. This version can't show similar notes yet.
 
-- **What is sent**: the text of your main notes and sleeping notes, to [Voyage](https://www.voyageai.com), which turns it into numbers that Compass compares on your device. There is no Compass server.
+Preparing carries on where it stopped after a restart. It waits while your main notes have lint issues, and stops if a request to Voyage fails: the tab says why.
+
+- **What is sent**: the title and body of your main notes and sleeping notes, without their IDs or properties, to [Voyage](https://www.voyageai.com) at `api.voyageai.com`, which turns it into numbers that Compass keeps in your vault to compare on your device. Only the first 30,000 characters of a note are sent. No other notes are sent, and there is no Compass server. Turning the setting off stops all sending.
 - **Training**: Voyage trains its models on what it is sent unless you opt out in your Voyage account, under **Terms of Service**. Opting out needs a payment card on file ([Voyage's FAQ](https://docs.voyageai.com/docs/faq)).
 - **Your key**: you use your own Voyage account. Its key is kept in Obsidian's secret storage on each device. The settings file holds only the name you gave it, so add the key on each device under that name.
-- **Index folder**: what Voyage returns will be kept in a `compass-embeddings` folder at the top of your vault. It is safe to delete, as Compass can make it again by sending your notes again. Obsidian Sync syncs it only with **Sync all other types** on.
+- **Index folder**: what Voyage returns is kept in a `compass-embeddings` folder at the top of your vault, and stays there when you turn the setting off. It is safe to delete, as Compass can make it again by sending your notes again. Obsidian Sync syncs it only with **Sync all other types** on.
 
 ## Settings
 

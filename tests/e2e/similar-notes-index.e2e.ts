@@ -1,0 +1,247 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, test } from './support/fixtures';
+import type { Obsidian } from './support/fixtures';
+
+/** A made-up key, unlike anything else in the vault. */
+const KEY = 'pa-E2eMadeUpVoyageKey';
+
+const LAUNCH = {
+	vault: 'basic',
+	settings: { mainNotesFolder: 'main', sleepingFolder: 'Sleeping', similarNotes: true, voyageKeySecret: 'voyage' },
+	secrets: { voyage: KEY },
+};
+const FIXED = '---\nprevious: "[[1a]]"\n---\n# Second note\n';
+/** Three sleeping notes too long to share a request, so preparing takes several. */
+const LONG = Object.fromEntries(['Ash', 'Birch', 'Cedar'].map((name) => [`Sleeping/${name}.md`, name.repeat(5000)]));
+
+const panel = (page: Page) => page.locator('.compass-lint-panel');
+
+async function openTab(obsidian: Obsidian): Promise<void> {
+	await obsidian.runCommand('Compass: Show lint issues for all notes');
+	const tab = obsidian.page.locator('.compass-lint-toolbar').getByRole('tab', { name: 'Similar notes' });
+	// Again if the command, which finishes in its own time, selects its tab last.
+	await expect(async () => {
+		// By keyboard, as after a reload Obsidian's notice about unencrypted secrets covers the tab.
+		await tab.press('Enter');
+		await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 500 });
+		await obsidian.page.waitForTimeout(200);
+		await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 500 });
+	}).toPass();
+}
+
+/** Clicks **Find similar notes** in Settings, turning it on or off. */
+async function toggle(obsidian: Obsidian): Promise<void> {
+	const settings = await obsidian.openSettings('Compass');
+	await settings.setting('Find similar notes').locator('.checkbox-container').click();
+	await settings.close();
+}
+
+/** Past the second a re-lint waits, and long enough for a request that shouldn't be made to arrive. */
+const wait = (page: Page) => page.waitForTimeout(2000);
+
+const indexFolder = (vaultPath: string) => path.join(vaultPath, 'compass-embeddings');
+
+function indexFiles(vaultPath: string): string[] {
+	const folder = indexFolder(vaultPath);
+	return existsSync(folder) ? readdirSync(folder).map((name) => readFileSync(path.join(folder, name), 'utf8')) : [];
+}
+
+const indexedNotes = (vaultPath: string) =>
+	indexFiles(vaultPath)
+		.flatMap((content) => (JSON.parse(content) as { entries: { note: string }[] }).entries.map(({ note }) => note))
+		.sort();
+
+test.describe('with clean main notes', () => {
+	test.use({
+		launch: {
+			...LAUNCH,
+			files: {
+				'main/1b.md': FIXED,
+				'main/1c-A title.md': '---\nprevious: "[[1b]]"\nsecret-property: hidden\n---\nThe body.\n',
+				'Sleeping/Deep/An idea.md': 'Not settled.',
+				'Inbox/Private.md': 'Never sent.',
+			},
+		},
+	});
+
+	test('prepares main notes and sleeping notes once, and never again', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toHaveText("Ready: 5 notes prepared. Compass can't show similar notes yet.");
+		await obsidian.screenshot('ready');
+
+		expect(voyage.requests).toHaveLength(1);
+		expect(voyage.requests[0]).toMatchObject({ path: '/v1/embeddings', authorization: `Bearer ${KEY}` });
+		expect(voyage.requests[0]?.body).toEqual({
+			model: 'voyage-4-large',
+			truncation: true,
+			input: expect.any(Array) as string[],
+		});
+		expect(voyage.texts().sort()).toEqual([
+			'# First branch',
+			'# Second note',
+			'# Topic',
+			'A title\n\nThe body.',
+			'An idea\n\nNot settled.',
+		]);
+		expect(indexedNotes(vaultPath)).toEqual([
+			'Sleeping/Deep/An idea.md',
+			'main/1.md',
+			'main/1a.md',
+			'main/1b.md',
+			'main/1c-A title.md',
+		]);
+		for (const content of indexFiles(vaultPath)) expect(content).not.toContain(KEY);
+
+		await toggle(obsidian);
+		await expect(page.getByRole('tab', { name: 'Similar notes' })).toHaveCount(0);
+		expect(indexFiles(vaultPath)).toHaveLength(1);
+		await toggle(obsidian);
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 5 notes');
+
+		await obsidian.reload();
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 5 notes');
+		expect(voyage.requests).toHaveLength(1);
+	});
+});
+
+test.describe('with notes that take several requests', () => {
+	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED, ...LONG } } });
+
+	test('shows progress and carries on after a restart where it stopped', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 6 notes');
+		const all = voyage.texts();
+		expect(all).toHaveLength(6);
+		expect(voyage.requests.length).toBeGreaterThan(2);
+
+		// Start again from nothing, holding the answers after the first.
+		await toggle(obsidian);
+		await page.evaluate(async () => {
+			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
+			await vault.delete(vault.getFolderByPath('compass-embeddings'), true);
+		});
+		voyage.requests.length = 0;
+		voyage.hold();
+		await toggle(obsidian);
+		await openTab(obsidian);
+		await expect(panel(page)).toHaveText('Preparing your notes: 0 of 6');
+		await expect.poll(() => voyage.requests.length).toBe(1);
+		voyage.release();
+		voyage.hold();
+		await expect.poll(() => voyage.requests.length).toBe(2);
+		const saved = voyage.requests[0]?.body.input ?? [];
+		await expect(panel(page)).toHaveText(`Preparing your notes: ${saved.length} of 6`);
+		await obsidian.screenshot('progress');
+		expect(indexedNotes(vaultPath)).toHaveLength(saved.length);
+
+		voyage.requests.length = 0;
+		await obsidian.reload();
+		voyage.release();
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 6 notes');
+		expect(voyage.texts().sort()).toEqual(all.filter((text) => !saved.includes(text)).sort());
+	});
+
+	test('stops sending when turned off', async ({ obsidian, voyage }) => {
+		const { page } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 6 notes');
+		// New text for every long note, so there is more to send.
+		await toggle(obsidian);
+		await page.evaluate(async (names) => {
+			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
+			for (const name of names) await vault.adapter.write(name, 'New'.repeat(8000) + name);
+		}, Object.keys(LONG));
+		voyage.requests.length = 0;
+		voyage.hold();
+		await toggle(obsidian);
+		await expect.poll(() => voyage.requests.length).toBe(1);
+		await toggle(obsidian);
+		voyage.release();
+		await wait(page);
+		expect(voyage.requests).toHaveLength(1);
+	});
+});
+
+test.describe('with a lint issue', () => {
+	test.use({ launch: LAUNCH });
+
+	test('sends nothing until it is fixed, links to it, then starts by itself', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('on hold while your main notes have lint issues');
+		await obsidian.screenshot('on-hold');
+		await wait(page);
+		expect(voyage.requests).toEqual([]);
+		expect(existsSync(indexFolder(vaultPath))).toBe(false);
+
+		await panel(page).getByText('Show lint issues').click();
+		await expect(panel(page)).toContainText('Missing previous link');
+		await panel(page).locator('a.internal-link', { hasText: '1b' }).click();
+		await expect(page.locator('.workspace-leaf.mod-active .view-header-title')).toHaveText('1b');
+		await page.locator('.workspace-leaf.mod-active .cm-content').click();
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.insertText(FIXED);
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 3 notes');
+		expect(voyage.texts()).toHaveLength(3);
+	});
+});
+
+test.describe('when Voyage rejects the key', () => {
+	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED } } });
+
+	test('stops and says why, without the key', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		voyage.status = 401;
+		// The first try, as Obsidian starts, may have been answered already: start again without what it saved.
+		await toggle(obsidian);
+		await page.evaluate(async () => {
+			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
+			const folder = vault.getFolderByPath('compass-embeddings');
+			if (folder) await vault.delete(folder, true);
+		});
+		await toggle(obsidian);
+		await openTab(obsidian);
+		await expect(panel(page)).toHaveText(
+			'Preparing your notes has stopped. Voyage rejected your key. Check it in Settings → Compass.',
+		);
+		await expect(page.locator('body')).not.toContainText(KEY);
+		await obsidian.screenshot('rejected-key');
+		expect(existsSync(indexFolder(vaultPath))).toBe(false);
+
+		voyage.status = 200;
+		await toggle(obsidian);
+		await toggle(obsidian);
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 3 notes');
+	});
+});
+
+for (const [mainNotesFolder, message] of [
+	['', 'Set your main notes folder in Settings → Compass to use Similar notes.'],
+	['Gone', 'Main notes folder not found: "Gone"'],
+] as const) {
+	test.describe(`with the main notes folder set to "${mainNotesFolder}"`, () => {
+		test.use({ launch: { ...LAUNCH, settings: { ...LAUNCH.settings, mainNotesFolder } } });
+
+		test('says so and sends nothing', async ({ obsidian, voyage }) => {
+			await openTab(obsidian);
+			await expect(panel(obsidian.page)).toHaveText(message);
+			await wait(obsidian.page);
+			expect(voyage.requests).toEqual([]);
+		});
+	});
+}
+
+interface FolderVault {
+	getFolderByPath(path: string): object | null;
+	delete(file: object | null, force: boolean): Promise<void>;
+	adapter: { write(path: string, content: string): Promise<void> };
+}

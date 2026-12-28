@@ -10,6 +10,8 @@ import {
 	normalizeFolderPath,
 } from './settings';
 import { lintOptionsFrom } from './settings-defaults';
+import { createNoteIndex } from './similar-notes/create-note-index';
+import type { NoteIndex } from './similar-notes/note-index';
 import { SimilarNotes } from './similar-notes/similar-notes';
 import { registerPutToSleep } from './sleep/put-to-sleep';
 
@@ -19,13 +21,17 @@ const NOT_LINTED: ReadonlySet<keyof CompassSettings> = new Set(['showInStatusBar
 export default class CompassPlugin extends Plugin {
 	settings!: CompassSettings;
 	similarNotes!: SimilarNotes;
-	private lintStore!: LintStore;
+	noteIndex!: NoteIndex;
+	private lintStore?: LintStore;
 
 	async onload() {
 		await this.loadSettings();
 		this.addSettingTab(new CompassSettingTab(this.app, this));
-		this.similarNotes = this.createSimilarNotes();
-		this.lintStore = registerLint(this);
+		this.createSimilarNotes();
+		const lintStore = registerLint(this);
+		this.lintStore = lintStore;
+		this.register(lintStore.onStateChange(() => this.noteIndex.refresh()));
+		this.noteIndex.refresh();
 		registerNoteCreation(this);
 		registerPutToSleep(this);
 		followFolderRenames(this);
@@ -33,16 +39,29 @@ export default class CompassPlugin extends Plugin {
 
 	onunload() {}
 
-	private createSimilarNotes(): SimilarNotes {
+	/** Before the lint store, as registering the Compass panel can draw one straight away, which needs both of these. */
+	private createSimilarNotes(): void {
 		const { secretStorage } = this.app;
-		const similarNotes = new SimilarNotes({
+		const readKey = (name: string) => secretStorage.getSecret(name)?.trim() ?? '';
+		this.similarNotes = new SimilarNotes({
 			settings: () => this.settings,
-			hasSecret: (name) => secretStorage.listSecrets().includes(name),
+			hasSecret: (name) => readKey(name) !== '',
 		});
+		this.noteIndex = createNoteIndex(this.app, {
+			folders: () => this.settings,
+			key: () => (this.similarNotes.state === 'has-key' ? readKey(this.settings.voyageKeySecret) : null),
+			lintState: () => this.lintStore?.state ?? 'pending',
+		});
+		this.register(() => this.noteIndex.dispose());
 		// Obsidian doesn't document this event. Without it, a key added or deleted in Obsidian's own
 		// settings would show only once a Compass setting changes.
-		this.registerEvent(secretStorage.on('changed', () => similarNotes.refresh()));
-		return similarNotes;
+		this.registerEvent(secretStorage.on('changed', () => this.refreshSimilarNotes()));
+	}
+
+	/** Tells Similar notes that settings or secrets may have changed. The index first, as the panel draws both when told. */
+	private refreshSimilarNotes(): void {
+		this.noteIndex.refresh();
+		this.similarNotes.refresh();
 	}
 
 	async loadSettings() {
@@ -67,8 +86,8 @@ export default class CompassPlugin extends Plugin {
 	async saveSettings({ affectsResults = true }: { affectsResults?: boolean } = {}) {
 		const saved = this.saveData(this.settings);
 		// Before the save finishes: the settings have already changed in memory, whether or not it succeeds.
-		this.lintStore.settingsChanged({ affectsResults });
-		this.similarNotes.refresh();
+		this.lintStore?.settingsChanged({ affectsResults });
+		this.refreshSimilarNotes();
 		await saved;
 	}
 

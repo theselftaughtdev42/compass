@@ -159,6 +159,7 @@ function registerSetup() {
 	const fake = Object.assign(plugin, {
 		settings: { ...DEFAULT_SETTINGS, mainNotesFolder: 'Main' },
 		similarNotes: new SimilarNotes({ settings: () => DEFAULT_SETTINGS, hasSecret: () => false }),
+		noteIndex: {},
 		register: (cb: () => unknown) => cleanups.push(cb),
 		registerEvent: vi.fn(),
 		registerView: vi.fn(),
@@ -193,10 +194,12 @@ describe('registerLint', () => {
 		const { plugin, store } = registerSetup();
 		const make = vi.mocked(plugin.registerView).mock.calls[0]?.[1] as (leaf: unknown) => { args: unknown[] };
 		const leaf = {};
-		const [viewLeaf, viewStore, similarNotes, isMainNote] = make(leaf).args as [unknown, unknown, unknown, (file: TFile) => boolean];
+		const args = make(leaf).args as [unknown, unknown, unknown, unknown, (file: TFile) => boolean];
+		const [viewLeaf, viewStore, similarNotes, noteIndex, isMainNote] = args;
 		expect(viewLeaf).toBe(leaf);
 		expect(viewStore).toBe(store);
 		expect(similarNotes).toBe(plugin.similarNotes);
+		expect(noteIndex).toBe(plugin.noteIndex);
 		expect(isMainNote(new TFile('Main/1-A.md'))).toBe(true);
 		expect(isMainNote(new TFile('Main/Sub/1a-B.md'))).toBe(false);
 		expect(isMainNote(new TFile('Main/pic.png'))).toBe(false);

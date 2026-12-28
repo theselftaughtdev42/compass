@@ -3,9 +3,11 @@ import { LintRun, LintStore } from '../lint/lint-store';
 import { panelView } from '../lint/panel-state';
 import { missingFolderMessage } from '../lint/vault-notes';
 import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
+import type { NoteIndex } from '../similar-notes/note-index';
 import type { SimilarNotes } from '../similar-notes/similar-notes';
 import { renderGroups, renderIssues } from './lint-tree';
 import { panelId, PanelTabId, renderEmptyState, renderToolbar, tabButtonId } from './panel-chrome';
+import { renderSimilarNotes } from './similar-notes-tab';
 import { COMPASS_ICON } from '../utils/constants';
 
 export const COMPASS_VIEW_TYPE = 'compass';
@@ -14,7 +16,7 @@ export const COMPASS_VIEW_TYPE = 'compass';
  * The Compass panel, a view of the lint store's run. Its **All notes** and **This note** tabs show the
  * same run: every main note's issues, and the active main note's. **This note** follows the active
  * main note from the run's results, without linting. Its **Similar notes** tab, there only while that
- * feature is on, draws the feature's own state.
+ * feature is on, draws the feature's and the note index's own state.
  */
 export class CompassView extends ItemView {
 	/** The active file, which **This note** shows, following renames. Null without one. */
@@ -31,6 +33,7 @@ export class CompassView extends ItemView {
 		leaf: WorkspaceLeaf,
 		private readonly store: LintStore,
 		private readonly similarNotes: SimilarNotes,
+		private readonly noteIndex: NoteIndex,
 		private readonly isMainNote: (file: TFile) => boolean,
 	) {
 		super(leaf);
@@ -52,6 +55,11 @@ export class CompassView extends ItemView {
 		this.notePath = this.app.workspace.getActiveFile()?.path ?? null;
 		this.register(this.store.onChange(() => this.render()));
 		this.register(this.similarNotes.onStateChange(() => this.render()));
+		this.register(
+			this.noteIndex.onStateChange(() => {
+				if (this.selected === 'similar') this.render();
+			}),
+		);
 		// Grey out, or bring back, entries for notes deleted, renamed or restored since the run.
 		const render = debounce(() => this.render(), 200, true);
 		const refresh = (...paths: string[]) => {
@@ -98,6 +106,7 @@ export class CompassView extends ItemView {
 
 	private render(): void {
 		const root = this.contentEl;
+		const focused = root.querySelector(':focus')?.id;
 		root.empty();
 		root.addClass('compass-lint');
 		this.linkedPaths.clear();
@@ -106,13 +115,20 @@ export class CompassView extends ItemView {
 		if (this.selected === 'similar' && !showSimilarNotes) this.selected = 'all';
 		const tab = this.selected;
 		renderToolbar(root, { selected: tab, showSimilarNotes, onSelect: (id) => this.selectTab(id) });
+		// Redrawing a tab that has focus, as each step of progress does, mustn't take the focus away.
+		if (focused === tabButtonId(tab)) root.querySelector<HTMLElement>(`#${focused}`)?.focus();
 
 		const panel = root.createDiv({
 			cls: 'compass-lint-panel',
 			attr: { role: 'tabpanel', id: panelId(tab), 'aria-labelledby': tabButtonId(tab) },
 		});
 		if (tab === 'similar') {
-			this.renderSimilarNotes(panel);
+			renderSimilarNotes(panel, {
+				similarNotes: this.similarNotes,
+				index: this.noteIndex.state,
+				missingFolder: this.store.missingFolder,
+				showLintIssues: () => this.selectTab('all'),
+			});
 			return;
 		}
 		const view = panelView({ store: this.store, tab, mainNoteActive: this.mainNoteActive() });
@@ -175,23 +191,6 @@ export class CompassView extends ItemView {
 			if (headed) panel.createDiv({ cls: 'compass-lint-section', text: 'Notes in a subfolder' });
 			renderGroups(panel, subfolder, addNoteLink);
 		}
-	}
-
-	/** The **Similar notes** tab, which finds nothing yet: it says only what the feature needs. */
-	private renderSimilarNotes(panel: HTMLElement): void {
-		const { state, missingKey } = this.similarNotes;
-		if (state === 'needs-key') {
-			const how = missingKey ? `Add it under the name "${missingKey}"` : 'Add it';
-			renderEmptyState(panel, {
-				icon: 'key-round',
-				text: `Similar notes needs your Voyage key. ${how} in Settings → Compass.`,
-			});
-			return;
-		}
-		renderEmptyState(panel, {
-			icon: 'circle-check',
-			text: "Your Voyage key is set. Compass can't find similar notes yet, and has sent nothing to Voyage.",
-		});
 	}
 
 	/** Whether the active file is a main note from the run. */

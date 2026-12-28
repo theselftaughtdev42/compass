@@ -60,13 +60,23 @@ export function renderToolbar(parent: HTMLElement, { selected, showSimilarNotes,
 export interface EmptyStateOptions {
 	icon: string;
 	text: string;
+	/** A link under the text. */
+	link?: { text: string; onSelect: () => void };
 }
 
-/** A centred empty state: a muted Lucide icon and one short line. */
-export function renderEmptyState(parent: HTMLElement, { icon, text }: EmptyStateOptions): void {
+/** A centred empty state: a muted Lucide icon, one short line and perhaps a link. */
+export function renderEmptyState(parent: HTMLElement, { icon, text, link }: EmptyStateOptions): void {
 	const state = parent.createDiv({ cls: 'compass-lint-empty-state' });
 	setIcon(state.createDiv({ cls: 'compass-lint-empty-icon' }), icon);
 	state.createDiv({ cls: 'compass-lint-empty-text', text });
+	if (!link) return;
+	// `href` makes it reachable by keyboard.
+	const el = state.createEl('a', { cls: 'compass-lint-empty-text', text: link.text, attr: { href: '#' } });
+	// Not registerDomEvent: the link goes away on the next render, and its listener with it.
+	el.addEventListener('click', (evt) => {
+		evt.preventDefault();
+		link.onSelect();
+	});
 }
 
 export function tabButtonId(id: PanelTabId): string {

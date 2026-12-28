@@ -7,6 +7,7 @@ import { AUTO_LINT_MS, LintSettings, LintStore } from '../lint/lint-store';
 import type { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 import { TFile } from '../tests/support/obsidian';
+import type { NoteIndex, NoteIndexState } from '../similar-notes/note-index';
 import { SimilarNotes } from '../similar-notes/similar-notes';
 import { CompassView } from './compass-view';
 
@@ -63,14 +64,24 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 		Object.assign(similarSettings, changed);
 		similar.refresh();
 	};
-	const view = new CompassView({ app } as unknown as WorkspaceLeaf, store, similar, isMainNote);
+	const indexListeners = new Set<() => void>();
+	const index = {
+		state: { kind: 'off' } as NoteIndexState,
+		onStateChange: (listener: () => void) => (indexListeners.add(listener), () => indexListeners.delete(listener)),
+	};
+	/** Changes what the note index is doing. */
+	const setIndex = (state: NoteIndexState) => {
+		index.state = state;
+		for (const listener of indexListeners) listener();
+	};
+	const view = new CompassView({ app } as unknown as WorkspaceLeaf, store, similar, index as unknown as NoteIndex, isMainNote);
 	document.body.append(view.contentEl);
 	await view.onOpen();
 	const el = view.contentEl;
 	const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...args);
 	const emptyText = () => texts(el, '.compass-lint-empty-text')[0];
 	const groups = () => texts(el, '.compass-lint-group > .tree-item-self .tree-item-inner');
-	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar };
+	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar, setIndex };
 }
 
 beforeEach(() => {
@@ -223,12 +234,57 @@ describe('CompassView', () => {
 			expect(tabs(el)).toEqual(['This note', 'All notes']);
 		});
 
-		it('says a key is needed, then that nothing is sent yet', async () => {
-			const { view, emptyText, setSimilar } = await setup({ similarNotes: true });
+		it('says a key is needed, then how preparing the notes is going', async () => {
+			const { view, emptyText, setSimilar, setIndex } = await setup({ similarNotes: true });
 			view.selectTab('similar');
 			expect(emptyText()).toBe('Similar notes needs your Voyage key. Add it in Settings → Compass.');
 			setSimilar({ voyageKeySecret: 'voyage' });
-			expect(emptyText()).toBe("Your Voyage key is set. Compass can't find similar notes yet, and has sent nothing to Voyage.");
+			setIndex({ kind: 'waiting' });
+			expect(emptyText()).toBe('Waiting for the lint to finish…');
+			setIndex({ kind: 'starting' });
+			expect(emptyText()).toBe('Checking which notes to prepare…');
+			setIndex({ kind: 'preparing', done: 40, total: 900 });
+			expect(emptyText()).toBe('Preparing your notes: 40 of 900');
+			setIndex({ kind: 'ready', total: 900 });
+			expect(emptyText()).toBe("Ready: 900 notes prepared. Compass can't show similar notes yet.");
+			setIndex({ kind: 'stopped', reason: 'rejected-key' });
+			expect(emptyText()).toContain('has stopped. Voyage rejected your key.');
+		});
+
+		/** A view on the tab, with a key. */
+		async function withKey(options: Parameters<typeof setup>[0] = {}) {
+			const all = await setup({ similarNotes: true, ...options });
+			all.setSimilar({ voyageKeySecret: 'voyage' });
+			all.view.selectTab('similar');
+			return all;
+		}
+
+		it('links to the lint issues that hold it up', async () => {
+			const { el, emptyText, setIndex } = await withKey();
+			setIndex({ kind: 'lint-issues' });
+			expect(emptyText()).toContain('on hold while your main notes have lint issues');
+			el.querySelector<HTMLElement>('.compass-lint-empty-state a')!.click();
+			expect(selected(el)).toEqual(['All notes']);
+			expect(el.querySelector('.compass-lint-group')).not.toBeNull();
+		});
+
+		it('says when the main notes folder is not set or is missing', async () => {
+			const unset = await withKey({ settings: { mainNotesFolder: '' } });
+			unset.setIndex({ kind: 'no-usable-folder' });
+			expect(unset.emptyText()).toBe('Set your main notes folder in Settings → Compass to use Similar notes.');
+			const missing = await withKey({ settings: { mainNotesFolder: 'Gone' } });
+			missing.setIndex({ kind: 'no-usable-folder' });
+			expect(missing.emptyText()).toBe('Main notes folder not found: "Gone"');
+		});
+
+		it('keeps focus on its tab as progress is drawn, and redraws no other tab', async () => {
+			const { view, el, setIndex } = await withKey();
+			setIndex({ kind: 'preparing', done: 1, total: 2 });
+			expect(document.activeElement?.id).toBe('compass-lint-tab-similar');
+			view.selectTab('all');
+			const before = el.querySelector('.compass-lint-panel');
+			setIndex({ kind: 'preparing', done: 2, total: 2 });
+			expect(el.querySelector('.compass-lint-panel')).toBe(before);
 		});
 
 		it('names the chosen key when this device lacks it', async () => {
