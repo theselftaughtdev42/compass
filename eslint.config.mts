@@ -53,6 +53,7 @@ export default defineConfig(
 		rules: {
 			'sonarjs/no-alphabetical-sort': 'error',
 			'sonarjs/no-os-command-from-path': 'error',
+			'sonarjs/reduce-initial-value': 'error',
 		},
 	},
 	{

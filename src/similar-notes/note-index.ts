@@ -571,8 +571,8 @@ export class NoteIndex {
 		const times = [...this.settling.values(), ...this.awaited.values()];
 		if ([...this.found.values()].includes(null)) times.push(now + READ_AGAIN_MS);
 		if (now < this.filesSettleAt && this.deps.files.isUntidy(this.wantedEntry)) times.push(this.filesSettleAt);
-		if (times.length === 0) return;
-		const next = times.reduce((a, b) => Math.min(a, b));
+		const next = times.reduce((a, b) => Math.min(a, b), Infinity);
+		if (next === Infinity) return;
 		this.wakeTimer = window.setTimeout(() => {
 			this.wakeTimer = null;
 			this.needsPass = true;
