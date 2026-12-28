@@ -118,7 +118,7 @@ export class CompassSettingTab extends PluginSettingTab {
 					},
 					{
 						name: 'Index folder',
-						desc: `Compass keeps what Voyage returns in the ${INDEX_FOLDER} folder at the top of your vault. It is safe to delete: while Find similar notes is on, Compass makes it again by sending your notes again. For Obsidian Sync to sync it, turn on "Sync all other types", or each device makes its own.`,
+						desc: `Compass keeps what Voyage returns in the ${INDEX_FOLDER} folder at the top of your vault. It is safe to delete: while Find similar notes is on, Compass makes it again, sending your notes again if need be. For Obsidian Sync to sync it, turn on "Sync all other types", or each device makes its own.`,
 					},
 				],
 			},

@@ -1,8 +1,9 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import type { Obsidian } from './support/fixtures';
+import { fingerprint } from '../../src/similar-notes/note-text';
 
 /** A made-up key, unlike anything else in the vault. */
 const KEY = 'pa-E2eMadeUpVoyageKey';
@@ -68,7 +69,7 @@ test.describe('with clean main notes', () => {
 		},
 	});
 
-	test('prepares main notes and sleeping notes once, and never again', async ({ obsidian, voyage }) => {
+	test('prepares main notes and sleeping notes once, and not again after a restart', async ({ obsidian, voyage }) => {
 		const { page, vaultPath } = obsidian;
 		await openTab(obsidian);
 		await expect(panel(page)).toHaveText("Ready: 6 notes prepared. Compass can't show similar notes yet.");
@@ -110,15 +111,86 @@ test.describe('with clean main notes', () => {
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Ready: 6 notes');
 		expect(voyage.requests).toHaveLength(1);
+	});
+});
 
-		// Once ready, an edit isn't sent.
-		await page.evaluate(async (text) => {
-			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
-			await vault.adapter.write('main/1b.md', text);
-		}, `${FIXED}\nMore text.\n`);
+test.describe('once every note is ready', () => {
+	test.use({
+		launch: {
+			...LAUNCH,
+			files: {
+				'main/1b.md': FIXED,
+				'main/1c-A title.md': '---\nprevious: "[[1b]]"\nmood: calm\n---\nThe body.\n',
+				'Sleeping/Old.md': 'To delete.',
+				'Sleeping/Asleep.md': 'Keeps its text.',
+				'Sleeping/Deep/Other.md': 'Stays.',
+			},
+		},
+	});
+
+	test('sends an edited note once editing settles, and nothing for a changed property, a move or a deletion', async ({
+		obsidian,
+		voyage,
+	}) => {
+		test.slow();
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 7 notes');
+		voyage.requests.length = 0;
+
+		await page.evaluate(async () => {
+			const { vault, fileManager } = (window as unknown as { app: VaultApp }).app;
+			await vault.process(vault.getFileByPath('main/1c-A title.md'), (text) => text.replace('calm', 'bright'));
+			await fileManager.renameFile(vault.getFileByPath('Sleeping/Asleep.md'), 'Sleeping/Deep/Asleep.md');
+			await vault.delete(vault.getFileByPath('Sleeping/Old.md'), true);
+		});
+		await expect(panel(page)).toContainText('Ready: 6 notes prepared. Compass');
+
+		await obsidian.openNote('main/1b.md');
+		await expect(page.locator('.workspace-leaf.mod-active .view-header-title')).toHaveText('1b');
+		await page.locator('.workspace-leaf.mod-active .cm-content').click();
+		await page.keyboard.press('ControlOrMeta+End');
+		await page.keyboard.insertText('More text.');
+		await expect(panel(page)).toContainText('Ready: 5 notes prepared. 1 changed note is to be updated soon.');
+		await obsidian.screenshot('settling');
+		// Still being edited.
+		await page.waitForTimeout(20_000);
+		expect(voyage.requests).toEqual([]);
+		await page.keyboard.insertText(' And more.');
+		await page.waitForTimeout(20_000);
+		expect(voyage.requests).toEqual([]);
+
+		await expect.poll(() => voyage.requests.length, { timeout: 30_000 }).toBe(1);
+		await expect(panel(page)).toContainText('Ready: 6 notes prepared. Compass');
+		expect(voyage.texts()).toEqual(['# Second note\nMore text. And more.']);
+
+		// One entry each: none for the deleted note or the moved note's old path.
+		await expect
+			.poll(() => indexedNotes(vaultPath), { timeout: 60_000 })
+			.toEqual(['Sleeping/Deep/Asleep.md', 'Sleeping/Deep/Other.md', 'main/1.md', 'main/1a.md', 'main/1b.md', 'main/1c-A title.md']);
 		await wait(page);
-		await expect(panel(page)).toContainText('Ready: 6 notes');
 		expect(voyage.requests).toHaveLength(1);
+	});
+
+	test('uses an index file that arrives by sync with a new note, without sending the note', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 7 notes');
+		voyage.requests.length = 0;
+
+		const [file] = readdirSync(indexFolder(vaultPath));
+		const { version, entries } = JSON.parse(readFileSync(path.join(indexFolder(vaultPath), file!), 'utf8')) as {
+			version: number;
+			entries: { note: string; fingerprint: string }[];
+		};
+		const twin = entries.find(({ note }) => note === 'Sleeping/Old.md')!;
+		writeFileSync(
+			path.join(indexFolder(vaultPath), 'embeddings-0-other-device.json'),
+			JSON.stringify({ version, entries: [{ ...twin, note: 'Sleeping/New.md', fingerprint: fingerprint('New\n\nFrom afar.') }] }),
+		);
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'New.md'), 'From afar.');
+		await expect(panel(page)).toContainText('Ready: 8 notes prepared. Compass');
+		expect(voyage.requests).toEqual([]);
 	});
 });
 
@@ -248,7 +320,10 @@ test.describe('with a lint issue', () => {
 		await page.keyboard.press('ControlOrMeta+a');
 		await page.keyboard.insertText(FIXED);
 		await openTab(obsidian);
-		await expect(panel(page)).toContainText('Ready: 3 notes');
+		// The other two at once, and the edited one when editing has settled.
+		await expect(panel(page)).toContainText('Ready: 2 notes prepared. 1 changed note');
+		expect(voyage.texts()).toHaveLength(2);
+		await expect(panel(page)).toContainText('Ready: 3 notes', { timeout: 40_000 });
 		expect(voyage.texts()).toHaveLength(3);
 	});
 });
@@ -297,6 +372,15 @@ for (const [mainNotesFolder, message] of [
 			expect(voyage.requests).toEqual([]);
 		});
 	});
+}
+
+interface VaultApp {
+	vault: {
+		getFileByPath(path: string): object | null;
+		process(file: object | null, change: (text: string) => string): Promise<string>;
+		delete(file: object | null, force: boolean): Promise<void>;
+	};
+	fileManager: { renameFile(file: object | null, path: string): Promise<void> };
 }
 
 interface FolderVault {

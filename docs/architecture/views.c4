@@ -119,12 +119,15 @@ views {
     variant sequence
 
     title 'Prepare notes for Similar notes'
-    description 'How main notes and sleeping notes are embedded once, in the background (ADR-0003)'
+    description 'How main notes and sleeping notes are embedded in the background, and kept up to date as notes and index files change (ADR-0003)'
 
     alt {
       when 'lint state changed' {
         compass.plugin <- compass.lint-store 'notifies of the new state'
         compass.plugin -> compass.note-index 'reports the change to'
+      }
+      when 'note or index file changed' {
+        obsidian -> compass.note-index 'reports a note or index file created, written, deleted or renamed'
       }
       else 'feature or key changed' {
         user -> compass.settings 'turns Similar notes on or adds a key in'
@@ -133,14 +136,15 @@ views {
       }
     }
     compass.note-index -> compass.lint-store 'goes on only with clean lint results from'
-    compass.note-index -> obsidian 'loads the index files using'
+    compass.note-index -> obsidian 'loads the index files that have changed using'
     compass.note-index -> compass.vault-notes 'lists main notes and sleeping notes using'
-    loop 'until every note is in the index' {
+    loop 'until every note whose editing has settled is in the index' {
       compass.note-index -> obsidian 'reads the next notes using'
       compass.note-index -> compass.embedding-service 'embeds their texts using'
       compass.embedding-service -> voyage 'sends the texts to'
-      compass.note-index -> obsidian 'saves new embeddings about every 10 seconds using'
+      compass.note-index -> obsidian 'saves new embeddings together, in place of old ones, using'
       compass.compass-panel <- compass.note-index 'notifies of progress'
     }
+    compass.note-index -> obsidian 'removes the entries of deleted and renamed notes once nothing has changed for a while using'
   }
 }

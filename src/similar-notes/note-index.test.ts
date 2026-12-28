@@ -2,29 +2,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LintState } from '../lint/lint-store';
 import { memoryFolder } from '../tests/support/index-folder';
 import { EMBEDDING_DIMENSION, EmbeddingResult } from './embedding-service';
-import { IndexFiles } from './index-files';
-import { NoteIndex, NoteIndexState, SAVE_EVERY_MS } from './note-index';
+import { IndexEntry, IndexFiles } from './index-files';
+import { NoteIndex, NoteIndexState, READ_AGAIN_MS, SAVE_EVERY_MS, SAVE_UPDATES_EVERY_MS, SETTLE_MS } from './note-index';
+import { fingerprint } from './note-text';
 
 const KEY = 'pa-made-up';
 
-/** Runs the timer that saves, as if its time had come. */
-let saveNow: (() => void) | null = null;
-
 beforeEach(() => {
-	vi.stubGlobal('window', {
-		setTimeout: (cb: () => void, ms: number) => {
-			expect(ms).toBe(SAVE_EVERY_MS);
-			saveNow = cb;
-			return 1;
-		},
-		clearTimeout: () => (saveNow = null),
-	});
+	vi.useFakeTimers();
+	vi.stubGlobal('window', { setTimeout, clearTimeout });
 });
 
-afterEach(() => void vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
 
-/** Lets everything that isn't waiting on a held request finish. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+/** Lets everything that isn't waiting on a held request or a timer finish. */
+const settle = () => pass(5);
 
 const embedded = (texts: string[]): EmbeddingResult => ({
 	ok: true,
@@ -33,7 +29,7 @@ const embedded = (texts: string[]): EmbeddingResult => ({
 
 /** A note index over notes, settings and a fake embedding service the test can change. */
 function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = memoryFolder()) {
-	const world = { key: KEY as string | null, lint: 'clean' as LintState, scope: 'Main', contents: { ...contents }, version: 1 };
+	const world = { key: KEY as string | null, lint: 'clean' as LintState, scope: 'Main', contents: { ...contents }, unreadable: new Set<string>(), elsewhere: new Set<string>() };
 	const sent: string[][] = [];
 	const answers: ((result?: EmbeddingResult) => void)[] = [];
 	const service = { hold: false, result: null as EmbeddingResult | null };
@@ -42,8 +38,9 @@ function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = m
 			key: () => world.key,
 			lintState: () => world.lint,
 			scope: () => world.scope,
-			notes: () => Object.keys(world.contents).map((path) => ({ path, title: '', version: String(world.version) })),
-			read: async (path) => world.contents[path] ?? null,
+			notes: () => Object.keys(world.contents).map((path) => ({ path, title: '', version: world.contents[path] ?? '' })),
+			read: async (path) => (world.unreadable.has(path) ? null : (world.contents[path] ?? null)),
+			exists: (path) => path in world.contents || world.elsewhere.has(path),
 			embeddings: {
 				embed: (texts, key) => {
 					expect(key).toBe(world.key);
@@ -67,10 +64,19 @@ function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = m
 	return { world, sent, answers, service, memory, start, lint };
 }
 
-const savedNotes = ({ files }: ReturnType<typeof memoryFolder>) =>
-	[...files.values()]
-		.flatMap((content) => (JSON.parse(content) as { entries: { note: string }[] }).entries.map(({ note }) => note))
-		.sort();
+const entriesIn = ({ files }: ReturnType<typeof memoryFolder>) =>
+	[...files.values()].flatMap((content) => (JSON.parse(content) as { entries: IndexEntry[] }).entries);
+const savedNotes = (memory: ReturnType<typeof memoryFolder>) => entriesIn(memory).map(({ note }) => note).sort();
+
+/** Index files holding an entry for each text given, by file name, then note. */
+function indexFiles(files: Record<string, [note: string, text: string][]>) {
+	const content = (entries: [string, string][]) =>
+		JSON.stringify({
+			version: 1,
+			entries: entries.map(([note, text]) => ({ note, model: 'voyage-4-large', fingerprint: fingerprint(text), embedding: `${text}!` })),
+		});
+	return Object.fromEntries(Object.entries(files).map(([name, entries]) => [name, content(entries)]));
+}
 
 /** Three notes too long to share a request. */
 const LONG = { a: 'a'.repeat(20_000), b: 'b'.repeat(20_000), c: 'c'.repeat(20_000) };
@@ -89,7 +95,7 @@ describe('NoteIndex', () => {
 			{ kind: 'preparing', done: 1, total: 3 },
 			{ kind: 'preparing', done: 2, total: 3 },
 			{ kind: 'preparing', done: 3, total: 3 },
-			{ kind: 'ready', total: 3 },
+			{ kind: 'ready', total: 3, waiting: 0 },
 		]);
 		index.refresh();
 		await settle();
@@ -115,7 +121,7 @@ describe('NoteIndex', () => {
 		const { sent, start } = setup({ ...contents, long: 'x'.repeat(29_000) });
 		const { index } = start();
 		index.refresh();
-		await vi.waitFor(() => expect(index.state).toEqual({ kind: 'ready', total: 2501 }));
+		await vi.waitFor(() => expect(index.state).toEqual({ kind: 'ready', total: 2501, waiting: 0 }));
 		expect(sent.flat()).toHaveLength(2501);
 		expect(sent.length).toBeLessThan(6);
 		for (const texts of sent) {
@@ -130,7 +136,7 @@ describe('NoteIndex', () => {
 		index.refresh();
 		await settle();
 		expect(sent).toEqual([]);
-		expect(index.state).toEqual({ kind: 'ready', total: 0 });
+		expect(index.state).toEqual({ kind: 'ready', total: 0, waiting: 0 });
 	});
 
 	it('carries on after a restart without repeating saved notes', async () => {
@@ -142,8 +148,7 @@ describe('NoteIndex', () => {
 		answers[0]!();
 		await settle();
 		expect(sent).toHaveLength(2);
-		saveNow!();
-		await settle();
+		await pass(SAVE_EVERY_MS);
 		before.dispose();
 		answers[1]!();
 		service.hold = false;
@@ -153,7 +158,7 @@ describe('NoteIndex', () => {
 		expect(states[1]).toEqual({ kind: 'preparing', done: 1, total: 3 });
 		// The second was sent before the restart, but its answer was lost.
 		expect(sent.slice(2)).toEqual([[LONG.b], [LONG.c]]);
-		expect(index.state).toEqual({ kind: 'ready', total: 3 });
+		expect(index.state).toEqual({ kind: 'ready', total: 3, waiting: 0 });
 	});
 
 	it('processes a note again that another model embedded', async () => {
@@ -178,7 +183,7 @@ describe('NoteIndex', () => {
 		expect(sent).toEqual([]);
 		await lint(index, 'clean');
 		expect(sent).toEqual([['A', 'B']]);
-		expect(index.state).toEqual({ kind: 'ready', total: 2 });
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
 	});
 
 	it('stops between requests when lint issues appear, keeping what was sent', async () => {
@@ -205,13 +210,12 @@ describe('NoteIndex', () => {
 		await settle();
 		await lint(index, 'pending');
 		world.contents = { a: LONG.a, d: 'D' };
-		world.version++;
 		await lint(index, 'clean');
 		service.hold = false;
 		answers[0]!();
 		await settle();
 		expect(sent).toEqual([[LONG.a], ['D']]);
-		expect(index.state).toEqual({ kind: 'ready', total: 2 });
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
 	});
 
 	it('sends a note as it is when its turn comes, and not at all if it is no longer one to send', async () => {
@@ -225,7 +229,7 @@ describe('NoteIndex', () => {
 		answers[0]!();
 		await settle();
 		expect(sent).toEqual([[LONG.a], ['changed']]);
-		expect(index.state).toEqual({ kind: 'ready', total: 2 });
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
 	});
 
 	it('stops sending when turned off, and repeats nothing when turned on again', async () => {
@@ -268,7 +272,7 @@ describe('NoteIndex', () => {
 		world.key = KEY;
 		index.refresh();
 		await settle();
-		expect(index.state).toEqual({ kind: 'ready', total: 2 });
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
 	});
 
 	it('ignores the failure of a key that has been replaced', async () => {
@@ -282,7 +286,7 @@ describe('NoteIndex', () => {
 		service.hold = false;
 		answers[0]!({ ok: false, reason: 'rejected-key' });
 		await settle();
-		expect(index.state).toEqual({ kind: 'ready', total: 2 });
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
 	});
 
 	it('stops when the index files fail', async () => {
@@ -311,7 +315,7 @@ describe('NoteIndex', () => {
 		await settle();
 		expect(sent).toEqual([['A', 'B']]);
 		expect(savedNotes(memory)).toEqual(['a', 'b']);
-		expect(index.state).toEqual({ kind: 'ready', total: 2 });
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
 	});
 
 	it('puts less text that takes more tokens in a request, but always at least one note', async () => {
@@ -339,35 +343,7 @@ describe('NoteIndex', () => {
 		await settle();
 		expect(sent).toEqual([['Same']]);
 		expect(savedNotes(memory)).toEqual(['a', 'copy']);
-		expect(index.state).toEqual({ kind: 'ready', total: 2 });
-	});
-
-	it('looks for no changes once ready, until turned off and on or the folders change', async () => {
-		const { world, sent, start, lint } = setup({ a: 'A' });
-		const { index } = start();
-		index.refresh();
-		await settle();
-		const edit = async (text: string) => {
-			world.contents = { a: text };
-			world.version++;
-			await lint(index, 'pending');
-			await lint(index, 'clean');
-		};
-		await edit('B');
-		expect(index.state).toEqual({ kind: 'ready', total: 1 });
-		expect(sent).toEqual([['A']]);
-		world.scope = 'Other';
-		index.refresh();
-		await settle();
-		expect(sent).toEqual([['A'], ['B']]);
-		await edit('C');
-		expect(sent).toHaveLength(2);
-		world.key = null;
-		index.refresh();
-		world.key = KEY;
-		index.refresh();
-		await settle();
-		expect(sent.slice(2)).toEqual([['C']]);
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
 	});
 
 	it('saves requests together, and at once when held up', async () => {
@@ -381,8 +357,7 @@ describe('NoteIndex', () => {
 		answers[1]!();
 		await settle();
 		expect(savedNotes(memory)).toEqual([]);
-		saveNow!();
-		await settle();
+		await pass(SAVE_EVERY_MS);
 		expect(savedNotes(memory)).toEqual(['a', 'b']);
 		answers[2]!();
 		await settle();
@@ -420,3 +395,356 @@ describe('NoteIndex', () => {
 		expect(states).toHaveLength(told);
 	});
 });
+
+describe('NoteIndex, keeping up to date', () => {
+	/** A ready index over `contents`, with what was sent so far forgotten. */
+	async function ready(contents: Record<string, string>, memory = memoryFolder()) {
+		const all = setup(contents, memory);
+		const { index, states } = all.start();
+		index.refresh();
+		await settle();
+		all.sent.length = 0;
+		const { world } = all;
+		return {
+			...all,
+			index,
+			states,
+			/** Writes a note, or deletes it, as the vault reports it. */
+			write: async (path: string, text: string | null) => {
+				if (text === null) delete world.contents[path];
+				else world.contents[path] = text;
+				index.notesChanged(path);
+				await settle();
+			},
+			/** Changes the index files, as sync would. */
+			sync: async (files: Record<string, string>) => {
+				memory.files.clear();
+				for (const [name, content] of Object.entries(files)) memory.files.set(name, content);
+				index.indexFilesChanged();
+				await settle();
+			},
+		};
+	}
+
+	it('sends a new or edited note only once it has gone unchanged for a while', async () => {
+		const { index, sent, write } = await ready({ a: 'A' });
+		await write('a', 'A1');
+		expect(index.state).toEqual({ kind: 'ready', total: 0, waiting: 1 });
+		await pass(SETTLE_MS - 1000);
+		await write('a', 'A2');
+		await write('b', 'B');
+		await pass(SETTLE_MS - 1000);
+		expect(sent).toEqual([]);
+		await pass(1000);
+		expect(sent.flat().sort()).toEqual(['A2', 'B']);
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+	});
+
+	it('sends nothing for a changed property', async () => {
+		const { index, sent, write } = await ready({ a: '---\nx: 1\n---\nA' });
+		await write('a', '---\nx: 2\n---\nA');
+		expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+		await pass(SETTLE_MS * 2);
+		expect(sent).toEqual([]);
+	});
+
+	it('leaves a note that is edited while it waits its turn', async () => {
+		const { index, sent, service, answers, write } = await ready({});
+		service.hold = true;
+		await write('a', LONG.a);
+		await write('b', LONG.b);
+		await pass(SETTLE_MS);
+		await write('b', 'B');
+		service.hold = false;
+		answers[0]!();
+		await settle();
+		expect(sent).toEqual([[LONG.a]]);
+		expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 1 });
+		await pass(SETTLE_MS);
+		expect(sent).toEqual([[LONG.a], ['B']]);
+	});
+
+	describe('processNow', () => {
+		it('sends the latest text of a note that is still settling, and only that note', async () => {
+			const { index, sent, write } = await ready({ a: 'A', b: 'B' });
+			await write('a', 'A1');
+			await write('b', 'B1');
+			const asked = index.processNow('a');
+			await settle();
+			expect(await asked).toBe(true);
+			expect(sent).toEqual([['A1']]);
+			expect(await index.processNow('a')).toBe(true);
+			expect(sent).toHaveLength(1);
+		});
+
+		it('takes the note before others that wait their turn', async () => {
+			const { sent, service, answers, start } = setup(LONG);
+			service.hold = true;
+			const { index } = start();
+			index.refresh();
+			await settle();
+			const asked = index.processNow('c');
+			answers[0]!();
+			await settle();
+			answers[1]!();
+			expect(await asked).toBe(true);
+			expect(sent.slice(0, 2)).toEqual([[LONG.a], [LONG.c]]);
+		});
+
+		it('sends the text as it is when asked, not as an earlier pass found it', async () => {
+			const { world, index, sent, service, answers, write } = await ready({ a: 'A' });
+			service.hold = true;
+			await write('a', 'A1');
+			const first = index.processNow('a');
+			await settle();
+			world.contents.a = 'A2';
+			index.notesChanged('a');
+			const second = index.processNow('a');
+			answers[0]!();
+			await settle();
+			expect(sent).toEqual([['A1'], ['A2']]);
+			answers[1]!();
+			expect(await Promise.all([first, second])).toEqual([true, true]);
+		});
+
+		it('waits for a pending lint, and gives up on lint issues', async () => {
+			const { index, sent, lint, write } = await ready({ a: 'A' });
+			await lint(index, 'pending');
+			await write('a', 'A1');
+			const answer = vi.fn();
+			void index.processNow('a').then(answer);
+			await settle();
+			expect(answer).not.toHaveBeenCalled();
+			await lint(index, 'clean');
+			expect(answer).toHaveBeenCalledWith(true);
+			expect(sent).toEqual([['A1']]);
+			await lint(index, 'has-issues');
+			expect(await index.processNow('a')).toBe(false);
+		});
+
+		it('is false for a note with no text, that is gone or fails, and when off or unloaded', async () => {
+			const { world, index, service, write } = await ready({ a: 'A', empty: '' });
+			expect(await index.processNow('empty')).toBe(false);
+			expect(await index.processNow('gone')).toBe(false);
+			service.result = { ok: false, reason: 'offline' };
+			await write('a', 'A1');
+			expect(await index.processNow('a')).toBe(false);
+			world.key = null;
+			index.refresh();
+			expect(await index.processNow('a')).toBe(false);
+			index.dispose();
+			expect(await index.processNow('a')).toBe(false);
+		});
+	});
+
+	it('replaces the old entry in the index files, saving changes together', async () => {
+		const { memory, write } = await ready({ a: 'A', b: 'B', c: 'C' });
+		await write('a', 'A1');
+		await write('b', 'B1');
+		await pass(SETTLE_MS);
+		expect(entriesIn(memory).find(({ note }) => note === 'a')?.fingerprint).toBe(fingerprint('A'));
+		await pass(SAVE_UPDATES_EVERY_MS);
+		expect(entriesIn(memory).map(({ note, fingerprint: print }) => [note, print])).toEqual([
+			['a', fingerprint('A1')],
+			['b', fingerprint('B1')],
+			['c', fingerprint('C')],
+		]);
+	});
+
+	it('keeps the entry of a text that was changed and changed back before it was saved', async () => {
+		const { memory, sent, write } = await ready({ a: 'A' });
+		await write('a', 'A1');
+		await pass(SETTLE_MS);
+		await write('a', 'A');
+		await pass(SAVE_UPDATES_EVERY_MS);
+		expect(sent).toEqual([['A1']]);
+		expect(entriesIn(memory).map(({ fingerprint: print }) => print)).toEqual([fingerprint('A')]);
+	});
+
+	it('gives a renamed note with the same text its entry at once, and removes the old one, sending nothing', async () => {
+		const { world, index, sent, memory } = await ready({ a: 'A', b: 'B' });
+		world.contents = { 'Sleeping/a': 'A', b: 'B' };
+		index.notesChanged('Sleeping/a', 'a');
+		await settle();
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+		await pass(SETTLE_MS + SAVE_UPDATES_EVERY_MS);
+		expect(savedNotes(memory)).toEqual(['Sleeping/a', 'b']);
+		expect(sent).toEqual([]);
+	});
+
+	it('drops a deleted note at once, and its entry from the files once nothing has changed for a while', async () => {
+		const { index, memory, write } = await ready({ a: 'A', b: 'B' });
+		await write('a', null);
+		expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		await pass(SETTLE_MS);
+		expect(savedNotes(memory)).toEqual(['b']);
+	});
+
+	it('removes the entries of notes deleted while Obsidian was closed', async () => {
+		const memory = memoryFolder(indexFiles({ '1.json': [['a', 'A'], ['gone', 'G']] }));
+		const { sent } = await ready({ a: 'A' }, memory);
+		await pass(SETTLE_MS);
+		expect(savedNotes(memory)).toEqual(['a']);
+		expect(sent).toEqual([]);
+	});
+
+	it('keeps the entry of a note that a folder setting leaves out, so that changing it back sends nothing', async () => {
+		const { world, index, sent, memory } = await ready({ a: 'A', b: 'B' });
+		delete world.contents.b;
+		world.elsewhere.add('b');
+		world.scope = 'Other';
+		index.refresh();
+		await pass(SETTLE_MS * 2);
+		expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		world.contents.b = 'B';
+		world.scope = 'Main';
+		index.refresh();
+		await settle();
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+		expect(sent).toEqual([]);
+	});
+
+	it.each([
+		['one matches', [['a', 'Old']], [['a', 'A']], 'A'],
+		['both match', [['a', 'A']], [['a', 'A']], 'A'],
+		['they are in one file', [['a', 'A'], ['a', 'Old'], ['a', 'A']], [], 'A'],
+	] as [string, [string, string][], [string, string][], string][])(
+		'uses the matching entry of two and removes the other when %s',
+		async (_, first, second, text) => {
+			const memory = memoryFolder();
+			const { index, sent, sync } = await ready({ a: 'A' }, memory);
+			await sync(indexFiles({ '1.json': first, '2.json': second }));
+			expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+			await pass(SETTLE_MS);
+			expect(entriesIn(memory).map(({ fingerprint: print }) => print)).toEqual([fingerprint(text)]);
+			expect(sent).toEqual([]);
+		},
+	);
+
+	it('makes entries lost from the files again, sending nothing while it still has the embeddings', async () => {
+		const { index, sent, memory, sync } = await ready({ a: 'A', b: 'B' });
+		await sync(indexFiles({ '1.json': [['a', 'A']] }));
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+		await pass(SAVE_UPDATES_EVERY_MS);
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		await sync({});
+		await pass(SAVE_UPDATES_EVERY_MS);
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		expect(sent).toEqual([]);
+	});
+
+	it('sends notes whose entries were lost while Obsidian was closed', async () => {
+		const memory = memoryFolder(indexFiles({ '1.json': [['a', 'A']] }));
+		const { sent, start } = setup({ a: 'A', b: 'B' }, memory);
+		start().index.refresh();
+		await settle();
+		expect(sent).toEqual([['B']]);
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+	});
+
+	it('uses entries that sync brings for a changed note, without sending it', async () => {
+		const { index, sent, write, sync } = await ready({ a: 'A' });
+		await write('a', 'A1');
+		await sync(indexFiles({ '1.json': [['a', 'A1']] }));
+		expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+		await pass(SETTLE_MS * 2);
+		expect(sent).toEqual([]);
+	});
+
+	it('leaves an entry that sync brings before its note', async () => {
+		const { index, sent, memory, write, sync } = await ready({ a: 'A' });
+		await sync(indexFiles({ '1.json': [['a', 'A'], ['b', 'B']] }));
+		await pass(SETTLE_MS - 1000);
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		await write('b', 'B');
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+		await pass(SETTLE_MS * 2);
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		expect(sent).toEqual([]);
+	});
+
+	it('uses index files that arrive while notes are being prepared before the next request', async () => {
+		const { sent, service, answers, memory, start } = setup(LONG);
+		service.hold = true;
+		const { index } = start();
+		index.refresh();
+		await settle();
+		for (const [name, content] of Object.entries(indexFiles({ '1.json': [['b', LONG.b]] }))) memory.files.set(name, content);
+		index.indexFilesChanged();
+		service.hold = false;
+		answers[0]!();
+		await settle();
+		expect(sent).toEqual([[LONG.a], [LONG.c]]);
+		expect(index.state).toEqual({ kind: 'ready', total: 3, waiting: 0 });
+	});
+
+	it('tries a note that could not be read again, and is not ready until it is processed', async () => {
+		const { world, sent, start } = setup();
+		world.unreadable.add('b');
+		const { index } = start();
+		index.refresh();
+		await settle();
+		expect(sent).toEqual([['A']]);
+		expect(index.state).toEqual({ kind: 'preparing', done: 1, total: 2 });
+		world.unreadable.clear();
+		await pass(READ_AGAIN_MS);
+		expect(sent).toEqual([['A'], ['B']]);
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+	});
+
+	it('remembers changes made while there are lint issues', async () => {
+		const { index, sent, lint, write } = await ready({ a: 'A', b: 'B' });
+		await lint(index, 'has-issues');
+		await write('a', 'A1');
+		await write('b', null);
+		await pass(SETTLE_MS * 2);
+		expect(sent).toEqual([]);
+		await lint(index, 'clean');
+		expect(sent).toEqual([['A1']]);
+		expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+	});
+
+	it('gives two notes with the same text an entry each, and keeps one when the other goes', async () => {
+		const { sent, memory, write } = await ready({ a: 'Same' });
+		await write('b', 'Same');
+		await pass(SAVE_UPDATES_EVERY_MS);
+		expect(savedNotes(memory)).toEqual(['a', 'b']);
+		await write('a', null);
+		await pass(SETTLE_MS);
+		expect(savedNotes(memory)).toEqual(['b']);
+		expect(sent).toEqual([]);
+	});
+
+	it('sends a note that has only its title', async () => {
+		const { index, sent } = titledSetup();
+		index.refresh();
+		await settle();
+		expect(sent).toEqual([['Title']]);
+	});
+
+	it('leaves the files alone while nothing changes', async () => {
+		const { memory } = await ready({ a: 'A' });
+		const update = vi.spyOn(memory.folder, 'update');
+		await pass(SETTLE_MS * 10);
+		expect(update).not.toHaveBeenCalled();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+});
+
+/** An index over one empty file with a title. */
+function titledSetup() {
+	const sent: string[][] = [];
+	const index = new NoteIndex({
+		key: () => KEY,
+		lintState: () => 'clean',
+		scope: () => '',
+		notes: () => [{ path: 'a', title: 'Title', version: '1' }],
+		read: async () => '',
+		exists: () => true,
+		embeddings: { embed: async (texts) => (sent.push(texts), embedded(texts)) },
+		files: new IndexFiles(memoryFolder().folder),
+	});
+	return { index, sent };
+}

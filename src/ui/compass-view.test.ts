@@ -245,8 +245,12 @@ describe('CompassView', () => {
 			expect(emptyText()).toBe('Checking which notes to prepare…');
 			setIndex({ kind: 'preparing', done: 40, total: 900 });
 			expect(emptyText()).toBe('Preparing your notes: 40 of 900');
-			setIndex({ kind: 'ready', total: 900 });
+			setIndex({ kind: 'ready', total: 900, waiting: 0 });
 			expect(emptyText()).toBe("Ready: 900 notes prepared. Compass can't show similar notes yet.");
+			setIndex({ kind: 'ready', total: 899, waiting: 1 });
+			expect(emptyText()).toContain('Ready: 899 notes prepared. 1 changed note is to be updated soon.');
+			setIndex({ kind: 'ready', total: 898, waiting: 2 });
+			expect(emptyText()).toContain('2 changed notes are to be updated soon.');
 			setIndex({ kind: 'stopped', reason: 'rejected-key' });
 			expect(emptyText()).toContain('has stopped. Voyage rejected your key.');
 		});

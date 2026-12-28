@@ -75,7 +75,7 @@ model {
     }
 
     note-index = component 'Note index' {
-      description 'Embeds main notes and sleeping notes once, in the background, while lint results are clean; holds how far it is and keeps the embeddings in files in the vault'
+      description 'Embeds main notes and sleeping notes in the background, while lint results are clean, and again when their text changes; holds how far it is, and keeps the embeddings in files in the vault, picking up changes that sync makes to them'
       link ../../src/similar-notes/note-index.ts
       link ../../src/similar-notes/index-files.ts
       link ../../src/similar-notes/note-text.ts
@@ -87,7 +87,7 @@ model {
       link ../../src/similar-notes/embedding-service.ts
     }
 
-    plugin -> note-index 'creates and reports setting, secret and lint state changes to'
+    plugin -> note-index 'creates, reports setting, secret and lint state changes to, and has watch the vault'
     note-index -> lint-store 'waits for clean lint results from'
     note-index -> vault-notes 'lists main notes and sleeping notes using'
     note-index -> embedding-service 'embeds note texts using'
@@ -175,7 +175,7 @@ model {
   compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings, reads the Voyage key from secret storage using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames, lets the user store the Voyage key using'
   compass.vault-notes -> obsidian 'walks the main notes folder and the Sleeping folder, reads the metadata cache using'
-  compass.note-index -> obsidian 'reads notes, keeps the index files and sends requests using'
+  compass.note-index -> obsidian 'listens to note and index file events, reads notes, keeps the index files and sends requests using'
   compass.embedding-service -> voyage 'sends note texts to'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'
   compass.status-bar -> obsidian 'adds the status bar item to'

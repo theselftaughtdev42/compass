@@ -56,12 +56,14 @@ A sleeping note needs no ID and is never linted, in subfolders of the Sleeping f
 
 Compass uses the network for nothing except **Similar notes**, which is off until you turn on **Find similar notes** in **Settings → Compass**. A **Similar notes** tab then appears in the Compass panel. Once you add your key, Compass prepares your notes in the background and the tab shows how far it is. This version can't show similar notes yet.
 
-Preparing carries on where it stopped after a restart. It waits while your main notes have lint issues, and stops if a request to Voyage fails: the tab says why. Once every note is ready, this version doesn't pick up later changes until you restart Obsidian or turn the setting off and on.
+Preparing carries on where it stopped after a restart. It waits while your main notes have lint issues, and stops if a request to Voyage fails: the tab says why.
+
+Once your notes are ready, Compass keeps them up to date by itself. A new or edited note is sent once you haven't changed it for about 30 seconds, and only if its title or body has changed: changing its ID or properties, moving it to the Sleeping folder or deleting it sends nothing. Changes made while there are lint issues are picked up once those are fixed.
 
 - **What is sent**: the title and body of your main notes and sleeping notes, without their IDs or properties, to [Voyage](https://www.voyageai.com) at `api.voyageai.com`, which turns it into numbers that Compass keeps in your vault to compare on your device. Only the first 30,000 characters of a note are sent. No other notes are sent, and there is no Compass server. Turning the setting off stops all sending.
 - **Training**: Voyage trains its models on what it is sent unless you opt out in your Voyage account, under **Terms of Service**. Opting out needs a payment card on file ([Voyage's FAQ](https://docs.voyageai.com/docs/faq)).
 - **Your key**: you use your own Voyage account. Its key is kept in Obsidian's secret storage on each device. The settings file holds only the name you gave it, so add the key on each device under that name.
-- **Index folder**: what Voyage returns is kept in a `compass-embeddings` folder at the top of your vault, and stays there when you turn the setting off. It is safe to delete, as Compass can make it again by sending your notes again. Obsidian Sync syncs it only with **Sync all other types** on.
+- **Index folder**: what Voyage returns is kept in a `compass-embeddings` folder at the top of your vault, and stays there when you turn the setting off. It is safe to delete, as Compass can make it again, sending your notes again if need be. Your devices share it if it syncs with your vault, so once it has synced, a note one device has prepared isn't sent again by the others. Obsidian Sync syncs it only with **Sync all other types** on.
 
 ## Settings
 

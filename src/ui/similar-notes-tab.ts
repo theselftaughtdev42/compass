@@ -45,11 +45,16 @@ function contentOf({ similarNotes, index, missingFolder, showLintIssues }: Simil
 		case 'ready':
 			return {
 				icon: 'circle-check',
-				text: `Ready: ${index.total} ${index.total === 1 ? 'note' : 'notes'} prepared. Compass can't show similar notes yet.`,
+				text: `Ready: ${index.total} ${index.total === 1 ? 'note' : 'notes'} prepared.${waitingText(index.waiting)} Compass can't show similar notes yet.`,
 			};
 		case 'stopped':
 			return { icon: 'alert-triangle', text: `Preparing your notes has stopped. ${STOP_REASONS[index.reason]}` };
 	}
+}
+
+function waitingText(waiting: number): string {
+	if (waiting === 0) return '';
+	return waiting === 1 ? ' 1 changed note is to be updated soon.' : ` ${waiting} changed notes are to be updated soon.`;
 }
 
 const TRY_AGAIN = 'To try again, turn "Find similar notes" off and on in Settings → Compass.';
