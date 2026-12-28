@@ -18,6 +18,8 @@ COMPASS_VAULT=/path/to/vault
 
 Each build then copies `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/compass/`. Separate several vaults with `:` (`;` on Windows). A path without a `.obsidian` folder is skipped. Install the [Hot Reload](https://github.com/pjeby/hot-reload) plugin in the vault to reload Compass after each build.
 
+`pnpm install` also turns on the Git hooks in `.githooks/`, unless you have set `core.hooksPath` or have hooks of your own in `.git/hooks`. Before each push they run `pnpm run lint`, which includes the SonarCloud rules that have failed a pull request before. `git push --no-verify` skips them.
+
 ## Architecture
 
 The architecture is modelled with [LikeC4](https://likec4.dev) in [`docs/architecture/`](docs/architecture/). Run `pnpm run architecture:preview` to browse the diagrams (needs Node 22.23.3 or later).

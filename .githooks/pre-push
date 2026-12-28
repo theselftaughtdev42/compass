@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lints before a push, so that problems show up before CI. Skip with `git push --no-verify`.
+exec pnpm run lint
