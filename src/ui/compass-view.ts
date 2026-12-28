@@ -2,13 +2,14 @@ import { debounce, ItemView, Keymap, TFile, WorkspaceLeaf } from 'obsidian';
 import { LintRun, LintStore } from '../lint/lint-store';
 import { panelView } from '../lint/panel-state';
 import { missingFolderMessage } from '../lint/vault-notes';
-import { ALL_NOTES, basenameOf, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
+import { ALL_NOTES, buildReport, LintReport, LintScope, NoteRef } from '../lint/report';
 import type { NoteIndex } from '../similar-notes/note-index';
 import type { SimilarNotes } from '../similar-notes/similar-notes';
 import { renderGroups, renderIssues } from './lint-tree';
 import { panelId, PanelTabId, renderEmptyState, renderToolbar, tabButtonId } from './panel-chrome';
 import { renderSimilarNotes } from './similar-notes-tab';
 import { COMPASS_ICON } from '../utils/constants';
+import { basenameOf } from '../utils/folder-path';
 
 export const COMPASS_VIEW_TYPE = 'compass';
 
@@ -16,7 +17,7 @@ export const COMPASS_VIEW_TYPE = 'compass';
  * The Compass panel, a view of the lint store's run. Its **All notes** and **This note** tabs show the
  * same run: every main note's issues, and the active main note's. **This note** follows the active
  * main note from the run's results, without linting. Its **Similar notes** tab, there only while that
- * feature is on, draws the feature's and the note index's own state.
+ * feature is on, draws the feature's own state, request and results, and the note index's state.
  */
 export class CompassView extends ItemView {
 	/** The active file, which **This note** shows, following renames. Null without one. */
@@ -127,6 +128,7 @@ export class CompassView extends ItemView {
 				similarNotes: this.similarNotes,
 				index: this.noteIndex.state,
 				missingFolder: this.store.missingFolder,
+				addNoteLink: (parent, note) => this.addNoteLink(parent, note),
 				showLintIssues: () => this.selectTab('all'),
 			});
 			return;

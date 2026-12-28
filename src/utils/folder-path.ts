@@ -74,6 +74,11 @@ export function pathInFolder(folder: string, name: string): string {
 	return folder === VAULT_ROOT ? name : `${folder}/${name}`;
 }
 
+/** Filename without folder or `.md` extension. */
+export function basenameOf(path: string): string {
+	return path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '');
+}
+
 /** The folder as the standard's path checks take it: `''` for the vault root. */
 function standardFolder(folder: string): string {
 	return folder === VAULT_ROOT ? '' : folder;

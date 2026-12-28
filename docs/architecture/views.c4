@@ -69,6 +69,7 @@ views {
     include compass.status-bar -> compass.plugin with { line dotted; color muted }
     include compass.note-creation -> compass.plugin with { line dotted; color muted }
     include compass.put-to-sleep -> compass.plugin with { line dotted; color muted }
+    include compass.similar-notes -> compass.plugin with { line dotted; color muted }
 
     // The standard and Voyage sit outside Compass, which depends on them.
     include dotted-folgezettel, voyage
@@ -146,5 +147,30 @@ views {
       compass.compass-panel <- compass.note-index 'notifies of progress'
     }
     compass.note-index -> obsidian 'removes the entries of deleted and renamed notes once nothing has changed for a while using'
+  }
+  dynamic view find-similar-notes {
+    variant sequence
+
+    title 'Find similar notes'
+    description 'How the notes similar to one the user asks about are found and shown (ADR-0003)'
+
+    user -> compass.similar-notes 'asks about a note that isn\'t a main note using'
+    compass.similar-notes -> compass.plugin 'opens the Similar notes tab through'
+    compass.similar-notes -> compass.lint-store 'waits for clean lint results from'
+    compass.similar-notes -> compass.note-index 'waits for every note to be prepared, then asks for the most similar notes from'
+    opt 'the note\'s latest text isn\'t in the index' {
+      compass.note-index -> compass.embedding-service 'embeds the note\'s text using'
+      compass.embedding-service -> voyage 'sends the text to'
+    }
+    alt {
+      when 'the request succeeds' {
+        compass.similar-notes <- compass.note-index 'returns every other note, most similar first'
+        compass.similar-notes -> dotted-folgezettel 'plans the place each similar note offers using'
+      }
+      else 'the request fails' {
+        compass.similar-notes <- compass.note-index 'says why'
+      }
+    }
+    compass.compass-panel <- compass.similar-notes 'notifies of the results, or the failure'
   }
 }

@@ -1,29 +1,50 @@
+import type { NoteRef } from '../lint/report';
 import { missingFolderMessage } from '../lint/vault-notes';
-import type { NoteIndexState, StopReason } from '../similar-notes/note-index';
-import type { SimilarNotes } from '../similar-notes/similar-notes';
+import type { NoteIndexState, SearchFailure, StopReason } from '../similar-notes/note-index';
+import type { Place, SimilarNote, SimilarNotes, SimilarNotesRequest } from '../similar-notes/similar-notes';
 import { INDEX_FOLDER } from '../utils/constants';
-import { EmptyStateOptions, renderEmptyState } from './panel-chrome';
+import { EmptyStateOptions, renderAction, renderEmptyState } from './panel-chrome';
 
 export interface SimilarNotesTabOptions {
-	similarNotes: Pick<SimilarNotes, 'state' | 'missingKey'>;
+	similarNotes: Pick<SimilarNotes, 'state' | 'missingKey' | 'request' | 'tryAgain' | 'putToSleep'>;
 	index: NoteIndexState;
 	/** The main notes folder set, if it doesn't exist. */
 	missingFolder: string | null;
 	/** Shows the vault's lint issues. */
 	showLintIssues: () => void;
+	/** Adds a note's name, which opens it. */
+	addNoteLink: (parent: HTMLElement, note: NoteRef) => void;
 }
 
-/** The **Similar notes** tab, which can't show similar notes yet: it says how getting them ready is going. */
+type Results = Extract<SimilarNotesRequest, { kind: 'results' }>;
+
+/**
+ * The **Similar notes** tab: the results of the user's latest request, or what holds them up. Without a request,
+ * how getting the notes ready is going.
+ */
 export function renderSimilarNotes(panel: HTMLElement, options: SimilarNotesTabOptions): void {
-	renderEmptyState(panel, contentOf(options));
-}
-
-function contentOf({ similarNotes, index, missingFolder, showLintIssues }: SimilarNotesTabOptions): EmptyStateOptions {
-	const { state, missingKey } = similarNotes;
+	const { similarNotes, index } = options;
+	const { state, missingKey, request } = similarNotes;
+	const tryAgain = { text: 'Try again', onSelect: () => similarNotes.tryAgain() };
 	if (state === 'needs-key') {
 		const how = missingKey ? `Add it under the name "${missingKey}"` : 'Add it';
-		return { icon: 'key-round', text: `Similar notes needs your Voyage key. ${how} in Settings → Compass.` };
+		renderEmptyState(panel, { icon: 'key-round', text: `Similar notes needs your Voyage key. ${how} in Settings → Compass.` });
+	} else if (request?.kind === 'results') {
+		renderResults(panel, request, options);
+	} else if (request?.kind === 'failed') {
+		renderEmptyState(panel, {
+			icon: 'alert-triangle',
+			text: `Couldn't find notes similar to "${request.note.name}". ${FAILURES[request.reason]}`,
+			link: tryAgain,
+		});
+	} else if (request?.on.kind === 'ready') {
+		renderEmptyState(panel, { icon: 'loader', text: `Finding notes similar to "${request.note.name}"…` });
+	} else {
+		renderEmptyState(panel, progressOf(request?.on ?? index, options));
 	}
+}
+
+function progressOf(index: NoteIndexState, { similarNotes, missingFolder, showLintIssues }: SimilarNotesTabOptions): EmptyStateOptions {
 	switch (index.kind) {
 		case 'off':
 		case 'waiting':
@@ -45,10 +66,14 @@ function contentOf({ similarNotes, index, missingFolder, showLintIssues }: Simil
 		case 'ready':
 			return {
 				icon: 'circle-check',
-				text: `Ready: ${index.total} ${index.total === 1 ? 'note' : 'notes'} prepared.${waitingText(index.waiting)} Compass can't show similar notes yet.`,
+				text: `Ready: ${index.total} ${index.total === 1 ? 'note' : 'notes'} prepared.${waitingText(index.waiting)} Run "Find similar notes" on a note that isn't a main note, or right-click it.`,
 			};
 		case 'stopped':
-			return { icon: 'alert-triangle', text: `Preparing your notes has stopped. ${STOP_REASONS[index.reason]}` };
+			return {
+				icon: 'alert-triangle',
+				text: `Preparing your notes has stopped. ${FAILURES[index.reason]}`,
+				link: { text: 'Try again', onSelect: () => similarNotes.tryAgain() },
+			};
 	}
 }
 
@@ -57,14 +82,60 @@ function waitingText(waiting: number): string {
 	return waiting === 1 ? ' 1 changed note is to be updated soon.' : ` ${waiting} changed notes are to be updated soon.`;
 }
 
-const TRY_AGAIN = 'To try again, turn "Find similar notes" off and on in Settings → Compass.';
-
 const STOP_REASONS: Record<StopReason, string> = {
 	'rejected-key': 'Voyage rejected your key. Check it in Settings → Compass.',
-	'no-credit': `Your Voyage account has no credit left. ${TRY_AGAIN}`,
-	'too-many-requests': `Voyage had too many requests from your account. Wait a minute first. ${TRY_AGAIN}`,
-	offline: `Compass couldn't reach Voyage. ${TRY_AGAIN}`,
-	'text-refused': `Voyage refused the text of a note. ${TRY_AGAIN}`,
-	other: `Voyage failed to answer as expected. ${TRY_AGAIN}`,
-	'index-files': `Compass couldn't read or save its files in the ${INDEX_FOLDER} folder. ${TRY_AGAIN}`,
+	'no-credit': 'Your Voyage account has no credit left.',
+	'too-many-requests': 'Voyage had too many requests from your account. Wait a minute first.',
+	offline: "Compass couldn't reach Voyage.",
+	'text-refused': 'Voyage refused the text of a note.',
+	other: 'Voyage failed to answer as expected.',
+	'index-files': `Compass couldn't read or save its files in the ${INDEX_FOLDER} folder.`,
 };
+
+const FAILURES: Record<SearchFailure, string> = {
+	...STOP_REASONS,
+	unreadable: "Compass couldn't read the note.",
+	interrupted: 'It was interrupted.',
+};
+
+function renderResults(panel: HTMLElement, results: Results, { similarNotes, addNoteLink }: SimilarNotesTabOptions): void {
+	const { note, similar, newChain, canSleep, outOfDate } = results;
+	const header = panel.createDiv({ cls: 'compass-lint-header' });
+	header.createDiv({ cls: 'compass-lint-meta', text: 'Similar to' });
+	addNoteLink(header.createDiv({ cls: 'compass-lint-summary' }), note);
+	if (outOfDate) {
+		const line = header.createDiv({ cls: 'compass-lint-meta compass-similar-out-of-date' });
+		line.appendText('Some main notes or sleeping notes are out of date in these results. ');
+		renderAction(line, { text: 'Ask again', onSelect: () => similarNotes.tryAgain() });
+	}
+
+	if (similar.length === 0) renderEmptyState(panel, { icon: 'search-x', text: 'No similar notes found.' });
+	const list = panel.createDiv({ cls: 'compass-similar-notes' });
+	for (const one of similar) renderSimilarNote(list, one, addNoteLink);
+
+	panel.createDiv({ cls: 'compass-lint-section', text: 'Other options' });
+	const chain = newChain.ok ? `New chain: ${newChain.id}` : `No new chain: ${newChain.reason}`;
+	panel.createDiv({ cls: 'compass-similar-new-chain', text: chain });
+	if (!canSleep) return;
+	const button = panel.createEl('button', { cls: 'compass-similar-sleep', text: 'Put to sleep' });
+	// Not registerDomEvent: the button goes away on the next render, and its listener with it.
+	button.addEventListener('click', () => similarNotes.putToSleep());
+}
+
+/** A similar note's name and how similar it is, with the place it offers underneath. */
+function renderSimilarNote(list: HTMLElement, note: SimilarNote, addNoteLink: SimilarNotesTabOptions['addNoteLink']): void {
+	const item = list.createDiv({ cls: 'compass-similar-note' });
+	const row = item.createDiv({ cls: 'compass-similar-note-row' });
+	addNoteLink(row.createDiv({ cls: 'compass-similar-note-name' }), note);
+	row.createSpan({
+		cls: `compass-similar-strength mod-${note.strength}`,
+		text: note.strength === 'strong' ? 'Strong' : 'Weak',
+	});
+	const detail = note.asleep ? 'Sleeping' : placeText(note.place);
+	if (detail) item.createDiv({ cls: 'compass-similar-place', text: detail });
+}
+
+function placeText(place: Place | null): string {
+	if (!place) return '';
+	return `${place.kind === 'next' ? 'Next note' : 'Branch'}: ${place.id}`;
+}

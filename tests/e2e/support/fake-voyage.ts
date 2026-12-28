@@ -100,8 +100,16 @@ export async function startFakeVoyage(certificate: FakeCertificate): Promise<Fak
 	return voyage;
 }
 
-/** Made up, but the same each time for the same text. */
+/**
+ * Made up, but the same each time for the same text. A text that says `similarity 0.7` is exactly that similar to
+ * one that says `similarity 1`. Texts that don't say are hardly similar to any.
+ */
 function embeddingOf(text: string): number[] {
+	const said = /similarity ([\d.]+\d|\d)/.exec(text)?.[1];
+	if (said !== undefined) {
+		const similarity = Number(said);
+		return Array.from({ length: 1024 }, (_, i) => [similarity, Math.sqrt(1 - similarity ** 2)][i] ?? 0);
+	}
 	const hash = createHash('sha256').update(text).digest();
 	return Array.from({ length: 1024 }, (_, i) => ((hash[i % hash.length] ?? 0) - 128) / 4096);
 }

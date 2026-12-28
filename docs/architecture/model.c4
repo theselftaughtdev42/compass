@@ -5,7 +5,7 @@ model {
 
   compass = system 'Compass' {
     description '''
-      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules, creates new main notes with the right ID, and moves notes with no place yet to the Sleeping folder. If the user turns on Similar notes, it also has Voyage embed main notes and sleeping notes.
+      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules, creates new main notes with the right ID, and moves notes with no place yet to the Sleeping folder. If the user turns on Similar notes, it also has Voyage embed main notes and sleeping notes, and lists the ones most similar to a note the user asks about, with the place each offers.
 
       There is no Container view: Compass is one bundled script running in Obsidian\'s process, and its settings are stored by Obsidian, so a Container view would hold a single box.
     '''
@@ -70,12 +70,13 @@ model {
     }
 
     similar-notes = component 'Similar notes' {
-      description 'Holds whether the Similar notes feature is off, needs a Voyage key or has one'
+      description 'Find similar notes: holds whether the feature is off, needs a Voyage key or has one, and the user\'s latest request with its results, turning each similar note into the place it offers'
       link ../../src/similar-notes/similar-notes.ts
+      link ../../src/similar-notes/ask.ts
     }
 
     note-index = component 'Note index' {
-      description 'Embeds main notes and sleeping notes in the background, while lint results are clean, and again when their text changes; holds how far it is, and keeps the embeddings in files in the vault, picking up changes that sync makes to them'
+      description 'Embeds main notes and sleeping notes in the background, while lint results are clean, and again when their text changes; holds how far it is, ranks notes by how similar they are to a given one, and keeps the embeddings in files in the vault, picking up changes that sync makes to them'
       link ../../src/similar-notes/note-index.ts
       link ../../src/similar-notes/index-files.ts
       link ../../src/similar-notes/note-text.ts
@@ -92,11 +93,16 @@ model {
     note-index -> vault-notes 'lists main notes and sleeping notes using'
     note-index -> embedding-service 'embeds note texts using'
     compass-panel -> note-index 'shows progress from'
-    compass-panel -> vault-notes 'words a missing main notes folder using'
+    compass-panel -> vault-notes 'words a missing main notes folder and names notes using'
 
-    plugin -> similar-notes 'creates and reports setting and secret changes to'
+    plugin -> similar-notes 'creates, registers, and reports setting, secret, lint state and note index changes to'
+    similar-notes -> plugin 'reads settings from and opens the Compass panel through'
+    similar-notes -> note-index 'finds the notes most similar to a given one using'
+    similar-notes -> lint-store 'holds results back until lint results are clean, as told by'
+    similar-notes -> vault-notes 'tells main notes and sleeping notes apart and names them using'
+    similar-notes -> put-to-sleep 'puts the note asked about to sleep using'
     settings -> similar-notes 'includes the feature\'s settings and shows the name of a missing key, as defined by'
-    compass-panel -> similar-notes 'shows the feature\'s state from'
+    compass-panel -> similar-notes 'shows the feature\'s state, request and results from, and passes on what the user picks to'
 
     plugin -> note-creation 'registers'
     note-creation -> vault-notes 'lists main notes using'
@@ -122,6 +128,7 @@ model {
 
 
     lint-report -> compass-rules 'reads lint issue names and rule summaries from'
+    lint-report -> vault-notes 'names notes using'
 
     compass-panel -> lint-store 'shows the lint run from'
     compass-panel -> lint-report 'groups lint issues using'
@@ -149,10 +156,10 @@ model {
     link https://www.voyageai.com
   }
 
-  user -> compass 'reviews lint issues, creates notes, puts notes to sleep, changes settings using'
+  user -> compass 'reviews lint issues, creates notes, puts notes to sleep, asks for similar notes, changes settings using'
   user -> obsidian 'edits notes using'
 
-  compass -> dotted-folgezettel 'parses IDs, lints main notes and plans new notes using'
+  compass -> dotted-folgezettel 'parses IDs, lints main notes and plans new notes and places using'
   compass -> obsidian 'reads the metadata cache from'
   compass -> obsidian 'listens to note events from'
   compass -> obsidian 'adds the panel, commands and status bar to'
@@ -162,7 +169,7 @@ model {
   compass -> obsidian 'moves notes to the Sleeping folder using'
 
   compass -> obsidian 'reads notes and keeps the index files in the vault of'
-  compass -> voyage 'sends the text of main notes and sleeping notes to'
+  compass -> voyage 'sends the text of main notes, sleeping notes and notes the user asks about to'
 
   compass.note-creation -> dotted-folgezettel 'plans the next note, branch or new chain and checks its title using'
   compass.settings -> dotted-folgezettel 'reads title heading modes from'
@@ -170,11 +177,13 @@ model {
   compass.compass-rules -> dotted-folgezettel 'runs the standard\'s lint, then checks previous links using the ID helpers of'
   compass.lint-report -> dotted-folgezettel 'reads Dotted Folgezettel IDs from'
 
+  compass.similar-notes -> dotted-folgezettel 'plans the place beside each similar note and a new chain using'
   compass.note-index -> dotted-folgezettel 'takes the ID off main notes\' titles using'
 
   compass.plugin -> obsidian 'listens to note events, adds the panel, commands and ribbon icon, saves settings, reads the Voyage key from secret storage using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames, lets the user store the Voyage key using'
   compass.vault-notes -> obsidian 'walks the main notes folder and the Sleeping folder, reads the metadata cache using'
+  compass.similar-notes -> obsidian 'adds a command and file menu item, saves the open note, listens to renames, shows notices using'
   compass.note-index -> obsidian 'listens to note and index file events, reads notes, keeps the index files and sends requests using'
   compass.embedding-service -> voyage 'sends note texts to'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'

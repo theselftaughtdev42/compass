@@ -10,10 +10,13 @@ import {
 	normalizeFolderPath,
 } from './settings';
 import { lintOptionsFrom } from './settings-defaults';
+import { mainNoteFiles } from './lint/vault-notes';
+import { registerFindSimilarNotes } from './similar-notes/ask';
 import { createNoteIndex, watchVault } from './similar-notes/create-note-index';
 import type { NoteIndex } from './similar-notes/note-index';
 import { SimilarNotes } from './similar-notes/similar-notes';
-import { registerPutToSleep } from './sleep/put-to-sleep';
+import { putToSleep, registerPutToSleep } from './sleep/put-to-sleep';
+import { noteKind } from './utils/folder-path';
 
 /** The settings the lint doesn't read, so changing one never re-lints. */
 const NOT_LINTED: ReadonlySet<keyof CompassSettings> = new Set(['showInStatusBar', 'similarNotes', 'voyageKeySecret']);
@@ -30,12 +33,13 @@ export default class CompassPlugin extends Plugin {
 		this.createSimilarNotes();
 		const lintStore = registerLint(this);
 		this.lintStore = lintStore;
-		this.register(lintStore.onStateChange(() => this.noteIndex.refresh()));
+		this.register(lintStore.onStateChange(() => this.refreshSimilarNotes()));
 		this.noteIndex.refresh();
 		// Not before: Obsidian fires `create` for every file as it loads the vault.
 		this.app.workspace.onLayoutReady(() => watchVault(this.app, this, this.noteIndex, () => this.settings));
 		registerNoteCreation(this);
 		registerPutToSleep(this);
+		registerFindSimilarNotes(this);
 		followFolderRenames(this);
 	}
 
@@ -48,6 +52,14 @@ export default class CompassPlugin extends Plugin {
 		this.similarNotes = new SimilarNotes({
 			settings: () => this.settings,
 			hasSecret: (name) => readKey(name) !== '',
+			index: () => this.noteIndex,
+			lintState: () => this.lintStore?.state ?? 'pending',
+			noteKind: (path) => (this.app.vault.getFileByPath(path) ? noteKind(path, this.settings) : null),
+			mainNoteNames: () => (mainNoteFiles(this.app, this.settings) ?? []).map((file) => file.basename),
+			putToSleep: (path) => {
+				const note = this.app.vault.getFileByPath(path);
+				if (note) void putToSleep(this, note);
+			},
 		});
 		this.noteIndex = createNoteIndex(this.app, {
 			folders: () => this.settings,
@@ -55,12 +67,13 @@ export default class CompassPlugin extends Plugin {
 			lintState: () => this.lintStore?.state ?? 'pending',
 		});
 		this.register(() => this.noteIndex.dispose());
+		this.register(this.noteIndex.onStateChange(() => this.similarNotes.refresh()));
 		// Obsidian doesn't document this event. Without it, a key added or deleted in Obsidian's own
 		// settings would show only once a Compass setting changes.
 		this.registerEvent(secretStorage.on('changed', () => this.refreshSimilarNotes()));
 	}
 
-	/** Tells Similar notes that settings or secrets may have changed. The index first, as the panel draws both when told. */
+	/** Tells Similar notes that settings, secrets or the lint state may have changed. The index first, as the panel draws both when told. */
 	private refreshSimilarNotes(): void {
 		this.noteIndex.refresh();
 		this.similarNotes.refresh();

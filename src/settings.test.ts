@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type CompassPlugin from './main';
 import { CompassSettingTab, DEFAULT_SETTINGS, followFolderRenames, normalizeFolderPath } from './settings';
 import { SimilarNotes } from './similar-notes/similar-notes';
+import { similarNotesDeps } from './tests/support/similar-notes';
 import { Platform, SecretComponent, TFile, TFolder } from './tests/support/obsidian';
 
 function fakePlugin(settings = {}) {
@@ -12,7 +13,9 @@ function fakePlugin(settings = {}) {
 	const secrets: string[] = [];
 	const plugin = {
 		settings: pluginSettings,
-		similarNotes: new SimilarNotes({ settings: () => pluginSettings, hasSecret: (name) => secrets.includes(name) }),
+		similarNotes: new SimilarNotes(
+			similarNotesDeps({ settings: () => pluginSettings, hasSecret: (name) => secrets.includes(name) }),
+		),
 		app: {
 			vault: {
 				on: (_: string, cb: (file: unknown, oldPath: string) => void) => (renames.push(cb), cb),
@@ -136,7 +139,7 @@ describe('CompassSettingTab', () => {
 		for (const similarNotes of [false, true]) {
 			const { item } = tab({ similarNotes });
 			expect(item('Find similar notes')?.desc).toContain('sends the text of your main notes and sleeping notes to Voyage');
-			expect(item('Find similar notes')?.desc).toContain("can't show similar notes yet");
+			expect(item('Find similar notes')?.desc).toContain('any other note only when you ask about it');
 			const key = item('Voyage key')?.desc;
 			expect(key).toContain('trains its models on what it is sent unless you opt out');
 			expect(key).toContain('payment card');

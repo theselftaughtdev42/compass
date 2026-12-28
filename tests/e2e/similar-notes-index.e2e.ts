@@ -72,7 +72,7 @@ test.describe('with clean main notes', () => {
 	test('prepares main notes and sleeping notes once, and not again after a restart', async ({ obsidian, voyage }) => {
 		const { page, vaultPath } = obsidian;
 		await openTab(obsidian);
-		await expect(panel(page)).toHaveText("Ready: 6 notes prepared. Compass can't show similar notes yet.");
+		await expect(panel(page)).toContainText('Ready: 6 notes prepared. Run "Find similar notes"');
 		await obsidian.screenshot('ready');
 
 		expect(voyage.requests).toHaveLength(1);
@@ -144,7 +144,7 @@ test.describe('once every note is ready', () => {
 			await fileManager.renameFile(vault.getFileByPath('Sleeping/Asleep.md'), 'Sleeping/Deep/Asleep.md');
 			await vault.delete(vault.getFileByPath('Sleeping/Old.md'), true);
 		});
-		await expect(panel(page)).toContainText('Ready: 6 notes prepared. Compass');
+		await expect(panel(page)).toContainText('Ready: 6 notes prepared. Run');
 
 		await obsidian.openNote('main/1b.md');
 		await expect(page.locator('.workspace-leaf.mod-active .view-header-title')).toHaveText('1b');
@@ -161,7 +161,7 @@ test.describe('once every note is ready', () => {
 		expect(voyage.requests).toEqual([]);
 
 		await expect.poll(() => voyage.requests.length, { timeout: 30_000 }).toBe(1);
-		await expect(panel(page)).toContainText('Ready: 6 notes prepared. Compass');
+		await expect(panel(page)).toContainText('Ready: 6 notes prepared. Run');
 		expect(voyage.texts()).toEqual(['# Second note\nMore text. And more.']);
 
 		// One entry each: none for the deleted note or the moved note's old path.
@@ -189,7 +189,7 @@ test.describe('once every note is ready', () => {
 			JSON.stringify({ version, entries: [{ ...twin, note: 'Sleeping/New.md', fingerprint: fingerprint('New\n\nFrom afar.') }] }),
 		);
 		writeFileSync(path.join(vaultPath, 'Sleeping', 'New.md'), 'From afar.');
-		await expect(panel(page)).toContainText('Ready: 8 notes prepared. Compass');
+		await expect(panel(page)).toContainText('Ready: 8 notes prepared. Run');
 		expect(voyage.requests).toEqual([]);
 	});
 });
@@ -221,7 +221,7 @@ test.describe('when index files sync before the notes', () => {
 		await page.waitForTimeout(40_000);
 		expect(indexedNotes(vaultPath)).toContain('Sleeping/Afar.md');
 		writeFileSync(path.join(vaultPath, 'Sleeping', 'Afar.md'), 'From afar.');
-		await expect(panel(page)).toContainText('Ready: 5 notes prepared. Compass');
+		await expect(panel(page)).toContainText('Ready: 5 notes prepared. Run');
 		expect(voyage.requests).toEqual([]);
 	});
 
@@ -239,7 +239,7 @@ test.describe('when index files sync before the notes', () => {
 		expect(indexFiles(vaultPath).join('')).toContain(fingerprint(edited));
 		await expect(panel(page)).toContainText('Ready: 3 notes prepared. 1 changed note is to be updated soon.');
 		writeFileSync(path.join(vaultPath, 'Sleeping', 'Old.md'), 'As it is now.');
-		await expect(panel(page)).toContainText('Ready: 4 notes prepared. Compass');
+		await expect(panel(page)).toContainText('Ready: 4 notes prepared. Run');
 		expect(voyage.requests).toEqual([]);
 	});
 });
@@ -394,7 +394,7 @@ test.describe('when Voyage rejects the key', () => {
 		await toggle(obsidian);
 		await openTab(obsidian);
 		await expect(panel(page)).toHaveText(
-			'Preparing your notes has stopped. Voyage rejected your key. Check it in Settings → Compass.',
+			'Preparing your notes has stopped. Voyage rejected your key. Check it in Settings → Compass.Try again',
 		);
 		await expect(page.locator('body')).not.toContainText(KEY);
 		await obsidian.screenshot('rejected-key');

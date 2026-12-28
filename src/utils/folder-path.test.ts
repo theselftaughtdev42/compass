@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affectsLint, areFoldersSame, isLinted, noteKind, NoteKind, pathInFolder, renamedFolderPath } from './folder-path';
+import { basenameOf, affectsLint, areFoldersSame, isLinted, noteKind, NoteKind, pathInFolder, renamedFolderPath } from './folder-path';
 
 describe('renamedFolderPath', () => {
 	it.each([
@@ -135,5 +135,11 @@ describe('affectsLint', () => {
 		['', 'Notes', false],
 	])('with main notes folder %j, a change at %j → %j', (mainNotesFolder, path, expected) => {
 		expect(affectsLint(path, { mainNotesFolder, sleepingFolder: '' })).toBe(expected);
+	});
+});
+
+describe('basenameOf', () => {
+	it('drops the folder and only a final .md extension', () => {
+		expect(basenameOf('Main/Sub/3a-Notes.md files.md')).toBe('3a-Notes.md files');
 	});
 });
