@@ -12,6 +12,9 @@ import path from 'node:path';
 
 const VOYAGE_HOST = 'api.voyageai.com';
 
+/** Where Linux and macOS have it. A fixed path, so that nothing else on `PATH` is run in its place. */
+const OPENSSL = process.env.OPENSSL_PATH ?? '/usr/bin/openssl';
+
 /** A certificate for Voyage's address that only an Obsidian launched to trust it accepts. */
 export interface FakeCertificate {
 	key: string;
@@ -44,7 +47,7 @@ export function makeCertificate(): FakeCertificate {
 	const [key, cert] = [path.join(dir, 'key.pem'), path.join(dir, 'cert.pem')];
 	try {
 		const options = ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj', `/CN=${VOYAGE_HOST}`];
-		execFileSync('openssl', ['req', '-x509', ...options, '-keyout', key, '-out', cert], { stdio: 'pipe' });
+		execFileSync(OPENSSL, ['req', '-x509', ...options, '-keyout', key, '-out', cert], { stdio: 'pipe' });
 		return { key: readFileSync(key, 'utf8'), cert: readFileSync(cert, 'utf8') };
 	} finally {
 		rmSync(dir, { recursive: true, force: true });

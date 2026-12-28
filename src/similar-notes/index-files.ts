@@ -39,7 +39,7 @@ export class IndexFiles {
 	async load(): Promise<IndexEntry[]> {
 		const all: IndexEntry[] = [];
 		this.filling = null;
-		for (const name of this.folder.list().sort()) {
+		for (const name of this.folder.list().sort(byName)) {
 			const content = await this.folder.read(name);
 			const entries = parse(content);
 			if (!entries) continue;
@@ -76,6 +76,12 @@ export class IndexFiles {
 			rest = left;
 		}
 	}
+}
+
+/** The same order on every device, whatever its language. */
+function byName(a: string, b: string): number {
+	if (a === b) return 0;
+	return a < b ? -1 : 1;
 }
 
 /** A file's content with `existing` and as many of `more` as it takes to fill it, and those left over. */
