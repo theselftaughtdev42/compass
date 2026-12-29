@@ -1,5 +1,5 @@
 import { expect, test } from './support/fixtures';
-import { folderMenu, renameFolder } from './support/file-explorer';
+import { expectSubfolder, folderMenu, renameFolder } from './support/file-explorer';
 
 // Archive/ is a folder to move the main notes folder into.
 test.use({
@@ -43,12 +43,9 @@ test('Renaming the main notes folder, or a folder above it, keeps the setting po
 	await page.locator('.prompt-input').fill('Archive');
 	await expect(page.locator('.suggestion-item').first()).toContainText('Archive');
 	await page.keyboard.press('Enter');
-	await expect(page.locator('.nav-folder-title[data-path="Archive/Zettels"]')).toHaveCount(1);
+	await expectSubfolder(page, 'Archive', 'Zettels');
 	await renameFolder(page, 'Archive', 'Library');
-	// Expand Library/ only if the rename left it collapsed: clicking an expanded folder collapses it.
-	const collapsed = page.locator('.nav-folder.is-collapsed > .nav-folder-title[data-path="Library"]');
-	if (await collapsed.count()) await collapsed.click();
-	await expect(page.locator('.nav-folder-title[data-path="Library/Zettels"]')).toHaveCount(1);
+	await expectSubfolder(page, 'Library', 'Zettels');
 
 	// Compass still finds the notes, re-lints them, and shows the folder's new path in Settings.
 	await obsidian.runCommand('Compass: Show lint issues for all notes');
