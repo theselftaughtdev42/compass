@@ -82,7 +82,7 @@ If something goes wrong, Compass recovers by itself where it can:
 - **Voyage fails**: Compass tries again after 10 seconds, 30 seconds, 1 minute, 5 minutes and 15 minutes, then stops.
 - **Too many requests**: Compass sends at most one request a minute until your notes are ready. Without a payment card on your Voyage account, expect this when you first turn Similar notes on. If nothing gets through after five tries, that counts as a failure like the one above.
 - **You are offline**: preparing pauses, and carries on once you are back online.
-- **A note can't be prepared**: the tab names it under **Notes left out**, and the rest carry on. Either Voyage refused it, or it may be too long for what Voyage lets an account without a payment card send a minute, such as a long note in Japanese. Compass sends it again when its text changes, when you restart Obsidian, or when you select **Try these notes again**.
+- **A note can't be prepared**: the tab names it under **Notes left out**, and the rest carry on. Either Voyage refused it, or it may be too long for what Voyage lets an account without a payment card send a minute, such as a long note in Japanese. Compass sends it again when its text changes, when you restart Obsidian, when you ask for notes similar to it, or when you select **Try these notes again**.
 - **Only you can fix it**, such as a rejected key or no credit left: Compass stops at once.
 
 When preparing stops, a notice tells you once, and the tab says why. It starts again when you select **Try again**, ask for similar notes or restart Obsidian, and picks up any changes you made meanwhile.

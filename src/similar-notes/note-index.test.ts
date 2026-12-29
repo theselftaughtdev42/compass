@@ -1206,6 +1206,24 @@ describe('NoteIndex, when Voyage fails', () => {
 			expect(told).toEqual(['too-many-requests']);
 		});
 
+		it('keeps requests a minute apart after another failure too, and after stopping', async () => {
+			const times: number[] = [];
+			const { index, service } = await begin(undefined, () => {
+				times.push(Date.now());
+				return failure(times.length === 1 ? 'too-many-requests' : 'other');
+			});
+			while (index.state.kind !== 'stopped') await pass(SLOW_EVERY_MS);
+			service.answer = () => {
+				times.push(Date.now());
+				return null;
+			};
+			index.tryAgain();
+			await pass(SLOW_EVERY_MS);
+			const gaps = times.slice(1).map((time, i) => time - times[i]!);
+			expect(gaps).toEqual([60_000, 60_000, 60_000, 60_000, 300_000, 900_000, 60_000]);
+			expect(index.state.kind).toBe('ready');
+		});
+
 		it('sends less at a time if text that should fit does not', async () => {
 			const contents = Object.fromEntries(['a', 'b', 'c'].map((name) => [name, name.repeat(9000)]));
 			const { index, sent } = await begin(contents, (texts) =>
@@ -1233,7 +1251,11 @@ describe('NoteIndex, when Voyage fails', () => {
 			const count = sent.length;
 			world.others.long0 = long.long0!;
 			expect(await index.findSimilar('long0')).toEqual({ ok: false, reason: 'too-long' });
-			expect(sent).toHaveLength(count);
+			// Tried once more, as the user may have added a payment card since, then left out again.
+			expect(sent).toHaveLength(count + 1);
+			expect(index.skipped).toHaveLength(8);
+			await pass(3_600_000);
+			expect(sent).toHaveLength(count + 1);
 			world.others.inbox = '夢'.repeat(10_000);
 			expect(await index.findSimilar('inbox')).toEqual({ ok: false, reason: 'too-long' });
 
@@ -1285,6 +1307,30 @@ describe('NoteIndex, when Voyage fails', () => {
 			await settle();
 			expect(sent.at(-1)).toEqual(['bad too']);
 			expect(index.state).toEqual({ kind: 'ready', total: 3, waiting: 0 });
+		});
+
+		it('sends it again when someone asks about it', async () => {
+			const { world, index, service } = await begin({ a: 'A', b: 'bad' }, refusing);
+			world.others.b = 'bad';
+			expect(await index.findSimilar('b')).toEqual({ ok: false, reason: 'text-refused' });
+			service.answer = () => null;
+			expect(await index.findSimilar('b')).toMatchObject({ ok: true, notes: [{ path: 'a' }] });
+			expect(index.skipped).toEqual([]);
+		});
+
+		it('goes on after it had stopped, when it is to be tried again', async () => {
+			const { world, index, service } = await begin({ a: 'A', b: 'bad' }, refusing);
+			service.answer = () => failure('rejected-key');
+			world.contents.a = 'A2';
+			index.notesChanged('a');
+			await pass(SETTLE_MS);
+			expect(index.state.kind).toBe('stopped');
+			expect(index.skipped).toHaveLength(1);
+			service.answer = () => null;
+			index.trySkippedAgain();
+			await settle();
+			expect(index.skipped).toEqual([]);
+			expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
 		});
 
 		it('takes refusing everything as a failure, rather than send every note alone', async () => {

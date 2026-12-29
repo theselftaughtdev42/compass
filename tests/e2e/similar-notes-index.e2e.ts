@@ -484,6 +484,52 @@ test.describe('when Voyage refuses a note', () => {
 		await expect(panel(page)).toContainText('Ready: 5 notes prepared. Run');
 		await expect(page.locator('.compass-similar-skipped')).toHaveCount(0);
 	});
+
+	test('sends it again when asked for notes similar to it', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 5 notes');
+		voyage.refuse = 'Refuse me';
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'Odd.md'), 'Refuse me.');
+		await expect(panel(page)).toContainText('1 changed note is to be updated soon.');
+		await obsidian.passTime(30);
+		await expect(page.locator('.compass-similar-skipped-note')).toHaveText(['Odd']);
+		await obsidian.openNote('Sleeping/Odd.md');
+		await obsidian.runCommand('Compass: Find similar notes');
+		const failed = panel(page).getByText("Couldn't find notes similar to");
+		await expect(failed).toBeVisible();
+		await obsidian.screenshot('asked-about-refused-note');
+
+		voyage.refuse = null;
+		await panel(page).getByText('Try again', { exact: true }).press('Enter');
+		await expect(page.locator('.compass-similar-new-chain')).toBeVisible();
+		await expect(failed).toHaveCount(0);
+		await expect(page.locator('.compass-similar-skipped')).toHaveCount(0);
+		await obsidian.screenshot('found-after-try-again');
+	});
+
+	test('goes on preparing after it had stopped, when asked to try the note again', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 5 notes');
+		voyage.refuse = 'Refuse me';
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'Odd.md'), 'Refuse me.');
+		await expect(panel(page)).toContainText('1 changed note is to be updated soon.');
+		await obsidian.passTime(30);
+		await expect(page.locator('.compass-similar-skipped-note')).toHaveText(['Odd']);
+		voyage.status = 401;
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'Fine.md'), 'Fine again.');
+		await expect(panel(page)).toContainText('1 changed note is to be updated soon.');
+		await obsidian.passTime(30);
+		await expect(panel(page)).toContainText('Preparing your notes has stopped.');
+		await obsidian.screenshot('stopped-with-refused-note');
+
+		voyage.status = 200;
+		voyage.refuse = null;
+		await panel(page).getByText('Try these notes again').press('Enter');
+		await expect(panel(page)).toContainText('Ready: 5 notes prepared. Run');
+		await expect(page.locator('.compass-similar-skipped')).toHaveCount(0);
+	});
 });
 
 for (const [mainNotesFolder, message] of [

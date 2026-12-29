@@ -56,13 +56,13 @@ export class Pacing {
 		this.maxTexts = Math.min(MAX_TEXTS_PER_REQUEST, this.maxTexts * 2);
 	}
 
-	/** Takes note of a failure, with the least time to wait after it. Returns whether to give up. */
-	failed(atLeast = 0): boolean {
+	/** Takes note of a failure. Returns whether to give up. */
+	failed(): boolean {
 		this.answered();
 		const wait = RETRY_AFTER_MS[this.failures];
 		if (wait === undefined) return true;
 		this.failures++;
-		this.sendAt = Date.now() + Math.max(wait, atLeast);
+		this.sendAt = Math.max(this.sendAt, Date.now() + wait);
 		return false;
 	}
 
@@ -75,7 +75,7 @@ export class Pacing {
 		if (this.tooMany > 1) this.dense = true;
 		if (this.tooMany < SLOW_TRIES) return false;
 		this.tooMany = 0;
-		return this.failed(SLOW_EVERY_MS);
+		return this.failed();
 	}
 
 	/** Takes note that `count` notes sent together were refused. Returns whether to give up. */
@@ -112,7 +112,7 @@ export class Pacing {
 	restart(): void {
 		this.failures = 0;
 		this.tooMany = 0;
-		this.sendAt = 0;
+		this.hurry();
 	}
 
 	private answered(): void {

@@ -372,9 +372,10 @@ export class NoteIndex {
 	 * Every other main note and sleeping note, most similar in meaning to the note at `path` first. That can be any
 	 * note but a main note. One that isn't asleep is sent to Voyage for this alone, unless its text was the last one
 	 * sent that way or there is nothing to compare it with. A note that is out of date is compared by its old text.
-	 * A failure to send it doesn't stop background processing.
+	 * A failure to send it doesn't stop background processing. One in {@link skipped} is tried again.
 	 */
 	async findSimilar(path: string): Promise<SearchResult> {
+		this.refused.delete(path);
 		// For a note outside the index too, as this looks at every changed note first.
 		const isIndexed = await this.processNow(path);
 		const heldUp = this.whyNotReady();
@@ -409,10 +410,11 @@ export class NoteIndex {
 		this.start();
 	}
 
-	/** Processes the notes in {@link skipped} after all. */
+	/** Processes the notes in {@link skipped} after all, going on if something stopped processing. */
 	trySkippedAgain(): void {
 		this.refused.clear();
 		this.maybeTooLong.clear();
+		if (this.stopReason !== null) return this.tryAgain();
 		this.needsPass = true;
 		this.start();
 	}
