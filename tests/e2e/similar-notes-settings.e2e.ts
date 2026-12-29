@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
-import type { LintRun } from '../../src/lint/lint-store';
+import type { LintRun, LintState } from '../../src/lint/lint-store';
 import type { ObsidianWindow } from './support/obsidian';
 
 /** A made-up key, unlike anything else in the vault. */
@@ -23,12 +23,15 @@ function filesContaining(vaultPath: string, text: string): string[] {
 }
 
 type LintStoreWindow = Window & {
-	app: { plugins: { plugins: { compass: { lintStore: { run: LintRun | null } } } } };
+	app: { plugins: { plugins: { compass: { lintStore: { run: LintRun | null; state: LintState } } } } };
 };
 
 /** The latest lint run, to compare by identity: each lint makes a new one, and nothing in the UI shows it. */
 const lintRun = (page: Page) =>
 	page.evaluateHandle(() => (window as unknown as LintStoreWindow).app.plugins.plugins.compass.lintStore.run);
+
+const lintState = (page: Page) =>
+	page.evaluate(() => (window as unknown as LintStoreWindow).app.plugins.plugins.compass.lintStore.state);
 
 const savedSettings = (vaultPath: string) =>
 	JSON.parse(readFileSync(path.join(vaultPath, '.obsidian/plugins/compass/data.json'), 'utf8')) as Record<string, unknown>;
@@ -45,6 +48,8 @@ test.describe('from a fresh start', () => {
 		await expect(tab(page, 'All notes')).toBeVisible();
 		await expect(tab(page, 'Similar notes')).toHaveCount(0);
 
+		// A lint can still be due just after startup, while the panel shows the results of the last one.
+		await expect.poll(() => lintState(page)).toBe('has-issues');
 		const runBefore = await lintRun(page);
 
 		const settings = await obsidian.openSettings('Compass');
