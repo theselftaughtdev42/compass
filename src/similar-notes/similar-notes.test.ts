@@ -109,7 +109,7 @@ describe('SimilarNotes, asking', () => {
 		const similar = new SimilarNotes(
 			similarNotesDeps({
 				settings: () => ({ similarNotes: world.on, voyageKeySecret: 'voyage' }),
-				index: () => ({ state: world.state, outOfDate: world.outOfDate, findSimilar, tryAgain }),
+				index: () => ({ state: world.state, skipped: [], outOfDate: world.outOfDate, findSimilar, tryAgain, trySkippedAgain: () => undefined }),
 				folders: () => world.folders,
 				key: () => world.key,
 				lintState: () => world.lint,

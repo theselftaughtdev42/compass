@@ -34,6 +34,8 @@ export interface FakeVoyage {
 	texts(): string[];
 	/** The status to answer with from now on. Anything but 200 is a refusal, which repeats the key as a real one could. */
 	status: number;
+	/** Refuses with status 400 each request with a text that has this in it, as if it couldn't be embedded. */
+	refuse: string | null;
 	/** Leaves requests from now on without an answer, until {@link release}. */
 	hold(): void;
 	release(): void;
@@ -64,9 +66,11 @@ export async function startFakeVoyage(certificate: FakeCertificate): Promise<Fak
 			const body = JSON.parse(Buffer.concat(chunks).toString()) as VoyageRequest['body'];
 			voyage.requests.push({ path: request.url ?? '', authorization, body });
 			const answer = () => {
-				response.writeHead(voyage.status, { 'Content-Type': 'application/json' });
+				const refused = voyage.refuse !== null && body.input.some((text) => text.includes(voyage.refuse ?? ''));
+				const status = refused ? 400 : voyage.status;
+				response.writeHead(status, { 'Content-Type': 'application/json' });
 				const data = body.input.map((text, index) => ({ object: 'embedding', index, embedding: embeddingOf(text) }));
-				response.end(JSON.stringify(voyage.status === 200 ? { object: 'list', data } : { detail: `Refused: ${authorization}` }));
+				response.end(JSON.stringify(status === 200 ? { object: 'list', data } : { detail: `Refused: ${authorization}` }));
 			};
 			if (held) held.push(answer);
 			else answer();
@@ -80,6 +84,7 @@ export async function startFakeVoyage(certificate: FakeCertificate): Promise<Fak
 		requests: [],
 		texts: () => voyage.requests.flatMap(({ body }) => body.input),
 		status: 200,
+		refuse: null,
 		hold: () => void (held ??= []),
 		release: () => {
 			const answers = held ?? [];

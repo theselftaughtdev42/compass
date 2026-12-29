@@ -75,7 +75,17 @@ Results stay while you open the notes listed, until you ask again or close Obsid
 
 ### Preparing your notes
 
-Preparing carries on where it stopped after a restart. It waits while your main notes have lint issues, and stops if a request to Voyage fails: the tab says why and offers **Try again**.
+Preparing carries on where it stopped after a restart. It waits while your main notes have lint issues.
+
+If something goes wrong, Compass recovers by itself where it can:
+
+- **Voyage fails**: Compass tries again after 10 seconds, 30 seconds, 1 minute, 5 minutes and 15 minutes, then stops.
+- **Too many requests**: Compass sends at most one request a minute until your notes are ready. Without a payment card on your Voyage account, expect this when you first turn Similar notes on. If nothing gets through after five tries, that counts as a failure like the one above.
+- **You are offline**: preparing pauses, and carries on once you are back online.
+- **A note can't be prepared**: the tab names it under **Notes left out**, and the rest carry on. Either Voyage refused it, or it may be too long for what Voyage lets an account without a payment card send a minute, such as a long note in Japanese. Compass sends it again when its text changes, when you restart Obsidian, when you ask for notes similar to it, or when you select **Try these notes again**.
+- **Only you can fix it**, such as a rejected key or no credit left: Compass stops at once.
+
+When preparing stops, a notice tells you once, and the tab says why. It starts again when you select **Try again**, ask for similar notes or restart Obsidian, and picks up any changes you made meanwhile.
 
 Once your notes are ready, Compass keeps them up to date by itself. A new or edited note is sent once you haven't changed it for about 30 seconds, and only if its title or body has changed: changing its ID or properties, moving it to the Sleeping folder or deleting it sends nothing. Changes made while there are lint issues are picked up once those are fixed. If your devices' index files sync before the notes themselves, Compass waits up to 5 minutes for the notes, so a note edited while Obsidian was closed can take that long to be sent.
 

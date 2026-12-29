@@ -7,7 +7,7 @@ import { AUTO_LINT_MS, LintSettings, LintStore } from '../lint/lint-store';
 import type { CompassNoteInput } from '../compass-rules/lint';
 import { DEFAULT_LINT_OPTIONS } from 'dotted-folgezettel';
 import { TFile } from '../tests/support/obsidian';
-import type { NoteIndex, NoteIndexState, SearchResult } from '../similar-notes/note-index';
+import type { NoteIndex, NoteIndexState, SearchResult, SkippedNote } from '../similar-notes/note-index';
 import { SimilarNotes } from '../similar-notes/similar-notes';
 import { similarNotesDeps } from '../tests/support/similar-notes';
 import { noteKind } from '../utils/folder-path';
@@ -63,6 +63,8 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	const putToSleep = vi.fn();
 	const establish = vi.fn();
 	const tryAgain = vi.fn();
+	const trySkippedAgain = vi.fn();
+	const skipped: SkippedNote[] = [];
 	/** What asking for similar notes finds. */
 	const search = { result: { ok: true, notes: [] } as SearchResult };
 	const folders = { mainNotesFolder: 'Main', sleepingFolder: 'Sleeping' };
@@ -70,7 +72,7 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 		similarNotesDeps({
 			settings: () => similarSettings,
 			hasSecret: (name) => name === 'voyage',
-			index: () => ({ state: index.state, outOfDate: 0, findSimilar: async () => search.result, tryAgain }),
+			index: () => ({ state: index.state, skipped, outOfDate: 0, findSimilar: async () => search.result, tryAgain, trySkippedAgain }),
 			noteKind: (path) => (files.has(path) ? noteKind(path, folders) : null),
 			mainNoteNames: () => [...files].filter((path) => path.startsWith('Main/')).map((path) => path.slice(5, -3)),
 			putToSleep,
@@ -99,7 +101,7 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...args);
 	const emptyText = () => texts(el, '.compass-lint-empty-text')[0];
 	const groups = () => texts(el, '.compass-lint-group > .tree-item-self .tree-item-inner');
-	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar, setIndex, similar, search, putToSleep, establish, tryAgain };
+	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar, setIndex, similar, search, putToSleep, establish, tryAgain, trySkippedAgain, skipped };
 }
 
 beforeEach(() => {
@@ -269,6 +271,12 @@ describe('CompassView', () => {
 			expect(emptyText()).toContain('Ready: 899 notes prepared. 1 changed note is to be updated soon.');
 			setIndex({ kind: 'ready', total: 898, waiting: 2 });
 			expect(emptyText()).toContain('2 changed notes are to be updated soon.');
+			setIndex({ kind: 'preparing', done: 1, total: 9, delay: 'failing' });
+			expect(emptyText()).toBe("Preparing your notes: 1 of 9. Voyage isn't answering as expected, so Compass will try again soon.");
+			setIndex({ kind: 'preparing', done: 1, total: 9, delay: 'slowed' });
+			expect(emptyText()).toContain('1 of 9. This takes longer');
+			setIndex({ kind: 'offline' });
+			expect(emptyText()).toBe("Compass can't reach Voyage. It carries on once you are back online.");
 			setIndex({ kind: 'stopped', reason: 'rejected-key' });
 			expect(emptyText()).toContain('has stopped. Voyage rejected your key.');
 		});
@@ -343,6 +351,18 @@ describe('CompassView', () => {
 				await vi.advanceTimersByTimeAsync(0);
 				expect(texts(el, '.compass-similar-note-name')).toHaveLength(2);
 			});
+		});
+
+		it('names the notes left out, by reason, and offers to try them again', async () => {
+			const { el, setIndex, skipped, trySkippedAgain } = await withKey();
+			setIndex({ kind: 'ready', total: 2, waiting: 0 });
+			expect(el.querySelector('.compass-similar-skipped')).toBeNull();
+			skipped.push({ path: 'Main/1a-B.md', reason: 'too-long' }, { path: 'Sleeping/Old.md', reason: 'text-refused' });
+			setIndex({ kind: 'ready', total: 2, waiting: 0 });
+			expect(texts(el, '.compass-similar-skipped-note')).toEqual(['Old', '1a-B']);
+			expect(texts(el, '.compass-similar-skipped .compass-lint-hint')[0]).toContain('Voyage refused these notes.');
+			el.querySelector<HTMLElement>('.compass-similar-skipped > a')!.click();
+			expect(trySkippedAgain).toHaveBeenCalledTimes(1);
 		});
 
 		it('offers to go on preparing notes once it has stopped', async () => {

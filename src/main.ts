@@ -1,4 +1,4 @@
-import { Plugin } from 'obsidian';
+import { Notice, Plugin } from 'obsidian';
 import { registerLint } from './commands/lint';
 import { registerNoteCreation } from './create/new-note';
 import { askToEstablish } from './establish/establish';
@@ -17,6 +17,7 @@ import { createNoteIndex, watchVault } from './similar-notes/create-note-index';
 import type { NoteIndex } from './similar-notes/note-index';
 import { SimilarNotes } from './similar-notes/similar-notes';
 import { putToSleep, registerPutToSleep } from './sleep/put-to-sleep';
+import { stoppedText } from './ui/similar-notes-tab';
 import { foldersKey, noteKind } from './utils/folder-path';
 
 /** The settings the lint doesn't read, so changing one never re-lints. */
@@ -75,6 +76,7 @@ export default class CompassPlugin extends Plugin {
 			folders: () => this.settings,
 			key,
 			lintState: () => this.lintStore?.state ?? 'pending',
+			onStopped: (reason) => new Notice(`Similar notes: ${stoppedText(reason)}`),
 		});
 		this.register(() => this.noteIndex.dispose());
 		this.register(this.noteIndex.onStateChange(() => this.similarNotes.refresh()));

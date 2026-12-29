@@ -133,6 +133,15 @@
 	margin-top: var(--size-4-1);
 }
 
+.compass-similar-skipped {
+	margin-top: var(--size-4-4);
+}
+
+.compass-similar-skipped-note {
+	padding: var(--size-4-1) 0;
+	overflow-wrap: anywhere;
+}
+
 .compass-similar-sleep {
 	margin-top: var(--size-4-2);
 }

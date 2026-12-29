@@ -137,6 +137,9 @@ views {
         compass.settings -> compass.plugin 'saves the setting through'
         compass.plugin -> compass.note-index 'reports the change to'
       }
+      when 'device back online, or the wait after a failure is over' {
+        obsidian -> compass.note-index 'reports being back online, or that the time is up, to'
+      }
       else 'user tries again after it stopped' {
         user -> compass.similar-notes 'chooses Try again, or asks for similar notes, using'
         compass.similar-notes -> compass.note-index 'has processing go on using'
@@ -149,6 +152,17 @@ views {
       compass.note-index -> obsidian 'reads the next notes using'
       compass.note-index -> compass.embedding-service 'embeds their texts using'
       compass.embedding-service -> voyage 'sends the texts to'
+      opt 'the request fails' {
+        compass.note-index <- compass.embedding-service 'says why'
+        alt {
+          when 'only the user can fix it, or it failed again after every wait' {
+            compass.plugin <- compass.note-index 'stops, and has the user told once by'
+          }
+          else 'it may work later, or without one note' {
+            compass.note-index -> compass.note-index 'waits before trying again, or skips the note Voyage refused'
+          }
+        }
+      }
       compass.note-index -> obsidian 'saves new embeddings together, in place of old ones, using'
       compass.compass-panel <- compass.note-index 'notifies of progress'
     }

@@ -8,15 +8,16 @@ import { SendRequest, VoyageEmbeddingService } from './embedding-service';
 import { IndexFiles, IndexFolder } from './index-files';
 import { NoteIndex, NoteIndexDeps, NoteToIndex } from './note-index';
 
-export interface NoteIndexOptions extends Pick<NoteIndexDeps, 'key' | 'lintState'> {
+export interface NoteIndexOptions extends Pick<NoteIndexDeps, 'key' | 'lintState' | 'onStopped'> {
 	/** The folder settings, as they are now. */
 	folders: () => NoteFolders;
 }
 
-export function createNoteIndex(app: App, { folders, key, lintState }: NoteIndexOptions): NoteIndex {
+export function createNoteIndex(app: App, { folders, key, lintState, onStopped }: NoteIndexOptions): NoteIndex {
 	return new NoteIndex({
 		key,
 		lintState,
+		onStopped,
 		scope: () => foldersKey(folders()),
 		notes: () => notesToIndex(app, folders()),
 		read: (path) => readNote(app, path, folders),
@@ -27,13 +28,14 @@ export function createNoteIndex(app: App, { folders, key, lintState }: NoteIndex
 	});
 }
 
-/** Tells `index` of every change to a main note, sleeping note or index file, for as long as `owner` is loaded. */
+/** Tells `index` when the device is back online, and of every change to a main note, sleeping note or index file, for as long as `owner` is loaded. */
 export function watchVault({ vault }: App, owner: Component, index: NoteIndex, folders: () => NoteFolders): void {
 	const changed = (...paths: string[]) => {
 		if (paths.some((path) => path === INDEX_FOLDER || path.startsWith(`${INDEX_FOLDER}/`))) index.indexFilesChanged();
 		const notes = paths.filter((path) => isNoteToIndex(path, folders()));
 		if (notes.length > 0) index.notesChanged(...notes);
 	};
+	owner.registerDomEvent(window, 'online', () => index.backOnline());
 	owner.registerEvent(vault.on('create', (file) => changed(file.path)));
 	owner.registerEvent(vault.on('modify', (file) => changed(file.path)));
 	owner.registerEvent(vault.on('delete', (file) => changed(file.path)));

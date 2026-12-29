@@ -11,7 +11,7 @@ model {
     '''
 
     plugin = component 'Plugin' {
-      description 'Lifecycle and wiring: loads settings; registers the view, commands, ribbon icon, status bar and note events; creates the lint store and the note index'
+      description 'Lifecycle and wiring: loads settings; registers the view, commands, ribbon icon, status bar and note events; creates the lint store and the note index; tells the user when preparing notes stops'
       link ../../src/main.ts
       link ../../src/commands/lint.ts
       link ../../src/commands/note-menu.ts
@@ -82,8 +82,9 @@ model {
     }
 
     note-index = component 'Note index' {
-      description 'Embeds main notes and sleeping notes in the background, while lint results are clean, and again when their text changes; holds how far it is, ranks notes by how similar they are to a given one, and keeps the embeddings in files in the vault, picking up changes that sync makes to them'
+      description 'Embeds main notes and sleeping notes in the background, while lint results are clean, and again when their text changes; holds how far it is, ranks notes by how similar they are to a given one, and keeps the embeddings in files in the vault, picking up changes that sync makes to them. When Voyage fails it tries again, slows down, waits to be back online or skips a note, and stops only when it can\'t recover by itself'
       link ../../src/similar-notes/note-index.ts
+      link ../../src/similar-notes/pacing.ts
       link ../../src/similar-notes/index-files.ts
       link ../../src/similar-notes/note-text.ts
       link ../../src/similar-notes/create-note-index.ts
@@ -103,7 +104,7 @@ model {
 
     plugin -> similar-notes 'creates, registers, and reports setting, secret, lint state and note index changes to'
     similar-notes -> plugin 'reads settings from, and adds its file menu item and opens the Compass panel through'
-    similar-notes -> note-index 'finds the notes most similar to a given one, and has processing that stopped go on, using'
+    similar-notes -> note-index 'finds the notes most similar to a given one, has processing that stopped go on, and names the notes it skipped, using'
     similar-notes -> lint-store 'holds results back until lint results are clean, as told by'
     similar-notes -> vault-notes 'tells main notes and sleeping notes apart, names them and saves the open note using'
     similar-notes -> put-to-sleep 'puts the note asked about to sleep using'
@@ -125,7 +126,7 @@ model {
     plugin -> settings 'loads settings and adds the settings tab using'
     plugin -> lint-store 'creates and reports path and setting changes to'
     plugin -> vault-notes 'collects main notes using'
-    plugin -> compass-panel 'registers and opens'
+    plugin -> compass-panel 'registers, opens, and words why preparing notes stopped using'
     plugin -> status-bar 'adds'
 
     settings -> plugin 'saves changed settings through'
@@ -191,7 +192,7 @@ model {
   compass.establishing -> dotted-folgezettel 'plans places, names the note and checks its heading using'
   compass.note-index -> dotted-folgezettel 'takes the ID off main notes\' titles using'
 
-  compass.plugin -> obsidian 'listens to note events, adds the panel, commands, file menu items and ribbon icon, saves settings, reads the Voyage key from secret storage using'
+  compass.plugin -> obsidian 'listens to note events, adds the panel, commands, file menu items and ribbon icon, saves settings, reads the Voyage key from secret storage, shows a notice when preparing notes stops using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames, lets the user store the Voyage key using'
   compass.vault-notes -> obsidian 'walks the main notes folder and the Sleeping folder, reads the metadata cache, saves open notes using'
   compass.similar-notes -> obsidian 'adds a command, listens to renames, shows notices using'

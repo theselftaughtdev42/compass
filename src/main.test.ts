@@ -38,7 +38,10 @@ async function load(data: unknown = null, secrets: string[] = []) {
 	return { plugin, saved: () => fake.data, renames, addSecret };
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+	vi.clearAllMocks();
+	vi.stubGlobal('window', new EventTarget());
+});
 
 describe('loadSettings', () => {
 	it('starts from the defaults', async () => {

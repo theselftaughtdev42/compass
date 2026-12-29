@@ -6,9 +6,11 @@ export function similarNotesDeps(deps: Pick<SimilarNotesDeps, 'settings'> & Part
 		hasSecret: () => true,
 		index: () => ({
 			state: { kind: 'off' },
+			skipped: [],
 			outOfDate: 0,
 			findSimilar: () => Promise.resolve({ ok: true, notes: [] }),
 			tryAgain: () => undefined,
+			trySkippedAgain: () => undefined,
 		}),
 		folders: () => '',
 		key: () => 'pa-made-up',

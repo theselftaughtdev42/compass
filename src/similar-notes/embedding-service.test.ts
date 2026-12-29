@@ -49,11 +49,11 @@ describe('VoyageEmbeddingService', () => {
 		expect(await embed(async () => ({ status, text: `bad key ${KEY}` }))).toEqual({ ok: false, reason });
 	});
 
-	it('is offline when there is no answer, without what the network said', async () => {
+	it('is offline when Voyage cannot be reached, without what the network said, but not when it takes too long', async () => {
 		expect(await embed(() => Promise.reject(new Error(`net::ERR ${KEY}`)))).toEqual({ ok: false, reason: 'offline' });
 		const waiting = embed(() => new Promise(() => {}));
 		await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
-		expect(await waiting).toEqual({ ok: false, reason: 'offline' });
+		expect(await waiting).toEqual({ ok: false, reason: 'other' });
 	});
 
 	it.each([
