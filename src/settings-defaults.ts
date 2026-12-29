@@ -21,13 +21,15 @@ export const DEFAULT_SETTINGS: CompassSettings = {
 	...DEFAULT_LINT_OPTIONS,
 };
 
+export function isTitleHeadingMode(value: unknown): value is TitleHeadingMode {
+	return TITLE_HEADING_MODES.includes(value as TitleHeadingMode);
+}
+
 /** The lint options in saved settings, each falling back to its default if missing or invalid. */
 export function lintOptionsFrom(data: Partial<Record<keyof LintOptions, unknown>> | null | undefined): LintOptions {
 	const { titleHeading, onlyCountH1Headings, allowIdInHeading } = data ?? {};
 	return {
-		titleHeading: TITLE_HEADING_MODES.includes(titleHeading as TitleHeadingMode)
-			? (titleHeading as TitleHeadingMode)
-			: DEFAULT_LINT_OPTIONS.titleHeading,
+		titleHeading: isTitleHeadingMode(titleHeading) ? titleHeading : DEFAULT_LINT_OPTIONS.titleHeading,
 		onlyCountH1Headings:
 			typeof onlyCountH1Headings === 'boolean' ? onlyCountH1Headings : DEFAULT_LINT_OPTIONS.onlyCountH1Headings,
 		allowIdInHeading: typeof allowIdInHeading === 'boolean' ? allowIdInHeading : DEFAULT_LINT_OPTIONS.allowIdInHeading,

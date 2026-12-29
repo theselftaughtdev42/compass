@@ -87,7 +87,7 @@ export function previousLinkTargets(value: unknown): string[] {
  * Whether a `previous` value holds an unquoted `[[...]]`: YAML parses it as a
  * list inside a list, which Obsidian doesn't read as a link.
  */
-export function hasUnquotedLink(value: unknown): boolean {
+function hasUnquotedLink(value: unknown): boolean {
 	return Array.isArray(value) && value.some((item) => Array.isArray(item));
 }
 

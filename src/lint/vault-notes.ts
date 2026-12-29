@@ -15,10 +15,7 @@ export async function collectMainNotes(app: App, folders: NoteFolders): Promise<
 	const folder = folderOf(app, folders.mainNotesFolder);
 	if (folder === undefined) return [];
 	if (!folder) return null;
-	const files: TFile[] = [];
-	Vault.recurseChildren(folder, (file) => {
-		if (file instanceof TFile && isLinted(file.path, folders)) files.push(file);
-	});
+	const files = filesIn(folder, (path) => isLinted(path, folders));
 
 	// Right after startup some notes may not be indexed yet; linting them would
 	// report a missing previous link that is really there.
@@ -44,11 +41,7 @@ export function mainNoteIds(app: App, folders: NoteFolders): Set<string> {
 export function sleepingNoteFiles(app: App, folders: NoteFolders): TFile[] {
 	const folder = folderOf(app, folders.sleepingFolder);
 	if (!folder) return [];
-	const files: TFile[] = [];
-	Vault.recurseChildren(folder, (file) => {
-		if (file instanceof TFile && noteKind(file.path, folders) === 'sleeping') files.push(file);
-	});
-	return files;
+	return filesIn(folder, (path) => noteKind(path, folders) === 'sleeping');
 }
 
 /**
@@ -101,6 +94,15 @@ export function missingFolderMessage(mainNotesFolder: string): string {
 function folderOf(app: App, path: string): TFolder | null | undefined {
 	if (!isFolderSet(path)) return undefined;
 	return path === VAULT_ROOT ? app.vault.getRoot() : app.vault.getFolderByPath(path);
+}
+
+/** Every file in `folder`, at any depth, whose path is `wanted`. */
+function filesIn(folder: TFolder, wanted: (path: string) => boolean): TFile[] {
+	const files: TFile[] = [];
+	Vault.recurseChildren(folder, (file) => {
+		if (file instanceof TFile && wanted(file.path)) files.push(file);
+	});
+	return files;
 }
 
 function toInput(app: App, file: TFile, inSubfolder: boolean): CompassNoteInput {

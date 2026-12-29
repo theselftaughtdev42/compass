@@ -2,7 +2,7 @@
 import { countedHeading, headingMatchesTitle, LintOptions, newNoteHeading, NoteHeading, titleFromBasename } from 'dotted-folgezettel';
 
 /** A note's first heading, and where it is in the note's text. */
-export interface PlacedHeading extends NoteHeading {
+interface PlacedHeading extends NoteHeading {
 	start: number;
 	end: number;
 }

@@ -3,6 +3,7 @@ import type CompassPlugin from '../main';
 import { newNoteBasename, NewNotePlan, planBranch, planNewChain, planNextNote } from 'dotted-folgezettel';
 import { mainNoteIds, mainNotesFolderProblem } from '../lint/vault-notes';
 import { MENU_SECTION } from '../utils/constants';
+import { errorMessage } from '../utils/error-message';
 import { isFolderSet, noteKind, pathInFolder, VAULT_ROOT } from '../utils/folder-path';
 import { newNoteContent } from './new-note-content';
 import { TitleModal } from './title-modal';
@@ -126,7 +127,7 @@ async function createNote(plugin: CompassPlugin, plan: NewNotePlan & { ok: true 
 			newNoteContent(plan.previous, heading),
 		);
 	} catch (error) {
-		new Notice(`Couldn't create the note: ${error instanceof Error ? error.message : String(error)}`);
+		new Notice(`Couldn't create the note: ${errorMessage(error)}`);
 		return;
 	}
 	const leaf = app.workspace.getLeaf(false);

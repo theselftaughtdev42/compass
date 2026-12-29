@@ -10,7 +10,7 @@ import { LintScope } from './report';
 export type LintTabId = LintScope['kind'];
 
 /** The lint store's state the panel reads. */
-export interface PanelStoreState {
+interface PanelStoreState {
 	run: LintRun | null;
 	/** Whether a main notes folder is set. */
 	folderIsSet: boolean;

@@ -8,9 +8,6 @@ import { LINT_ISSUE_NAMES, LINT_RULE_SUMMARIES, LintIssue, LintIssueKind, LintRu
 import { CompassNoteInput } from '../compass-rules/lint';
 import { basenameOf, NoteRef } from '../utils/folder-path';
 
-/** A fix the panel can offer for a lint issue. None exist yet (#6). */
-export type LintAction = never;
-
 export interface ReportIssue {
 	kind: LintIssueKind;
 	/** Glossary name, e.g. `Orphan`. */
@@ -19,7 +16,6 @@ export interface ReportIssue {
 	detailParts: DetailPart[];
 	rule: LintRuleId;
 	ruleSummary: string;
-	actions: LintAction[];
 }
 
 export type DetailPart = string | NoteRef;
@@ -60,7 +56,7 @@ export interface LintReport {
 }
 
 /** Issues on notes without a valid ID can cause orphans, skipped branches and mismatches after them. */
-export const ID_FIRST_HINT = 'Fix these first: they may be the cause of other issues listed below';
+const ID_FIRST_HINT = 'Fix these first: they may be the cause of other issues listed below';
 
 const RULE_ORDER = Object.keys(LINT_RULE_SUMMARIES) as LintRuleId[];
 
@@ -150,7 +146,6 @@ function reportIssue(issue: LintIssue, nameOf: (path: string) => string): Report
 		detailParts: detailOf(issue, nameOf),
 		rule: issue.rule,
 		ruleSummary: LINT_RULE_SUMMARIES[issue.rule],
-		actions: [],
 	};
 }
 

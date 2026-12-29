@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
+import { closeMenu, expandFolders, rightClickNote } from './support/file-explorer';
 import type { Obsidian } from './support/fixtures';
 import type { ObsidianWindow } from './support/obsidian';
+import { activePath, openAndFocus, toggleSimilarNotes } from './support/steps';
 
 const LAUNCH = {
 	vault: 'basic',
@@ -25,19 +27,12 @@ const similar = (page: Page) => page.locator('.compass-similar-note');
 const newChain = (page: Page) => page.locator('.compass-similar-new-chain');
 const sleepButton = (page: Page) => panel(page).getByRole('button', { name: 'Put to sleep' });
 const menuItem = (page: Page) => page.locator('.menu .menu-item', { hasText: 'Find similar notes' });
-const activePath = (page: Page) =>
-	page.evaluate(() => (window as unknown as ObsidianWindow).app?.workspace.getActiveFile()?.path);
 
 /** Obsidian's own vault, for changes a user can't make quickly. Don't return a file from it: Playwright would copy all it links to. */
 const vaultOf = (page: Page) => page.evaluateHandle(() => (window as unknown as { app: { vault: TestVault } }).app.vault);
 
-async function open(obsidian: Obsidian, note: string): Promise<void> {
-	await obsidian.openNote(note);
-	await expect.poll(() => activePath(obsidian.page)).toBe(note);
-}
-
 async function ask(obsidian: Obsidian, note = 'Inbox/Idea.md'): Promise<void> {
-	await open(obsidian, note);
+	await openAndFocus(obsidian, note);
 	await obsidian.runCommand('Compass: Find similar notes');
 	await expect(obsidian.page.getByRole('tab', { name: 'Similar notes' })).toHaveAttribute('aria-selected', 'true');
 }
@@ -46,17 +41,8 @@ async function ask(obsidian: Obsidian, note = 'Inbox/Idea.md'): Promise<void> {
 const showTab = (page: Page) => page.getByRole('tab', { name: 'Similar notes' }).press('Enter');
 
 async function rightClick(page: Page, note: string): Promise<void> {
-	const collapsed = page.locator('.nav-folder.is-collapsed > .nav-folder-title');
-	while (await collapsed.count()) await collapsed.first().click();
-	await page.locator(`.nav-file-title[data-path="${note}"]`).click({ button: 'right' });
-	await expect(page.locator('.menu')).toBeVisible();
-}
-
-/** Turns **Find similar notes** on or off in Settings. */
-async function toggle(obsidian: Obsidian): Promise<void> {
-	const settings = await obsidian.openSettings('Compass');
-	await settings.setting('Find similar notes').locator('.checkbox-container').click();
-	await settings.close();
+	await expandFolders(page);
+	await rightClickNote(page, note);
 }
 
 test.describe('with clean main notes', () => {
@@ -64,7 +50,7 @@ test.describe('with clean main notes', () => {
 
 	test('lists similar notes by command, with their places, keeps them, and puts the note to sleep', async ({ obsidian, voyage }) => {
 		const { page, vaultPath } = obsidian;
-		await open(obsidian, 'Inbox/Idea.md');
+		await openAndFocus(obsidian, 'Inbox/Idea.md');
 		await expect.poll(() => voyage.texts().length).toBe(5);
 		expect(voyage.texts().join()).not.toContain(IDEA);
 
@@ -108,10 +94,7 @@ test.describe('with clean main notes', () => {
 		await rightClick(page, 'main/1a.md');
 		await expect(page.locator('.menu .menu-item', { hasText: 'New branch' })).toBeVisible();
 		await expect(menuItem(page)).toHaveCount(0);
-		await expect(async () => {
-			await page.keyboard.press('Escape');
-			await expect(page.locator('.menu')).toBeHidden({ timeout: 1000 });
-		}).toPass();
+		await closeMenu(page);
 
 		await expect.poll(() => voyage.texts().length).toBe(5);
 		await rightClick(page, 'Sleeping/Old.md');
@@ -122,7 +105,7 @@ test.describe('with clean main notes', () => {
 		await expect(newChain(page)).toBeVisible();
 		expect(voyage.texts()).toHaveLength(5);
 
-		await open(obsidian, 'main/1a.md');
+		await openAndFocus(obsidian, 'main/1a.md');
 		await obsidian.runCommand('Compass: Find similar notes');
 		await expect(page.locator('.notice', { hasText: '"1a" is already a main note' })).toBeVisible();
 		await obsidian.screenshot('2-main-note-refused');
@@ -143,7 +126,7 @@ test.describe('with clean main notes', () => {
 	test('waits for a pending lint, sends what was just typed, and says a note is out of date', async ({ obsidian, voyage }) => {
 		const { page } = obsidian;
 		await expect.poll(() => voyage.texts().length).toBe(5);
-		await open(obsidian, 'Inbox/Idea.md');
+		await openAndFocus(obsidian, 'Inbox/Idea.md');
 		await page.locator('.workspace-leaf.mod-active .cm-content').click();
 		await page.keyboard.press('ControlOrMeta+End');
 		await page.keyboard.insertText(' Just typed.');
@@ -191,8 +174,8 @@ test.describe('with clean main notes', () => {
 	test('says how preparing the notes is going, without results, and has no command when off', async ({ obsidian, voyage }) => {
 		const { page } = obsidian;
 		await expect.poll(() => voyage.texts().length).toBe(5);
-		await toggle(obsidian);
-		await open(obsidian, 'Inbox/Idea.md');
+		await toggleSimilarNotes(obsidian);
+		await openAndFocus(obsidian, 'Inbox/Idea.md');
 		await page.keyboard.press('ControlOrMeta+p');
 		await page.locator('.prompt-input').fill('Compass: Find similar notes');
 		await expect(page.locator('.suggestion-item', { hasText: 'Find similar notes' })).toHaveCount(0);
@@ -206,7 +189,7 @@ test.describe('with clean main notes', () => {
 			if (folder) await vault.delete(folder, true);
 		});
 		voyage.hold();
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await ask(obsidian);
 		await expect(panel(page)).toHaveText('Preparing your notes: 0 of 5');
 		await obsidian.screenshot('preparing');
@@ -302,7 +285,7 @@ for (const [mainNotesFolder, message] of [
 		test.use({ launch: { ...LAUNCH, settings: { ...LAUNCH.settings, mainNotesFolder }, files: { 'Inbox/Idea.md': IDEA } } });
 
 		test('the command says what to fix', async ({ obsidian, voyage }) => {
-			await open(obsidian, 'Inbox/Idea.md');
+			await openAndFocus(obsidian, 'Inbox/Idea.md');
 			await obsidian.runCommand('Compass: Find similar notes');
 			await expect(obsidian.page.locator('.notice', { hasText: message })).toBeVisible();
 			expect(voyage.requests).toEqual([]);

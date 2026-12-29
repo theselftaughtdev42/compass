@@ -45,8 +45,6 @@ export default class CompassPlugin extends Plugin {
 		followFolderRenames(this);
 	}
 
-	onunload() {}
-
 	/** Before the lint store, as registering the Compass panel can draw one straight away, which needs both of these. */
 	private createSimilarNotes(): void {
 		const { secretStorage } = this.app;
