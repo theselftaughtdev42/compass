@@ -32,6 +32,8 @@ export interface LaunchOptions {
 	secrets?: Record<string, string>;
 	/** Runs in the vault window before plugins load, for example to start recording what Compass shows. */
 	beforePlugins?: (page: Page) => Promise<void>;
+	/** Lets the test move the vault window's clock forward with `passTime`. Until it does, time passes as usual. */
+	controlClock?: boolean;
 }
 
 export interface ObsidianApp {
@@ -124,6 +126,8 @@ export async function launchObsidian(options: LaunchOptions, args: string[], cap
 		const trust = page.getByRole('button', { name: 'Trust author and enable plugins' });
 		await trust.waitFor({ timeout: remaining() });
 		await seedSecrets(page, options.secrets ?? {});
+		// Before plugins load, so that every timer they set is on this clock.
+		if (options.controlClock) await page.clock.install();
 		await options.beforePlugins?.(page);
 		await trust.click({ timeout: remaining() });
 		await waitForPlugin(page, remaining());
