@@ -396,7 +396,7 @@ test.describe('with a lint issue', () => {
 test.describe('when Voyage rejects the key', () => {
 	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED } } });
 
-	test('stops and says why, without the key', async ({ obsidian, voyage }) => {
+	test('stops at once, tells the user once and starts again with Try again, without showing the key', async ({ obsidian, voyage }) => {
 		const { page, vaultPath } = obsidian;
 		voyage.status = 401;
 		// The first try, as Obsidian starts, may have been answered already: start again without what it saved.
@@ -406,7 +406,14 @@ test.describe('when Voyage rejects the key', () => {
 			const folder = vault.getFolderByPath('compass-embeddings');
 			if (folder) await vault.delete(folder, true);
 		});
+		voyage.requests.length = 0;
+		const notice = page.locator('.notice', { hasText: 'Similar notes: Preparing your notes has stopped. Voyage rejected your key.' });
+		// Answered only once Settings is closed, as a notice shows in the window in use.
+		voyage.hold();
 		await toggle(obsidian);
+		await expect.poll(() => voyage.requests.length).toBe(1);
+		voyage.release();
+		await expect(notice).toHaveCount(1);
 		await openTab(obsidian);
 		await expect(panel(page)).toHaveText(
 			'Preparing your notes has stopped. Voyage rejected your key. Check it in Settings → Compass.Try again',
@@ -414,12 +421,68 @@ test.describe('when Voyage rejects the key', () => {
 		await expect(page.locator('body')).not.toContainText(KEY);
 		await obsidian.screenshot('rejected-key');
 		expect(existsSync(indexFolder(vaultPath))).toBe(false);
+		await wait(page);
+		expect(voyage.requests).toHaveLength(1);
+		// Rejected again, which the user, looking at the tab, needn't be told.
+		await panel(page).getByText('Try again').press('Enter');
+		await expect.poll(() => voyage.requests.length).toBe(2);
+		await wait(page);
+		await expect(panel(page)).toContainText('Preparing your notes has stopped.');
+		expect(await notice.count()).toBeLessThanOrEqual(1);
 
 		voyage.status = 200;
-		await toggle(obsidian);
-		await toggle(obsidian);
-		await openTab(obsidian);
+		await panel(page).getByText('Try again').press('Enter');
 		await expect(panel(page)).toContainText('Ready: 3 notes');
+	});
+});
+
+test.describe('when Voyage fails for a while', () => {
+	test.use({ launch: { ...LAUNCH, controlClock: true, files: { 'main/1b.md': FIXED, 'Sleeping/New.md': 'As it was.' } } });
+
+	test('tries again by itself, quietly', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 4 notes');
+		voyage.requests.length = 0;
+		voyage.status = 500;
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'New.md'), 'As it is now.');
+		await expect(panel(page)).toContainText('1 changed note is to be updated soon.');
+		await obsidian.passTime(30);
+		await expect(panel(page)).toHaveText(
+			"Preparing your notes: 3 of 4. Voyage isn't answering as expected, so Compass will try again soon.",
+		);
+		expect(voyage.requests).toHaveLength(1);
+		await obsidian.screenshot('trying-again');
+		await expect(page.locator('.notice', { hasText: 'has stopped' })).toHaveCount(0);
+		voyage.status = 200;
+		await obsidian.passTime(10);
+		await expect(panel(page)).toContainText('Ready: 4 notes prepared. Run');
+		expect(voyage.requests).toHaveLength(2);
+	});
+});
+
+test.describe('when Voyage refuses a note', () => {
+	test.use({ launch: { ...LAUNCH, controlClock: true, files: { 'main/1b.md': FIXED, 'Sleeping/Odd.md': 'Odd.', 'Sleeping/Fine.md': 'Fine.' } } });
+
+	test('names it, carries on with the rest, and sends it again when asked to', async ({ obsidian, voyage }) => {
+		const { page, vaultPath } = obsidian;
+		await openTab(obsidian);
+		await expect(panel(page)).toContainText('Ready: 5 notes');
+		voyage.refuse = 'Refuse me';
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'Odd.md'), 'Refuse me.');
+		writeFileSync(path.join(vaultPath, 'Sleeping', 'Fine.md'), 'Fine again.');
+		await expect(panel(page)).toContainText('2 changed notes are to be updated soon.');
+		await obsidian.passTime(30);
+		await expect(panel(page)).toContainText('Ready: 4 notes prepared. Run');
+		await expect(panel(page)).toContainText('Voyage refused these notes.');
+		await expect(page.locator('.compass-similar-skipped-note')).toHaveText(['Odd']);
+		expect(voyage.texts()).toContain('Fine\n\nFine again.');
+		await obsidian.screenshot('refused-note');
+
+		voyage.refuse = null;
+		await panel(page).getByText('Try these notes again').press('Enter');
+		await expect(panel(page)).toContainText('Ready: 5 notes prepared. Run');
+		await expect(page.locator('.compass-similar-skipped')).toHaveCount(0);
 	});
 });
 

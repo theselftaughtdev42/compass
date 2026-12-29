@@ -3,7 +3,7 @@ import { idsOf, NewNotePlan, planNewChain } from 'dotted-folgezettel';
 import { placeBeside, PlaceBeside } from '../establish/place';
 import type { LintState } from '../lint/lint-store';
 import { basenameOf, NoteKind, NoteRef } from '../utils/folder-path';
-import { NoteIndex, NoteIndexState, RankedNote, SearchFailure, waitingOnLint } from './note-index';
+import { NoteIndex, NoteIndexState, RankedNote, SearchFailure, SkippedNote, waitingOnLint } from './note-index';
 
 /**
  * The least cosine similarity a similar note has, and the least a strong one has. Both come from a trial on real
@@ -37,7 +37,7 @@ export interface SimilarNotesDeps {
 	settings(): SimilarNotesSettings;
 	/** Whether this device's secret storage holds a secret called `name`. */
 	hasSecret(name: string): boolean;
-	index(): Pick<NoteIndex, 'state' | 'outOfDate' | 'findSimilar' | 'tryAgain'>;
+	index(): Pick<NoteIndex, 'state' | 'skipped' | 'outOfDate' | 'findSimilar' | 'tryAgain' | 'trySkippedAgain'>;
 	/** Changes whenever the folders that decide which notes there are do. */
 	folders(): string;
 	/** The user's Voyage key while the feature is on, else null. */
@@ -182,6 +182,16 @@ export class SimilarNotes {
 	tryAgain(): void {
 		if (this.asked) this.ask(this.asked.path);
 		else this.deps.index().tryAgain();
+	}
+
+	/** The notes that couldn't be prepared though the rest carry on, and why. */
+	get skipped(): (NoteRef & Pick<SkippedNote, 'reason'>)[] {
+		return this.deps.index().skipped.map(({ path, reason }) => ({ ...named(path), reason }));
+	}
+
+	/** Has the notes in {@link skipped} prepared after all. */
+	trySkippedAgain(): void {
+		this.deps.index().trySkippedAgain();
 	}
 
 	/** Puts the note asked about to sleep. */

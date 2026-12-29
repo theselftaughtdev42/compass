@@ -22,7 +22,7 @@ export const REQUEST_TIMEOUT_MS = 120_000;
 
 const VOYAGE_URL = 'https://api.voyageai.com/v1/embeddings';
 
-/** Why texts couldn't be embedded. Never holds what Voyage or the network said, which could repeat the key. */
+/** Why texts couldn't be embedded. `offline` is when Voyage couldn't be reached, not when it took too long. Never holds what Voyage or the network said, which could repeat the key. */
 export type EmbeddingFailure = 'rejected-key' | 'no-credit' | 'too-many-requests' | 'offline' | 'text-refused' | 'other';
 
 export type EmbeddingResult =
@@ -42,7 +42,7 @@ export interface HttpRequest {
 	body: string;
 }
 
-/** Sends a request and resolves with the answer, whatever its status. Rejects if there is none. */
+/** Sends a request and resolves with the answer, whatever its status. Rejects if Voyage can't be reached. */
 export type SendRequest = (request: HttpRequest) => Promise<{ status: number; text: string }>;
 
 export class VoyageEmbeddingService implements EmbeddingService {
@@ -60,9 +60,9 @@ export class VoyageEmbeddingService implements EmbeddingService {
 				body: JSON.stringify({ input: texts, model: EMBEDDING_MODEL, truncation: true }),
 			});
 		} catch {
-			response = null;
+			return { ok: false, reason: 'offline' };
 		}
-		if (!response) return { ok: false, reason: 'offline' };
+		if (!response) return { ok: false, reason: 'other' };
 		if (response.status !== 200) return { ok: false, reason: failureOf(response.status) };
 		const embeddings = parseEmbeddings(response.text, texts.length);
 		return embeddings ? { ok: true, embeddings } : { ok: false, reason: 'other' };

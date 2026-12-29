@@ -4,11 +4,10 @@ import {
 	EMBEDDING_MODEL,
 	EmbeddingFailure,
 	EmbeddingService,
-	MAX_BYTES_PER_REQUEST,
-	MAX_TEXTS_PER_REQUEST,
 } from './embedding-service';
 import { decodeEmbedding, encodeEmbedding, IndexEntry, IndexFiles } from './index-files';
 import { fingerprint, noteText } from './note-text';
+import { Pacing, SAFE_BYTES } from './pacing';
 
 /** Why processing stopped: Voyage's failure, or the index files couldn't be read or saved. */
 export type StopReason = EmbeddingFailure | 'index-files';
@@ -19,14 +18,17 @@ export type StopReason = EmbeddingFailure | 'index-files';
  * - `waiting`: a lint is pending;
  * - `lint-issues`: it does nothing until they are fixed;
  * - `no-usable-folder`: the main notes folder isn't set or is missing;
+ * - `offline`: it goes on by itself once Voyage can be reached;
  * - `starting`: finding out which notes need processing;
- * - `preparing`: `done` of `total` notes are in the index, not counting those still being edited or synced;
+ * - `preparing`: `done` of `total` notes are in the index, not counting those still being edited or synced, nor
+ *   {@link NoteIndex.skipped}. `delay` says why it takes longer: requests are failing and tried again, or are kept
+ *   apart as Voyage had too many;
  * - `ready`: every one of `total` notes is, and `waiting` more are to be processed once editing or sync has settled;
- * - `stopped`: something failed.
+ * - `stopped`: something failed, and only the user can have it go on.
  */
 export type NoteIndexState =
-	| { kind: 'off' | 'waiting' | 'lint-issues' | 'no-usable-folder' | 'starting' }
-	| { kind: 'preparing'; done: number; total: number }
+	| { kind: 'off' | 'waiting' | 'lint-issues' | 'no-usable-folder' | 'offline' | 'starting' }
+	| { kind: 'preparing'; done: number; total: number; delay?: 'failing' | 'slowed' }
 	| { kind: 'ready'; total: number; waiting: number }
 	| { kind: 'stopped'; reason: StopReason };
 
@@ -51,11 +53,17 @@ export interface RankedNote {
 	similarity: number;
 }
 
+/** A note left out of processing until its text changes: Voyage refused it, or it may be too long for the user's account. */
+export interface SkippedNote {
+	path: string;
+	reason: 'text-refused' | 'too-long';
+}
+
 /**
- * Why no similar notes could be found: what stopped processing or the request, the note couldn't be read, or
- * processing was held up meanwhile, so it is worth asking again once {@link NoteIndex.state} is `ready`.
+ * Why no similar notes could be found: what stopped processing or the request, the note may be too long for what
+ * Voyage lets the user's account send a minute, it couldn't be read, or processing was held up meanwhile, so it is worth asking again once {@link NoteIndex.state} is `ready`.
  */
-export type SearchFailure = StopReason | 'unreadable' | 'interrupted';
+export type SearchFailure = StopReason | 'too-long' | 'unreadable' | 'interrupted';
 
 export type SearchResult = { ok: true; notes: RankedNote[] } | { ok: false; reason: SearchFailure };
 
@@ -104,6 +112,8 @@ export interface NoteIndexDeps {
 	/** Whether there is a file at `path`, whatever kind of note it is. */
 	exists(path: string): boolean;
 	embeddings: EmbeddingService;
+	/** Tells the user that processing has stopped. Called once, until it has worked again or the key changes. */
+	onStopped(reason: StopReason): void;
 	files: Pick<IndexFiles, 'load' | 'entries' | 'save' | 'isUntidy' | 'tidy'>;
 }
 
@@ -111,6 +121,8 @@ export interface NoteIndexDeps {
 interface PreparedNote {
 	note: NoteToIndex;
 	text: string;
+	/** In UTF-8 bytes. */
+	size: number;
 	fingerprint: string;
 }
 
@@ -173,6 +185,15 @@ class Entries {
 export class NoteIndex {
 	private key: string | null = null;
 	private stopReason: StopReason | null = null;
+	/** The reason the user was last told of. */
+	private toldReason: StopReason | null = null;
+	private pacing = new Pacing();
+	/** Whether the latest pass left notes that are to be sent later, when {@link pacing} allows. */
+	private held = false;
+	/** Texts not to send again, by the note's path. */
+	private readonly refused = new Map<string, { fingerprint: string; reason: SkippedNote['reason'] }>();
+	/** The fingerprints of texts Voyage had too many requests for, though sent alone, that may be too long to ever fit. */
+	private readonly maybeTooLong = new Set<string>();
 	private scope: string | null = null;
 	/** Every entry, or null until the index files are loaded. */
 	private entries: Entries | null = null;
@@ -215,12 +236,12 @@ export class NoteIndex {
 	private running = false;
 	private disposed = false;
 	/** Fingerprints already worked out, so an unchanged note is read once. By path, with what they depend on. */
-	private readonly known = new Map<string, { basis: string; fingerprint: string }>();
+	private readonly known = new Map<string, { basis: string; fingerprint: string; size: number }>();
 	/** The embedding of the latest text sent only because someone asked about its note. Never saved. */
 	private askedText: { fingerprint: string; embedding: string } | null = null;
 	private readonly listeners = new Set<() => void>();
-	/** The state {@link listeners} were last told of. */
-	private told = JSON.stringify(this.state);
+	/** The {@link summary} {@link listeners} were last told of. */
+	private told = this.summary();
 
 	constructor(private readonly deps: NoteIndexDeps) {}
 
@@ -229,26 +250,38 @@ export class NoteIndex {
 		if (this.stopReason) return { kind: 'stopped', reason: this.stopReason };
 		const onLint = waitingOnLint(this.deps.lintState());
 		if (onLint) return onLint;
+		if (this.pacing.offline) return { kind: 'offline' };
 		if (!this.found) return { kind: 'starting' };
 		let done = 0;
 		let due = 0;
 		let waiting = 0;
 		for (const [path, print] of this.found) {
-			if (print === '') continue;
+			if (print === '' || this.isSkipped(path, print)) continue;
 			if (this.isDone(path, print)) done++;
 			else if (this.isSettling(path)) waiting++;
 			else due++;
 		}
 		if (this.prepared && due === 0) return { kind: 'ready', total: done, waiting };
-		return { kind: 'preparing', done, total: done + due };
+		const progress = { kind: 'preparing', done, total: done + due } as const;
+		if (this.pacing.failing) return { ...progress, delay: 'failing' };
+		return this.pacing.slowed ? { ...progress, delay: 'slowed' } : progress;
 	}
 
-	/** How many main notes and sleeping notes have text that isn't in the index yet. */
+	/** The notes left out of processing until their text changes, or {@link trySkippedAgain}. */
+	get skipped(): SkippedNote[] {
+		return [...this.refused].flatMap(([path, { reason }]) =>
+			this.isSkipped(path, this.found?.get(path) ?? null) ? [{ path, reason }] : [],
+		);
+	}
+
+	/** How many main notes and sleeping notes have text that isn't in the index yet, but will be. */
 	get outOfDate(): number {
-		return [...(this.found ?? [])].filter(([path, print]) => print !== '' && !this.isDone(path, print)).length;
+		return [...(this.found ?? [])].filter(
+			([path, print]) => print !== '' && !this.isDone(path, print) && !this.isSkipped(path, print),
+		).length;
 	}
 
-	/** Calls `listener` whenever {@link state} changes. Returns a function that stops it. */
+	/** Calls `listener` whenever {@link state} or {@link skipped} changes. Returns a function that stops it. */
 	onStateChange(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);
@@ -271,6 +304,10 @@ export class NoteIndex {
 		if (keyChanged) {
 			// The user may have fixed what stopped it.
 			this.stopReason = null;
+			this.toldReason = null;
+			this.pacing = new Pacing();
+			this.refused.clear();
+			this.maybeTooLong.clear();
 			if (key === null) {
 				// Turned on again, look at everything afresh: files may have been deleted while it was off.
 				this.entries = null;
@@ -361,12 +398,28 @@ export class NoteIndex {
 		return { ok: true, notes: ranked.sort((a, b) => b.similarity - a.similarity) };
 	}
 
-	/** Goes on processing after something stopped it. */
+	/** Goes on processing after something stopped it, or without waiting any longer to try again after a failure. */
 	tryAgain(): void {
-		if (this.stopReason === null) return;
-		this.stopReason = null;
+		if (this.stopReason !== null) {
+			this.stopReason = null;
+			this.pacing.restart();
+		} else if (this.held) this.pacing.hurry();
+		else return;
 		this.needsPass = true;
 		this.start();
+	}
+
+	/** Processes the notes in {@link skipped} after all. */
+	trySkippedAgain(): void {
+		this.refused.clear();
+		this.maybeTooLong.clear();
+		this.needsPass = true;
+		this.start();
+	}
+
+	/** Takes note that the device is back online. */
+	backOnline(): void {
+		if (this.pacing.offline) this.tryAgain();
 	}
 
 	/** Stops sending and telling listeners, saving what there is so far. */
@@ -408,6 +461,8 @@ export class NoteIndex {
 		const print = fingerprint(text);
 		const known = this.embeddingOf(print);
 		if (known !== undefined) return { ok: true, embedding: known };
+		const refused = this.refused.get(path);
+		if (refused?.fingerprint === print) return { ok: false, reason: refused.reason };
 		const heldUp = this.whyNotReady();
 		if (heldUp) return heldUp;
 		const { key } = this;
@@ -415,7 +470,11 @@ export class NoteIndex {
 		const result = await this.deps.embeddings.embed([text], key);
 		// Turned off, or given another key, since: what the old one says no longer counts.
 		if (this.disposed || key !== this.key) return { ok: false, reason: 'interrupted' };
-		if (!result.ok) return result;
+		if (!result.ok) {
+			const mayBeTooLong = result.reason === 'too-many-requests' && byteLength(text) > SAFE_BYTES;
+			return mayBeTooLong ? { ok: false, reason: 'too-long' } : result;
+		}
+		this.succeeded();
 		const embedding = encodeEmbedding(result.embeddings[0] ?? []);
 		this.askedText = { fingerprint: print, embedding };
 		return { ok: true, embedding };
@@ -460,7 +519,7 @@ export class NoteIndex {
 			}
 		} catch {
 			// Only loading can fail: the embedding service returns its failures, and an unreadable note is null.
-			this.stopReason = 'index-files';
+			this.stop('index-files');
 			this.needsPass = true;
 			this.entries = null;
 		} finally {
@@ -473,10 +532,28 @@ export class NoteIndex {
 		this.tell();
 	}
 
-	/** Finds the notes not in the index, then embeds them a request at a time. False if it gave up when interrupted. */
+	/** Stops processing until the user does something, telling them unless they know already. */
+	private stop(reason: StopReason): void {
+		this.stopReason = reason;
+		if (this.disposed || this.key === null || reason === this.toldReason) return;
+		this.toldReason = reason;
+		this.deps.onStopped(reason);
+	}
+
+	/** Takes note that Voyage has embedded something. */
+	private succeeded(): void {
+		this.pacing.succeeded();
+		this.toldReason = null;
+	}
+
+	/**
+	 * Finds the notes not in the index, then embeds them a request at a time, for as long as it needn't wait before the
+	 * next. False if it gave up when interrupted or a request failed.
+	 */
 	private async pass(): Promise<boolean> {
 		const { interruptions } = this;
 		this.asked = false;
+		this.held = false;
 		// Someone asking starts a new pass, which takes their note first.
 		const interrupted = () => interruptions !== this.interruptions || this.asked || !this.mayProcess();
 
@@ -499,10 +576,20 @@ export class NoteIndex {
 
 		const due = notes.filter(({ path }) => {
 			const print = found.get(path);
-			return print && !this.isDone(path, print) && !this.isSettling(path);
+			return print && !this.isDone(path, print) && !this.isSettling(path) && !this.isSkipped(path, print);
 		});
-		const queue = [...due.filter(({ path }) => this.asks.has(path)), ...due.filter(({ path }) => !this.asks.has(path))];
+		// Notes that may be too long for the user's account go last, so that they don't hold up the rest.
+		const rank = ({ path }: NoteToIndex) => {
+			if (this.asks.has(path)) return 0;
+			return this.pacing.slowed && (this.known.get(path)?.size ?? 0) > SAFE_BYTES ? 2 : 1;
+		};
+		const queue = due.sort((a, b) => rank(a) - rank(b));
 		for (;;) {
+			if (queue.length > 0 && Date.now() < this.pacing.sendAt) {
+				// A later pass sends the rest, and answers those who ask for one of them.
+				this.held = true;
+				return true;
+			}
 			const batch = await this.nextBatch(queue);
 			if (interrupted()) return false;
 			if (this.filesChanged) {
@@ -513,11 +600,11 @@ export class NoteIndex {
 				continue;
 			}
 			if (batch.length === 0) break;
-			await this.embed(batch);
-			if (interrupted()) return false;
+			if (!(await this.embed(batch)) || interrupted()) return false;
 			this.tell();
 			this.answerAsks();
 		}
+		this.pacing.finished();
 		if (!this.prepared) {
 			await this.save();
 			if (interrupted()) return false;
@@ -545,6 +632,10 @@ export class NoteIndex {
 			if (print && !this.isAwaited(note.path)) this.adopt(note.path, print);
 		}
 		for (const path of this.known.keys()) if (!found.has(path)) this.known.delete(path);
+		for (const [path, { fingerprint }] of this.refused) {
+			const print = found.get(path);
+			if (print !== null && print !== fingerprint) this.refused.delete(path);
+		}
 		return found;
 	}
 
@@ -587,14 +678,14 @@ export class NoteIndex {
 	private async nextBatch(queue: NoteToIndex[]): Promise<PreparedNote[]> {
 		const batch: PreparedNote[] = [];
 		let bytes = 0;
-		while (batch.length < MAX_TEXTS_PER_REQUEST) {
+		while (batch.length < this.pacing.maxTexts) {
 			const note = queue[0];
 			if (!note) break;
 			const content = this.isSettling(note.path) ? undefined : await this.deps.read(note.path);
 			const text = typeof content === 'string' ? noteText(note.title, content) : '';
-			const size = new TextEncoder().encode(text).length;
+			const size = byteLength(text);
 			// Left in the queue, to be read again for the next request.
-			if (batch.length > 0 && bytes + size > MAX_BYTES_PER_REQUEST) break;
+			if (batch.length > 0 && bytes + size > this.pacing.maxBytes) break;
 			queue.shift();
 			// Being edited again: a later pass processes it.
 			if (content === undefined) continue;
@@ -605,28 +696,60 @@ export class NoteIndex {
 			}
 			const print = text === '' ? '' : fingerprint(text);
 			this.found?.set(note.path, print);
-			if (print === '' || this.adopt(note.path, print)) continue;
-			batch.push({ note, text, fingerprint: print });
+			if (print === '' || this.adopt(note.path, print) || this.isSkipped(note.path, print)) continue;
+			batch.push({ note, text, size, fingerprint: print });
 			bytes += size;
 		}
 		return batch;
 	}
 
-	/** Embeds `batch`, or stops processing. What has been sent is kept even if interrupted meanwhile. */
-	private async embed(batch: PreparedNote[]): Promise<void> {
+	/** Embeds `batch`, and returns whether that worked. What has been sent is kept even if interrupted meanwhile. */
+	private async embed(batch: PreparedNote[]): Promise<boolean> {
 		const { key } = this;
-		if (key === null) return;
+		if (key === null) return false;
 		const result = await this.deps.embeddings.embed(
 			batch.map(({ text }) => text),
 			key,
 		);
-		if (this.disposed) return;
+		if (this.disposed) return false;
 		if (!result.ok) {
 			// With another key, or none, this failure no longer says anything.
-			if (key === this.key) this.stopReason = result.reason;
-			return;
+			if (key === this.key && this.mustStop(result.reason, batch)) this.stop(result.reason);
+			return false;
 		}
+		if (key === this.key) this.succeeded();
 		batch.forEach(({ note, fingerprint }, i) => this.add(note.path, fingerprint, encodeEmbedding(result.embeddings[i] ?? [])));
+		return true;
+	}
+
+	/** Whether processing must stop after `batch` failed. If not, says when to try again, or skips the note at fault. */
+	private mustStop(reason: EmbeddingFailure, batch: PreparedNote[]): boolean {
+		const { pacing } = this;
+		const alone = batch.length === 1 ? batch[0] : undefined;
+		switch (reason) {
+			case 'rejected-key':
+			case 'no-credit':
+				return true;
+			case 'offline':
+				pacing.wentOffline();
+				return false;
+			case 'too-many-requests': {
+				if (!alone || alone.size <= SAFE_BYTES) return pacing.hadTooMany(false);
+				// The first time can be because of earlier requests. The next comes after a minute without any.
+				if (this.maybeTooLong.has(alone.fingerprint)) this.skip(alone, 'too-long');
+				else this.maybeTooLong.add(alone.fingerprint);
+				return pacing.hadTooMany(true);
+			}
+			case 'text-refused':
+				if (alone) this.skip(alone, reason);
+				return pacing.wasRefused(batch.length);
+			case 'other':
+				return pacing.failed();
+		}
+	}
+
+	private skip({ note, fingerprint }: PreparedNote, reason: SkippedNote['reason']): void {
+		this.refused.set(note.path, { fingerprint, reason });
 	}
 
 	/**
@@ -669,7 +792,7 @@ export class NoteIndex {
 			if (left.length > 0) {
 				this.entries = null;
 				this.needsPass = true;
-				this.stopReason = 'index-files';
+				this.stop('index-files');
 				this.refuseAsks();
 				this.tell();
 			} else if (this.mayTidy()) {
@@ -684,7 +807,7 @@ export class NoteIndex {
 	private mayTidy(): boolean {
 		if (!this.mayProcess() || !this.prepared || !this.found) return false;
 		if (this.settling.size > 0 || this.filesChanged || Date.now() < this.filesSettleAt) return false;
-		return [...this.found].every(([path, print]) => print === '' || this.isDone(path, print));
+		return [...this.found].every(([path, print]) => print === '' || this.isDone(path, print) || this.isSkipped(path, print));
 	}
 
 	/**
@@ -705,13 +828,14 @@ export class NoteIndex {
 		for (const path of this.gone) if (!left.has(path)) this.gone.delete(path);
 	}
 
-	/** Starts another pass when the next note settles or is no longer awaited, or it is time to read a note again or tidy the files. */
+	/** Starts another pass when the next request may be sent, the next note settles or is no longer awaited, or it is time to read a note again or tidy the files. */
 	private wakeLater(): void {
 		this.stopWakeTimer();
 		// Held up: the pass made once it goes on sees to the rest.
 		if (!this.mayProcess() || !this.found) return;
 		const now = Date.now();
 		const times = [...this.settling.values(), ...this.awaited.values()];
+		if (this.held) times.push(this.pacing.sendAt);
 		if ([...this.found.values()].includes(null)) times.push(now + READ_AGAIN_MS);
 		if (now < this.filesSettleAt && this.deps.files.isUntidy(this.wantedEntry)) times.push(this.filesSettleAt);
 		const next = times.reduce((a, b) => Math.min(a, b), Infinity);
@@ -737,12 +861,17 @@ export class NoteIndex {
 		if (content === null) return null;
 		const text = noteText(title, content);
 		const print = text === '' ? '' : fingerprint(text);
-		this.known.set(path, { basis, fingerprint: print });
+		this.known.set(path, { basis, fingerprint: print, size: byteLength(text) });
 		return print;
 	}
 
 	private isDone(path: string, print: string | null): boolean {
 		return print !== null && (this.entries?.has(path, print) ?? false);
+	}
+
+	/** Whether the note's text is one not to send again. */
+	private isSkipped(path: string, print: string | null): boolean {
+		return print !== null && this.refused.get(path)?.fingerprint === print;
 	}
 
 	/** Whether the note's text is left for now, as it is still being edited or synced and no one has asked for it. */
@@ -778,12 +907,22 @@ export class NoteIndex {
 		for (const resolve of waiting) resolve(processed);
 	}
 
+	/** Differs whenever {@link listeners} have something to be told of. */
+	private summary(): string {
+		return JSON.stringify([this.state, this.skipped]);
+	}
+
 	private tell(): void {
-		const state = JSON.stringify(this.state);
+		const state = this.summary();
 		if (state === this.told) return;
 		this.told = state;
 		for (const listener of this.listeners) listener();
 	}
+}
+
+/** The size of `text` in UTF-8. */
+function byteLength(text: string): number {
+	return new TextEncoder().encode(text).length;
 }
 
 /** Tells apart entries that differ in note or text. */

@@ -5,6 +5,7 @@ import { EMBEDDING_DIMENSION, EmbeddingResult } from './embedding-service';
 import { IndexEntry, IndexFiles } from './index-files';
 import { AWAIT_NOTE_MS, cosineSimilarity, NoteIndex, NoteIndexState, READ_AGAIN_MS, SAVE_EVERY_MS, SAVE_UPDATES_EVERY_MS, SETTLE_MS } from './note-index';
 import { fingerprint } from './note-text';
+import { OFFLINE_CHECK_MS, RETRY_AFTER_MS, SLOW_EVERY_MS, SLOW_TRIES } from './pacing';
 
 const KEY = 'pa-made-up';
 
@@ -38,7 +39,14 @@ function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = m
 	const world = { key: KEY as string | null, lint: 'clean' as LintState, scope: 'Main', contents: { ...contents }, unreadable: new Set<string>(), elsewhere: new Set<string>(), others: {} as Record<string, string> };
 	const sent: string[][] = [];
 	const answers: ((result?: EmbeddingResult) => void)[] = [];
-	const service = { hold: false, result: null as EmbeddingResult | null };
+	const service = {
+		hold: false,
+		result: null as EmbeddingResult | null,
+		/** Answers in place of `result`, if it returns one. */
+		answer: (() => null) as (texts: string[]) => EmbeddingResult | null,
+	};
+	/** Every reason the user was told processing stopped. */
+	const told: string[] = [];
 	const start = () => {
 		const index = new NoteIndex({
 			key: () => world.key,
@@ -55,11 +63,12 @@ function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = m
 				embed: (texts, key) => {
 					expect(key).toBe(world.key);
 					sent.push(texts);
-					if (!service.hold) return Promise.resolve(service.result ?? embedded(texts));
+					if (!service.hold) return Promise.resolve(service.answer(texts) ?? service.result ?? embedded(texts));
 					return new Promise((resolve) => answers.push((result) => resolve(result ?? embedded(texts))));
 				},
 			},
 			files: new IndexFiles(memory.folder),
+			onStopped: (reason) => told.push(reason),
 		});
 		const states: NoteIndexState[] = [];
 		index.onStateChange(() => states.push(index.state));
@@ -71,7 +80,7 @@ function setup(contents: Record<string, string> = { a: 'A', b: 'B' }, memory = m
 		index.refresh();
 		await settle();
 	};
-	return { world, sent, answers, service, memory, start, lint };
+	return { world, sent, told, answers, service, memory, start, lint };
 }
 
 const entriesIn = ({ files }: ReturnType<typeof memoryFolder>) =>
@@ -262,7 +271,7 @@ describe('NoteIndex', () => {
 		expect(sent.slice(1)).toEqual([[LONG.b], [LONG.c]]);
 	});
 
-	it('stops at the first failure until it is turned off and on, or given another key', async () => {
+	it('stops at once for a rejected key until it is turned off and on, or given another key', async () => {
 		const { world, sent, service, start, lint } = setup();
 		service.result = { ok: false, reason: 'rejected-key' };
 		const { index } = start();
@@ -536,7 +545,7 @@ describe('NoteIndex, keeping up to date', () => {
 			const { world, index, service, write } = await ready({ a: 'A', empty: '' });
 			expect(await index.processNow('empty')).toBe(false);
 			expect(await index.processNow('gone')).toBe(false);
-			service.result = { ok: false, reason: 'offline' };
+			service.result = { ok: false, reason: 'rejected-key' };
 			await write('a', 'A1');
 			expect(await index.processNow('a')).toBe(false);
 			world.key = null;
@@ -681,12 +690,12 @@ describe('NoteIndex, keeping up to date', () => {
 
 	it('carries on where it stopped when asked to try again', async () => {
 		const { sent, service, start } = setup();
-		service.result = { ok: false, reason: 'offline' };
+		service.result = { ok: false, reason: 'no-credit' };
 		const { index } = start();
 		index.refresh();
 		await settle();
-		expect(index.state).toEqual({ kind: 'stopped', reason: 'offline' });
-		expect(await index.findSimilar('a')).toEqual({ ok: false, reason: 'offline' });
+		expect(index.state).toEqual({ kind: 'stopped', reason: 'no-credit' });
+		expect(await index.findSimilar('a')).toEqual({ ok: false, reason: 'no-credit' });
 		service.result = null;
 		index.tryAgain();
 		await settle();
@@ -994,7 +1003,7 @@ function titledSetup() {
 		readOther: async () => null,
 		read: async () => '',
 		exists: () => true,
-		embeddings: { embed: async (texts) => (sent.push(texts), embedded(texts)) },
+		onStopped: () => undefined, embeddings: { embed: async (texts) => (sent.push(texts), embedded(texts)) },
 		files: new IndexFiles(memoryFolder().folder),
 	});
 	return { index, sent };
@@ -1010,5 +1019,290 @@ describe('cosineSimilarity', () => {
 		['different lengths, as from a damaged file', [1], [1, 1], 0],
 	])('compares %s', (_, a, b, expected) => {
 		expect(cosineSimilarity(new Float32Array(a), new Float32Array(b))).toBeCloseTo(expected);
+	});
+});
+
+describe('NoteIndex, when Voyage fails', () => {
+	const failure = (reason: 'other' | 'offline' | 'too-many-requests' | 'text-refused' | 'rejected-key' | 'no-credit') =>
+		({ ok: false, reason }) as const;
+	const begin = async (contents?: Record<string, string>, answer?: (texts: string[]) => EmbeddingResult | null) => {
+		const all = setup(contents);
+		if (answer) all.service.answer = answer;
+		const { index } = all.start();
+		index.refresh();
+		await settle();
+		return { ...all, index };
+	};
+
+	it('tries again after each wait, then stops and tells the user once', async () => {
+		const { index, sent, told, service } = await begin(undefined, () => failure('other'));
+		expect(RETRY_AFTER_MS).toEqual([10_000, 30_000, 60_000, 300_000, 900_000]);
+		for (const [i, wait] of RETRY_AFTER_MS.entries()) {
+			expect(index.state).toEqual({ kind: 'preparing', done: 0, total: 2, delay: 'failing' });
+			await pass(wait - 1000);
+			expect(sent).toHaveLength(i + 1);
+			expect(told).toEqual([]);
+			await pass(1000);
+			expect(sent).toHaveLength(i + 2);
+		}
+		expect(index.state).toEqual({ kind: 'stopped', reason: 'other' });
+		expect(told).toEqual(['other']);
+		await pass(3_600_000);
+		expect(sent).toHaveLength(6);
+
+		// From the first wait again. The user, who asked for this, needn't be told again.
+		index.tryAgain();
+		await settle();
+		expect(index.state.kind).toBe('preparing');
+		for (const wait of RETRY_AFTER_MS) await pass(wait);
+		expect(index.state.kind).toBe('stopped');
+		expect(told).toEqual(['other']);
+
+		service.answer = () => null;
+		index.tryAgain();
+		await settle();
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+	});
+
+	it('counts from the start after a success', async () => {
+		let failing = true;
+		const { index, sent } = await begin(LONG, () => (failing ? failure('other') : null));
+		await pass(10_000);
+		await pass(29_000);
+		expect(sent).toHaveLength(2);
+		const answered = sent.length;
+		failing = false;
+		index.onStateChange(() => {
+			const { state } = index;
+			if (state.kind === 'preparing' && state.done === 1) failing = true;
+		});
+		await pass(1000);
+		expect(sent).toHaveLength(answered + 2);
+		failing = false;
+		await pass(10_000);
+		expect(index.state).toEqual({ kind: 'ready', total: 3, waiting: 0 });
+	});
+
+	it('tries again at once when asked, answering who asked when it works', async () => {
+		const { index, sent, service } = await begin(undefined, () => failure('other'));
+		const answer = vi.fn();
+		void index.processNow('a').then(answer);
+		await settle();
+		expect(sent).toHaveLength(1);
+		service.answer = () => null;
+		index.tryAgain();
+		await settle();
+		expect(sent).toHaveLength(2);
+		expect(answer).toHaveBeenCalledWith(true);
+	});
+
+	it('does not start early because a note changes, and sends the note as it then is', async () => {
+		const { world, index, sent, service } = await begin({ a: 'A' }, () => failure('other'));
+		await pass(10_000);
+		world.contents.b = 'B';
+		index.notesChanged('b');
+		await settle();
+		expect(sent).toHaveLength(2);
+		service.answer = () => null;
+		await pass(SETTLE_MS);
+		expect(sent.slice(2).flat().sort()).toEqual(['A', 'B']);
+	});
+
+	it('remembers changes made while stopped', async () => {
+		const { world, index, sent, service } = await begin({ a: 'A' }, () => failure('no-credit'));
+		world.contents = { a: 'A1', b: 'B' };
+		index.notesChanged('a', 'b');
+		await pass(SETTLE_MS);
+		expect(sent).toHaveLength(1);
+		service.answer = () => null;
+		index.tryAgain();
+		await settle();
+		expect(sent.slice(1)).toEqual([['A1', 'B']]);
+	});
+
+	it.each(['rejected-key', 'no-credit'] as const)('stops at once for %s, telling the user once for each key', async (reason) => {
+		const { world, index, sent, told } = await begin(undefined, () => failure(reason));
+		expect(index.state).toEqual({ kind: 'stopped', reason });
+		await pass(3_600_000);
+		expect(sent).toHaveLength(1);
+		index.tryAgain();
+		await settle();
+		expect(sent).toHaveLength(2);
+		expect(told).toEqual([reason]);
+		world.key = 'pa-another';
+		index.refresh();
+		await settle();
+		expect(told).toEqual([reason, reason]);
+	});
+
+	it('waits while offline however long it takes, and carries on when back', async () => {
+		const { index, sent, told, service } = await begin(undefined, () => failure('offline'));
+		expect(index.state).toEqual({ kind: 'offline' });
+		await pass(OFFLINE_CHECK_MS * 30);
+		expect(sent.length).toBeGreaterThan(20);
+		expect(index.state).toEqual({ kind: 'offline' });
+		expect(told).toEqual([]);
+		service.answer = () => null;
+		index.backOnline();
+		await settle();
+		expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+		const count = sent.length;
+		index.backOnline();
+		await settle();
+		expect(sent).toHaveLength(count);
+	});
+
+	it('carries on by itself if the device never says it is back online', async () => {
+		const { index, service } = await begin(undefined, () => failure('offline'));
+		service.answer = () => null;
+		await pass(OFFLINE_CHECK_MS);
+		expect(index.state.kind).toBe('ready');
+	});
+
+	it('uses no retries while offline', async () => {
+		const { index, service } = await begin(undefined, () => failure('other'));
+		service.answer = () => failure('offline');
+		await pass(10_000 + OFFLINE_CHECK_MS * 10);
+		service.answer = () => failure('other');
+		await pass(OFFLINE_CHECK_MS);
+		for (const wait of RETRY_AFTER_MS.slice(1, 4)) await pass(wait);
+		expect(index.state.kind).toBe('preparing');
+	});
+
+	describe('with too many requests', () => {
+		it('keeps requests a minute apart from then on, and finishes', async () => {
+			let last = -Infinity;
+			const { index, sent, told } = await begin(LONG, () => {
+				const tooSoon = Date.now() - last < 60_000;
+				last = Date.now();
+				return tooSoon ? failure('too-many-requests') : null;
+			});
+			expect(sent).toHaveLength(2);
+			expect(index.state).toEqual({ kind: 'preparing', done: 1, total: 3, delay: 'slowed' });
+			await pass(SLOW_EVERY_MS);
+			expect(sent).toHaveLength(3);
+			await pass(SLOW_EVERY_MS);
+			expect(sent).toHaveLength(4);
+			expect(index.state).toEqual({ kind: 'ready', total: 3, waiting: 0 });
+			expect(told).toEqual([]);
+		});
+
+		it('fails only after five tries a minute apart, which trying again does not hurry', async () => {
+			const { index, sent, told } = await begin(undefined, () => failure('too-many-requests'));
+			index.tryAgain();
+			await settle();
+			expect(sent).toHaveLength(1);
+			await pass(SLOW_EVERY_MS * (SLOW_TRIES - 2));
+			expect(index.state).toMatchObject({ delay: 'slowed' });
+			await pass(SLOW_EVERY_MS);
+			expect(sent).toHaveLength(SLOW_TRIES);
+			expect(index.state).toMatchObject({ delay: 'failing' });
+			// Not the 10 seconds after another failure.
+			await pass(SLOW_EVERY_MS - 1000);
+			expect(sent).toHaveLength(SLOW_TRIES);
+			await pass(2 * 3_600_000);
+			expect(index.state).toEqual({ kind: 'stopped', reason: 'too-many-requests' });
+			expect(sent).toHaveLength(SLOW_TRIES * 6);
+			expect(told).toEqual(['too-many-requests']);
+		});
+
+		it('sends less at a time if text that should fit does not', async () => {
+			const contents = Object.fromEntries(['a', 'b', 'c'].map((name) => [name, name.repeat(9000)]));
+			const { index, sent } = await begin(contents, (texts) =>
+				texts.join('').length > 10_000 ? failure('too-many-requests') : null,
+			);
+			await pass(SLOW_EVERY_MS * 4);
+			expect(sent.map((texts) => texts.length)).toEqual([3, 3, 1, 1, 1]);
+			expect(index.state).toEqual({ kind: 'ready', total: 3, waiting: 0 });
+		});
+
+		it('leaves out notes that never fit, after the rest, and says so to who asks about one', async () => {
+			const long = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`long${i}`, `${i}${'眠'.repeat(10_000)}`]));
+			const { world, index, sent, told, service } = await begin({ ...long, a: 'A', b: 'B' }, (texts) =>
+				texts.join('').length > 5000 ? failure('too-many-requests') : null,
+			);
+			await pass(SLOW_EVERY_MS);
+			expect(sent[1]).toEqual(['A', 'B']);
+			await pass(SLOW_EVERY_MS * 16);
+			expect(index.state).toEqual({ kind: 'ready', total: 2, waiting: 0 });
+			expect(index.skipped).toHaveLength(8);
+			expect(index.skipped[0]).toEqual({ path: 'long0', reason: 'too-long' });
+			expect(index.outOfDate).toBe(0);
+			expect(told).toEqual([]);
+
+			const count = sent.length;
+			world.others.long0 = long.long0!;
+			expect(await index.findSimilar('long0')).toEqual({ ok: false, reason: 'too-long' });
+			expect(sent).toHaveLength(count);
+			world.others.inbox = '夢'.repeat(10_000);
+			expect(await index.findSimilar('inbox')).toEqual({ ok: false, reason: 'too-long' });
+
+			service.answer = () => null;
+			index.trySkippedAgain();
+			await settle();
+			expect(index.skipped).toEqual([]);
+			expect(index.state).toEqual({ kind: 'ready', total: 10, waiting: 0 });
+		});
+
+		it('sends a long note that was only refused because of an earlier request', async () => {
+			let refuse = true;
+			const { index } = await begin({ a: '眠'.repeat(9000) }, () => (refuse ? failure('too-many-requests') : null));
+			refuse = false;
+			await pass(SLOW_EVERY_MS);
+			expect(index.skipped).toEqual([]);
+			expect(index.state).toEqual({ kind: 'ready', total: 1, waiting: 0 });
+		});
+	});
+
+	describe('with a refused note', () => {
+		const refusing = (texts: string[]) => (texts.some((text) => text.startsWith('bad')) ? failure('text-refused') : null);
+
+		it('finds it among those sent with it, names it, and carries on with the rest', async () => {
+			const contents = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`n${i}`, i === 37 || i === 80 ? `bad${i}` : `t${i}`]));
+			const { index, sent, told } = await begin(contents, refusing);
+			expect(index.skipped).toEqual([
+				{ path: 'n37', reason: 'text-refused' },
+				{ path: 'n80', reason: 'text-refused' },
+			]);
+			expect(index.state).toEqual({ kind: 'ready', total: 98, waiting: 0 });
+			expect(sent.length).toBeLessThan(40);
+			expect(told).toEqual([]);
+			index.refresh();
+			await pass(3_600_000);
+			expect(sent.length).toBeLessThan(40);
+		});
+
+		it('sends it again once its text changes, or it is to be tried again', async () => {
+			const { world, index, sent, service } = await begin({ a: 'A', b: 'bad', c: 'bad too' }, refusing);
+			expect(index.skipped.map(({ path }) => path)).toEqual(['b', 'c']);
+			world.contents.b = 'good';
+			index.notesChanged('b');
+			await pass(SETTLE_MS);
+			expect(sent.at(-1)).toEqual(['good']);
+			expect(index.skipped.map(({ path }) => path)).toEqual(['c']);
+			service.answer = () => null;
+			index.trySkippedAgain();
+			await settle();
+			expect(sent.at(-1)).toEqual(['bad too']);
+			expect(index.state).toEqual({ kind: 'ready', total: 3, waiting: 0 });
+		});
+
+		it('takes refusing everything as a failure, rather than send every note alone', async () => {
+			const contents = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`n${i}`, `bad${i}`]));
+			const { index, sent, told } = await begin(contents, refusing);
+			expect(index.state).toMatchObject({ delay: 'failing' });
+			await pass(3_600_000);
+			expect(index.state).toEqual({ kind: 'stopped', reason: 'text-refused' });
+			expect(told).toEqual(['text-refused']);
+			expect(sent.length).toBeLessThan(400);
+		});
+
+		it('still removes the entry of a deleted note', async () => {
+			const { world, index, memory } = await begin({ a: 'A', b: 'bad', c: 'C' }, refusing);
+			delete world.contents.a;
+			index.notesChanged('a');
+			await pass(SETTLE_MS * 2);
+			expect(savedNotes(memory)).toEqual(['c']);
+		});
 	});
 });

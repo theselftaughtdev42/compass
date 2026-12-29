@@ -147,9 +147,13 @@ describe('watchVault', () => {
 	it('tells the index of changes to main notes, sleeping notes and index files only', () => {
 		const handlers = new Map<string, (file: TAbstractFile, oldPath?: string) => void>();
 		const app = { vault: { on: (name: string, cb: () => void) => handlers.set(name, cb) } } as unknown as App;
-		const index = { notesChanged: vi.fn(), noteRenamed: vi.fn(), indexFilesChanged: vi.fn() };
-		const owner = { registerEvent: vi.fn() };
+		const index = { backOnline: vi.fn(), notesChanged: vi.fn(), noteRenamed: vi.fn(), indexFilesChanged: vi.fn() };
+		const owner = { registerEvent: vi.fn(), registerDomEvent: vi.fn((_: unknown, name: string, cb: () => void) => handlers.set(name, cb)) };
+		vi.stubGlobal('window', {});
 		watchVault(app, owner as unknown as Component, index as unknown as NoteIndex, () => FOLDERS);
+		vi.unstubAllGlobals();
+		(handlers.get('online') as () => void)();
+		expect(index.backOnline).toHaveBeenCalledTimes(1);
 		expect(owner.registerEvent).toHaveBeenCalledTimes(4);
 
 		for (const name of ['create', 'modify', 'delete']) handlers.get(name)!(new TFile('Main/1a.md'));
@@ -185,7 +189,7 @@ describe('createNoteIndex', () => {
 	it('sends through Obsidian, without throwing on a refusal', async () => {
 		requestUrl.mockResolvedValue({ status: 401, text: '' });
 		const { app } = setup();
-		const index = createNoteIndex(app, { folders: () => FOLDERS, key: () => 'pa-made-up', lintState: () => 'clean' });
+		const index = createNoteIndex(app, { folders: () => FOLDERS, key: () => 'pa-made-up', lintState: () => 'clean', onStopped: () => undefined });
 		const stopped = new Promise<void>((resolve) => index.onStateChange(() => index.state.kind === 'stopped' && resolve()));
 		index.refresh();
 		await stopped;
