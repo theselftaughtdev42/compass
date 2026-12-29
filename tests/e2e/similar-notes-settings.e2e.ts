@@ -118,6 +118,35 @@ test.describe('with a key already stored', () => {
 		await expect(panel(page)).toContainText(ON_HOLD);
 		await obsidian.screenshot('mobile');
 	});
+
+	for (const width of [390, 320]) {
+		test(`the panel's tabs fit a phone ${width}px wide`, async ({ obsidian }) => {
+			const { page } = obsidian;
+			await page.setViewportSize({ width, height: 844 });
+			await obsidian.emulateMobile();
+			await obsidian.runCommand('Compass: Toggle panel');
+			// By keyboard, as a notice can cover it.
+			await tab(page, 'Similar notes').press('Enter');
+			await expect(panel(page)).toContainText(ON_HOLD);
+			await obsidian.screenshot(`phone-${width}`);
+			const tabs = page.locator('.compass-lint-tabs');
+			await expect(tabs.getByRole('tab')).toHaveCount(3);
+			const overflow = () => tabs.evaluate((el) => el.scrollWidth - el.clientWidth);
+			expect(await overflow()).toBe(0);
+
+			// Obsidian's text size, which its mobile layout sizes the tabs by.
+			const fontSize = () => tabs.getByRole('tab').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+			const normal = await fontSize();
+			await page.evaluate(() => {
+				const { app } = window as unknown as { app: { vault: { setConfig(key: string, value: unknown): void }; updateFontSize(): void } };
+				app.vault.setConfig('baseFontSize', 24);
+				app.updateFontSize();
+			});
+			await expect.poll(fontSize).toBeGreaterThan(normal);
+			expect(await overflow()).toBe(0);
+			await obsidian.screenshot(`phone-${width}-large-text`);
+		});
+	}
 });
 
 test.describe('with settings synced from another device', () => {

@@ -193,6 +193,22 @@
 	box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
 }
 
+/*
+ * A phone's sidebar is too narrow for three tabs with the toolbar's own side padding, on top of the panel's.
+ * Narrower tabs leave room for larger text, and they wrap when it is larger still.
+ */
+.is-phone .nav-header.compass-lint-toolbar {
+	padding-inline: 0;
+}
+
+.is-phone .compass-lint-tabs {
+	flex-wrap: wrap;
+}
+
+.is-phone .compass-lint-tabs .compass-lint-tab {
+	padding-inline: var(--size-4-2);
+}
+
 /* The status bar item: the Compass icon and the vault's lint issue count. */
 .compass-status-bar {
 	display: flex;
