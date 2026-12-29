@@ -40,6 +40,8 @@ async function ask(obsidian: Obsidian, note = 'Inbox/Idea.md'): Promise<void> {
 
 /** Checks that the open note, established as `name`, is in the latest lint, and that no main note has an issue. */
 async function expectClean(obsidian: Obsidian, name: string): Promise<void> {
+	// The note moves a moment before the modal closes, and the command palette can't open over it.
+	await expect(modal(obsidian.page)).toHaveCount(0);
 	await obsidian.runCommand('Compass: Show lint issues for this note');
 	await expect(panel(obsidian.page)).toHaveText(`${name}No lint issues`);
 	await expect(obsidian.page.locator('.compass-status-bar')).toHaveText('No issues');
