@@ -158,7 +158,16 @@ test.describe('once every note is ready', () => {
 		await wait(page);
 		expect(voyage.requests).toEqual([]);
 		await page.keyboard.insertText(' And more.');
-		await obsidian.passTime(20);
+		// Obsidian saves it a few seconds later. Writing and noticing the file take real time, so let both finish before
+		// going on, or a slow machine would settle on the first edit.
+		await expect
+			.poll(async () => {
+				await obsidian.passTime(1);
+				return readFileSync(path.join(vaultPath, 'main/1b.md'), 'utf8');
+			}, { intervals: [500] })
+			.toContain('And more.');
+		await wait(page);
+		await obsidian.passTime(17);
 		await wait(page);
 		expect(voyage.requests).toEqual([]);
 

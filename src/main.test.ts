@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from './settings-defaults';
 
 const store = { settingsChanged: vi.fn(), onStateChange: vi.fn(() => () => {}), state: 'has-issues' };
 vi.mock('./commands/lint', () => ({ registerLint: vi.fn(() => store) }));
+vi.mock('./establish/establish', () => ({ askToEstablish: vi.fn() }));
 vi.mock('./create/new-note', () => ({ registerNoteCreation: vi.fn() }));
 vi.mock('./sleep/put-to-sleep', () => ({ registerPutToSleep: vi.fn() }));
 vi.mock('./similar-notes/ask', () => ({ registerFindSimilarNotes: vi.fn() }));

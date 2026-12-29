@@ -130,6 +130,7 @@
 .compass-similar-place {
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
+	margin-top: var(--size-4-1);
 }
 
 .compass-similar-sleep {
@@ -212,7 +213,7 @@
 	display: block;
 }
 
-/* The new note modal: the ID the note will get, and why a title can't be used. */
+/* The title modal, for a new note or one being established: the ID the note will get, and why a title can't be used. */
 .compass-new-note-id {
 	color: var(--text-muted);
 	font-family: var(--font-monospace);

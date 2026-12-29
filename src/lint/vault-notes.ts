@@ -1,8 +1,9 @@
-import { App, TFile, TFolder, Vault } from 'obsidian';
+import { App, MarkdownView, TFile, TFolder, Vault } from 'obsidian';
+import { idsOf } from 'dotted-folgezettel';
 import { CompassNoteInput } from '../compass-rules/lint';
 import { areFoldersSame, isFolderSet, isLinted, NoteFolders, noteKind, VAULT_ROOT } from '../utils/folder-path';
 
-/** How long to wait for the metadata cache before linting with what it has. */
+/** How long to wait for the metadata cache to index another file before linting with what it has. */
 const CACHE_WAIT_MS = 3000;
 
 /**
@@ -32,6 +33,11 @@ export function mainNoteFiles(app: App, folders: NoteFolders): TFile[] | null {
 	if (folder === undefined) return [];
 	if (!folder) return null;
 	return folder.children.filter((file): file is TFile => file instanceof TFile && noteKind(file.path, folders) === 'main');
+}
+
+/** The IDs of every main note, as written. */
+export function mainNoteIds(app: App, folders: NoteFolders): Set<string> {
+	return idsOf((mainNoteFiles(app, folders) ?? []).map((file) => file.basename));
 }
 
 /** Every sleeping note, in subfolders of the Sleeping folder too. None if that folder isn't set or doesn't exist. */
@@ -73,6 +79,19 @@ export function notANoteProblem(file: TFile): string | null {
 	return file.extension === 'md' ? null : `"${file.name}" isn't a note`;
 }
 
+/** Saves what the user has just typed in `note`, which Obsidian does a moment later, so that it is used as it is. */
+export async function saveEdits(app: App, note: TFile): Promise<void> {
+	const views = app.workspace.getLeavesOfType('markdown').map(({ view }) => view);
+	for (const view of views) {
+		if (!(view instanceof MarkdownView) || view.file !== note) continue;
+		try {
+			await view.save();
+		} catch {
+			// Obsidian tries again itself. Meanwhile the note is used as last saved.
+		}
+	}
+}
+
 /** What to tell the user when the main notes folder set doesn't exist. */
 export function missingFolderMessage(mainNotesFolder: string): string {
 	return `Main notes folder not found: "${mainNotesFolder}"`;
@@ -98,7 +117,8 @@ function toInput(app: App, file: TFile, inSubfolder: boolean): CompassNoteInput 
 }
 
 /**
- * Resolves once the metadata cache has indexed every one of `files`, or after a timeout. Not on the
+ * Resolves once the metadata cache has indexed every one of `files`, or has indexed nothing for a while: a slow
+ * device may need long for a big vault, and linting before it is done would report issues that aren't there. Not on the
  * first `resolved` event: Obsidian fires it between batches while it is still indexing a fresh vault.
  */
 function indexed(app: App, files: TFile[]): Promise<void> {
@@ -116,6 +136,8 @@ function indexed(app: App, files: TFile[]): Promise<void> {
 		};
 		// `changed` fires as each file is indexed, so only that file needs checking.
 		const changed = metadataCache.on('changed', (file) => {
+			window.clearTimeout(timer);
+			timer = window.setTimeout(done, CACHE_WAIT_MS);
 			pending.delete(file);
 			if (pending.size === 0) done();
 		});
@@ -124,6 +146,6 @@ function indexed(app: App, files: TFile[]): Promise<void> {
 			for (const file of pending) if (!waitingFor(file)) pending.delete(file);
 			if (pending.size === 0) done();
 		});
-		const timer = window.setTimeout(done, CACHE_WAIT_MS);
+		let timer = window.setTimeout(done, CACHE_WAIT_MS);
 	});
 }

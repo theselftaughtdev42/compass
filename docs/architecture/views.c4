@@ -11,6 +11,7 @@ views {
   style compass.status-bar { color amber; icon bootstrap:info-square }
   style compass.note-creation { color sky; icon bootstrap:file-earmark-plus }
   style compass.put-to-sleep { color sky; icon bootstrap:moon }
+  style compass.establishing { color sky; icon bootstrap:signpost }
   style compass.similar-notes { color red; icon bootstrap:search-heart }
   style compass.note-index { color red; icon bootstrap:collection }
   style compass.embedding-service { color red; icon bootstrap:cloud-arrow-up }
@@ -47,7 +48,7 @@ views {
       color sky
       opacity 10%
       border dashed
-      include compass.note-creation, compass.put-to-sleep
+      include compass.note-creation, compass.put-to-sleep, compass.establishing
     }
     group 'Similar notes' {
       color red
@@ -69,6 +70,7 @@ views {
     include compass.status-bar -> compass.plugin with { line dotted; color muted }
     include compass.note-creation -> compass.plugin with { line dotted; color muted }
     include compass.put-to-sleep -> compass.plugin with { line dotted; color muted }
+    include compass.establishing -> compass.plugin with { line dotted; color muted }
     include compass.similar-notes -> compass.plugin with { line dotted; color muted }
 
     // The standard and Voyage sit outside Compass, which depends on them.
@@ -183,12 +185,35 @@ views {
     alt {
       when 'the request succeeds' {
         compass.similar-notes <- compass.note-index 'returns every other note, most similar first'
-        compass.similar-notes -> dotted-folgezettel 'plans the place each similar note offers using'
+        compass.similar-notes -> compass.establishing 'works out the place each similar note offers using'
       }
       else 'the request fails' {
         compass.similar-notes <- compass.note-index 'says why'
       }
     }
     compass.compass-panel <- compass.similar-notes 'notifies of the results, or the failure'
+  }
+
+  dynamic view establish-note {
+    variant sequence
+
+    title 'Establish a note'
+    description 'How a note becomes a main note at the place the user picks from the results'
+
+    user -> compass.compass-panel 'picks a place or a new chain in'
+    compass.compass-panel -> compass.similar-notes 'passes that on to'
+    compass.similar-notes -> compass.establishing 'establishes the note asked about using'
+    compass.establishing -> compass.note-creation 'asks the user to confirm the title with the modal of'
+    user -> compass.note-creation 'confirms the title in'
+    compass.establishing -> compass.vault-notes 'works the place out again from the main notes listed by'
+    alt {
+      when 'the place has changed' {
+        compass.establishing -> compass.note-creation 'offers the new place in the modal of'
+      }
+      else 'the place is still free' {
+        compass.establishing -> obsidian 'corrects the heading if the title heading check needs it, then sets the previous link, using'
+        compass.establishing -> obsidian 'renames and moves the note in one step, which updates links to it, using'
+      }
+    }
   }
 }

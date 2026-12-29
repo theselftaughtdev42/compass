@@ -149,6 +149,21 @@ describe('collectMainNotes', () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it('waits as long as the cache goes on indexing', async () => {
+		const { app, files, caches, listenerCount, fire } = setup();
+		let notes: unknown = undefined;
+		const pending = collectMainNotes(app, folders('Main')).then((result) => (notes = result));
+		await vi.advanceTimersByTimeAsync(2000);
+		caches.set(files.a, {});
+		fire('changed', files.a);
+		await vi.advanceTimersByTimeAsync(2999);
+		expect(notes).toBeUndefined();
+		await vi.advanceTimersByTimeAsync(1);
+		await pending;
+		expect(listenerCount()).toBe(0);
+		expect(notes).toHaveLength(2);
+	});
+
 	it('lints with what it has if the cache does not index every note in time', async () => {
 		const { app, files, caches, listenerCount } = setup();
 		caches.set(files.a, {});

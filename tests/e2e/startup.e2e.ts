@@ -8,6 +8,10 @@ for (let root = 2; root < PAIRS + 2; root++) {
 	files[`main/${root}.md`] = `# Root ${root}\n`;
 	files[`main/${root}a.md`] = `---\nprevious: "[[${root}]]"\n---\n# Branch ${root}a\n`;
 }
+/** The part of Obsidian that reads one note for the metadata cache. */
+interface SlowApp {
+	metadataCache: { work(data: ArrayBuffer): Promise<unknown> };
+}
 type RecordingWindow = Window & { compassStatusTexts?: string[] };
 
 test.use({
@@ -18,7 +22,14 @@ test.use({
 		// Before Compass loads, start recording every count its status bar shows, to catch a first lint
 		// that read notes before they were indexed and reported their previous links missing.
 		beforePlugins: async (page) => {
-			await page.evaluate(() => {
+			await page.evaluate((delay) => {
+				// Take about 5 seconds to index the notes, as a slow device would.
+				const { metadataCache } = (window as unknown as { app: SlowApp }).app;
+				const work = metadataCache.work.bind(metadataCache);
+				metadataCache.work = async (data) => {
+					await new Promise((resolve) => setTimeout(resolve, delay));
+					return work(data);
+				};
 				const seen: string[] = [];
 				(window as RecordingWindow).compassStatusTexts = seen;
 				new MutationObserver(() => {
@@ -26,7 +37,7 @@ test.use({
 					const text = item?.textContent ?? '';
 					if (item && !item.classList.contains('compass-hidden') && text && text !== seen.at(-1)) seen.push(text);
 				}).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
-			});
+			}, 5000 / (2 * PAIRS));
 		},
 	},
 });

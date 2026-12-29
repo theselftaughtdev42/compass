@@ -16,3 +16,15 @@ export async function renameFolder(page: Page, folder: string, name: string): Pr
 	await page.keyboard.insertText(name);
 	await page.keyboard.press('Enter');
 }
+
+/**
+ * Waits until the file explorer shows the folder `name` in `folder`. After a move or rename Obsidian may leave
+ * `folder` collapsed, which hides what is in it, so expands it whenever it is.
+ */
+export async function expectSubfolder(page: Page, folder: string, name: string): Promise<void> {
+	const collapsed = page.locator(`.nav-folder.is-collapsed > .nav-folder-title[data-path="${folder}"]`);
+	await expect(async () => {
+		if (await collapsed.count()) await collapsed.click({ timeout: 1000 });
+		await expect(page.locator(`.nav-folder-title[data-path="${folder}/${name}"]`)).toHaveCount(1, { timeout: 1000 });
+	}).toPass({ timeout: 15_000 });
+}

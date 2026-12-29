@@ -1,6 +1,7 @@
 import { Plugin } from 'obsidian';
 import { registerLint } from './commands/lint';
 import { registerNoteCreation } from './create/new-note';
+import { askToEstablish } from './establish/establish';
 import type { LintStore } from './lint/lint-store';
 import {
 	CompassSettings,
@@ -62,6 +63,12 @@ export default class CompassPlugin extends Plugin {
 			putToSleep: (path) => {
 				const note = this.app.vault.getFileByPath(path);
 				if (note) void putToSleep(this, note);
+			},
+			establish: (path, beside) => {
+				const note = this.app.vault.getFileByPath(path);
+				const besideNote = beside === null ? null : this.app.vault.getFileByPath(beside);
+				// Either may have been deleted since the panel was drawn, which it is about to show.
+				if (note && (beside === null || besideNote)) void askToEstablish(this, note, besideNote);
 			},
 		});
 		this.noteIndex = createNoteIndex(this.app, {

@@ -1,9 +1,9 @@
 /** Asking for similar notes: the command, and its item in the file menu. */
-import { MarkdownView, Notice, TFile } from 'obsidian';
+import { Notice, TFile } from 'obsidian';
 import { showPanelTab } from '../commands/lint';
 import { addNoteMenuItem } from '../commands/note-menu';
 import type CompassPlugin from '../main';
-import { mainNotesFolderProblem, notANoteProblem } from '../lint/vault-notes';
+import { mainNotesFolderProblem, notANoteProblem, saveEdits } from '../lint/vault-notes';
 import { noteKind } from '../utils/folder-path';
 
 const NAME = 'Find similar notes';
@@ -42,22 +42,9 @@ function runFromPalette(plugin: CompassPlugin): void {
 
 /** Asks for the notes similar to `note` and shows the Similar notes tab, which says how it goes. */
 async function findSimilarNotes(plugin: CompassPlugin, note: TFile): Promise<void> {
-	await saveEdits(plugin, note);
+	await saveEdits(plugin.app, note);
 	plugin.similarNotes.ask(note.path);
 	await showPanelTab(plugin, 'similar');
-}
-
-/** Saves what the user has just typed in `note`, which Obsidian does a moment later, so that it is asked about as it is. */
-async function saveEdits({ app }: CompassPlugin, note: TFile): Promise<void> {
-	const views = app.workspace.getLeavesOfType('markdown').map(({ view }) => view);
-	for (const view of views) {
-		if (!(view instanceof MarkdownView) || view.file !== note) continue;
-		try {
-			await view.save();
-		} catch {
-			// Obsidian tries again itself. Meanwhile the note is asked about as last saved.
-		}
-	}
 }
 
 /** Why the user can't ask about `note`, or null if they can. */

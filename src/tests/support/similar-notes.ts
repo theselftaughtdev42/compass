@@ -16,6 +16,7 @@ export function similarNotesDeps(deps: Pick<SimilarNotesDeps, 'settings'> & Part
 		noteKind: () => null,
 		mainNoteNames: () => [],
 		putToSleep: () => undefined,
+		establish: () => undefined,
 		...deps,
 	};
 }
