@@ -118,6 +118,7 @@ test.describe('once every note is ready', () => {
 	test.use({
 		launch: {
 			...LAUNCH,
+			controlClock: true,
 			files: {
 				'main/1b.md': FIXED,
 				'main/1c-A title.md': '---\nprevious: "[[1b]]"\nmood: calm\n---\nThe body.\n',
@@ -132,7 +133,6 @@ test.describe('once every note is ready', () => {
 		obsidian,
 		voyage,
 	}) => {
-		test.slow();
 		const { page, vaultPath } = obsidian;
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Ready: 7 notes');
@@ -154,19 +154,23 @@ test.describe('once every note is ready', () => {
 		await expect(panel(page)).toContainText('Ready: 5 notes prepared. 1 changed note is to be updated soon.');
 		await obsidian.screenshot('settling');
 		// Still being edited.
-		await page.waitForTimeout(20_000);
+		await obsidian.passTime(20);
+		await wait(page);
 		expect(voyage.requests).toEqual([]);
 		await page.keyboard.insertText(' And more.');
-		await page.waitForTimeout(20_000);
+		await obsidian.passTime(20);
+		await wait(page);
 		expect(voyage.requests).toEqual([]);
 
-		await expect.poll(() => voyage.requests.length, { timeout: 30_000 }).toBe(1);
+		await obsidian.passTime(12);
+		await expect.poll(() => voyage.requests.length).toBe(1);
 		await expect(panel(page)).toContainText('Ready: 6 notes prepared. Run');
 		expect(voyage.texts()).toEqual(['# Second note\nMore text. And more.']);
 
 		// One entry each: none for the deleted note or the moved note's old path.
+		await obsidian.passTime(60);
 		await expect
-			.poll(() => indexedNotes(vaultPath), { timeout: 60_000 })
+			.poll(() => indexedNotes(vaultPath))
 			.toEqual(['Sleeping/Deep/Asleep.md', 'Sleeping/Deep/Other.md', 'main/1.md', 'main/1a.md', 'main/1b.md', 'main/1c-A title.md']);
 		await wait(page);
 		expect(voyage.requests).toHaveLength(1);
@@ -195,7 +199,7 @@ test.describe('once every note is ready', () => {
 });
 
 test.describe('when index files sync before the notes', () => {
-	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED, 'Sleeping/Old.md': 'As it was.' } } });
+	test.use({ launch: { ...LAUNCH, controlClock: true, files: { 'main/1b.md': FIXED, 'Sleeping/Old.md': 'As it was.' } } });
 
 	/** Writes the index file as another device would, with `note` given an entry for `text`. */
 	function syncEntry(vaultPath: string, note: string, text: string): void {
@@ -210,7 +214,6 @@ test.describe('when index files sync before the notes', () => {
 	}
 
 	test('keeps the entry of a note this device does not have', async ({ obsidian, voyage }) => {
-		test.slow();
 		const { page, vaultPath } = obsidian;
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Ready: 4 notes');
@@ -218,7 +221,8 @@ test.describe('when index files sync before the notes', () => {
 
 		syncEntry(vaultPath, 'Sleeping/Afar.md', 'Afar\n\nFrom afar.');
 		// Past the 30 seconds after which entries are removed.
-		await page.waitForTimeout(40_000);
+		await obsidian.passTime(40);
+		await wait(page);
 		expect(indexedNotes(vaultPath)).toContain('Sleeping/Afar.md');
 		writeFileSync(path.join(vaultPath, 'Sleeping', 'Afar.md'), 'From afar.');
 		await expect(panel(page)).toContainText('Ready: 5 notes prepared. Run');
@@ -226,7 +230,6 @@ test.describe('when index files sync before the notes', () => {
 	});
 
 	test('keeps the new entry of an edited note until the edit arrives', async ({ obsidian, voyage }) => {
-		test.slow();
 		const { page, vaultPath } = obsidian;
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Ready: 4 notes');
@@ -235,7 +238,8 @@ test.describe('when index files sync before the notes', () => {
 		const edited = 'Old\n\nAs it is now.';
 		syncEntry(vaultPath, 'Sleeping/Old.md', edited);
 		// Past the minute in which changes are saved.
-		await page.waitForTimeout(70_000);
+		await obsidian.passTime(70);
+		await wait(page);
 		expect(indexFiles(vaultPath).join('')).toContain(fingerprint(edited));
 		await expect(panel(page)).toContainText('Ready: 3 notes prepared. 1 changed note is to be updated soon.');
 		writeFileSync(path.join(vaultPath, 'Sleeping', 'Old.md'), 'As it is now.');
@@ -245,7 +249,7 @@ test.describe('when index files sync before the notes', () => {
 });
 
 test.describe('with notes that take several requests', () => {
-	test.use({ launch: { ...LAUNCH, files: { 'main/1b.md': FIXED, ...LONG } } });
+	test.use({ launch: { ...LAUNCH, controlClock: true, files: { 'main/1b.md': FIXED, ...LONG } } });
 
 	test('shows progress and carries on after a restart where it stopped', async ({ obsidian, voyage }) => {
 		const { page, vaultPath } = obsidian;
@@ -274,6 +278,7 @@ test.describe('with notes that take several requests', () => {
 		await expect(panel(page)).toHaveText(`Preparing your notes: ${saved.length} of 6`);
 		await obsidian.screenshot('progress');
 		// Saved about every 10 seconds.
+		await obsidian.passTime(10);
 		await expect.poll(() => indexedNotes(vaultPath).length).toBe(saved.length);
 
 		voyage.requests.length = 0;
@@ -351,7 +356,7 @@ test.describe('when the index files fail to save', () => {
 });
 
 test.describe('with a lint issue', () => {
-	test.use({ launch: LAUNCH });
+	test.use({ launch: { ...LAUNCH, controlClock: true } });
 
 	test('sends nothing until it is fixed, links to it, then starts by itself', async ({ obsidian, voyage }) => {
 		const { page, vaultPath } = obsidian;
@@ -373,7 +378,8 @@ test.describe('with a lint issue', () => {
 		// The other two at once, and the edited one when editing has settled.
 		await expect(panel(page)).toContainText('Ready: 2 notes prepared. 1 changed note');
 		expect(voyage.texts()).toHaveLength(2);
-		await expect(panel(page)).toContainText('Ready: 3 notes', { timeout: 40_000 });
+		await obsidian.passTime(30);
+		await expect(panel(page)).toContainText('Ready: 3 notes');
 		expect(voyage.texts()).toHaveLength(3);
 	});
 });

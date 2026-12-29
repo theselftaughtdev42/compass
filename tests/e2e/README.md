@@ -22,6 +22,7 @@ pnpm run e2e -g "previous link"       # one test, by name (works with e2e:docker
 1. `support/obsidian.ts` copies the vault from `vaults/<name>/` to a temp folder, copies `main.js`, `manifest.json` and `styles.css` into `.obsidian/plugins/compass/`, writes the plugin's `data.json` from the test's settings, and registers the vault as open in a private Obsidian config folder.
 2. It launches Obsidian with `--remote-debugging-port`, connects Playwright over the Chrome DevTools Protocol, selects **Trust author and enable plugins** in the first-open prompt, and waits until Compass has loaded.
 3. Each test gets a fresh Obsidian and a fresh vault, and everything is deleted afterwards.
+4. Up to four tests run side by side, each Obsidian on a virtual display of its own. With a real screen (`DISPLAY` set, macOS or Windows) they run one at a time, as they would take each other's focus. `--workers=1` does the same anywhere.
 
 ## Write a test
 
@@ -51,6 +52,7 @@ The `obsidian` fixture gives you:
 - `vaultPath`: the vault copy on disk, to read what a test wrote.
 - `openSettings(tab)`: opens **Settings** on a tab, such as `'Compass'`, and returns its window: `setting(name)` finds one setting's row, and `close()` closes Settings and gives the vault window focus back. Obsidian 1.15 opens Settings in a window of its own, so assert on its `page`, not the vault window's.
 - `reload()`: reloads the vault window and waits for Compass to load again, as restarting Obsidian would.
+- `passTime(seconds)`: moves the vault window's clock forward, for a test of something Compass does after a long delay. It needs `launch.controlClock`.
 - `emulateMobile()`: switches Obsidian to its mobile layout (`app.emulateMobile`), which reloads the vault window, and waits for Compass to load again. Mobile has no status bar, and the ribbon is in the left sidebar.
 
 `launch.files` writes more files into the vault copy, by vault path, for content too big or repetitive to commit, such as hundreds of generated notes. `launch.secrets` puts secrets in Obsidian's secret storage, by name, before Compass loads: `{ secrets: { voyage: 'pa-test' }, settings: { similarNotes: true, voyageKeySecret: 'voyage' } }` starts with Similar notes on and a key set. The container has no keyring, so Obsidian stores them unencrypted there, and a notice says so when the window reloads; use made-up keys only. `launch.beforePlugins(page)` runs in the vault window before Compass loads, for example to start recording what its status bar shows from the first lint on.
@@ -65,6 +67,8 @@ Write a test that does the bug's steps and asserts the correct behaviour. Run it
 
 ## Tips
 
+- Don't sit out a delay of more than a few seconds: set `launch.controlClock` and call `passTime`. The timers and `Date` in the vault window move together, while files, requests and Obsidian itself stay real, so before asserting that something did *not* happen, still wait a moment in real time for it to arrive.
+- Tests run side by side, so don't share files, ports or anything else outside the test's own vault.
 - Use `page.keyboard.insertText` to type Markdown into a note: `keyboard.type` triggers the editor's auto-pairing of brackets and quotes.
 - Containers have no system trash, so deleting a note fails there. Set `app.vault.setConfig('trashOption', 'local')` first to delete into the vault's `.trash` folder.
 - Press shortcuts with `ControlOrMeta` and a lowercase key (`ControlOrMeta+p`): it is Cmd on macOS and Ctrl elsewhere, and Obsidian ignores `Control+P`.

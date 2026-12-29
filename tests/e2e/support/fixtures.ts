@@ -38,6 +38,11 @@ export interface Obsidian extends ObsidianApp {
 	reload(): Promise<void>;
 	/** Switches Obsidian to mobile emulation, which reloads the vault window, and waits for the plugin again. */
 	emulateMobile(): Promise<void>;
+	/**
+	 * Moves the vault window's clock forward, running the timers that come due, so that a test needn't sit out
+	 * a long delay. Needs `launch.controlClock`.
+	 */
+	passTime(seconds: number): Promise<void>;
 }
 
 export interface SettingsWindow {
@@ -94,6 +99,15 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 					await waitForPlugin(page, 30_000);
 				},
 				emulateMobile: () => emulateMobile(page),
+				passTime: async (seconds) => {
+					if (!launch.controlClock) throw new Error('passTime needs launch.controlClock');
+					// A second at a time, with a real pause, so that file work and requests a timer starts can finish
+					// and set the next timer, as they would have.
+					for (let passed = 0; passed < seconds; passed++) {
+						await page.clock.runFor(1000);
+						await page.waitForTimeout(20);
+					}
+				},
 			});
 		} finally {
 			if (testInfo.status !== testInfo.expectedStatus) await capture(page, 'failure').catch(() => undefined);
