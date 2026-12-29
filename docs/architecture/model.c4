@@ -16,6 +16,7 @@ model {
       link ../../src/commands/lint.ts
       link ../../src/commands/note-menu.ts
       link ../../src/utils/constants.ts
+      link ../../src/utils/error-message.ts
     }
 
     settings = component 'Settings' {

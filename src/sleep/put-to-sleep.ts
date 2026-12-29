@@ -2,6 +2,7 @@ import { Notice, TFile } from 'obsidian';
 import { addNoteMenuItem } from '../commands/note-menu';
 import type CompassPlugin from '../main';
 import { notANoteProblem, sleepingFolderProblem } from '../lint/vault-notes';
+import { errorMessage } from '../utils/error-message';
 import { noteKind, pathInFolder } from '../utils/folder-path';
 
 const NAME = 'Put to sleep';
@@ -50,7 +51,7 @@ export async function putToSleep(plugin: CompassPlugin, note: TFile): Promise<vo
 	} catch (error) {
 		// Obsidian moves the note before it updates links, so the note may have moved even though this failed.
 		const failure = note.path === path ? 'The note is asleep, but links to it may not be updated' : "Couldn't put the note to sleep";
-		new Notice(`${failure}: ${error instanceof Error ? error.message : String(error)}`);
+		new Notice(`${failure}: ${errorMessage(error)}`);
 	}
 }
 

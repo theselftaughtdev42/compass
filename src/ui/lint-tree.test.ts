@@ -12,7 +12,6 @@ const ORPHAN: ReportIssue = {
 	detailParts: ['predecessor ', { path: 'Main/3.md', name: '3' }, " doesn't exist"],
 	rule: 'N3',
 	ruleSummary: "A note's predecessor exists.",
-	actions: [],
 };
 
 /** Adds each note as a link named for it. */

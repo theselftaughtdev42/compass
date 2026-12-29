@@ -1,7 +1,7 @@
 import { App, normalizePath, Platform, PluginSettingTab, SecretComponent, Setting, SettingDefinitionItem, TFolder } from 'obsidian';
 import type CompassPlugin from './main';
-import { TITLE_HEADING_MODES, type TitleHeadingMode } from 'dotted-folgezettel';
-import type { CompassSettings } from './settings-defaults';
+import type { TitleHeadingMode } from 'dotted-folgezettel';
+import { type CompassSettings, isTitleHeadingMode } from './settings-defaults';
 import { INDEX_FOLDER } from './utils/constants';
 import { areFoldersSame, NO_FOLDER, NoteFolders, renamedFolderPath, VAULT_ROOT } from './utils/folder-path';
 
@@ -178,7 +178,7 @@ const CONTROL_VALUE_PARSERS: ControlValueParsers = {
 	mainNotesFolder: asFolder,
 	sleepingFolder: asFolder,
 	showInStatusBar: asBoolean,
-	titleHeading: (value) => (TITLE_HEADING_MODES.includes(value as TitleHeadingMode) ? (value as TitleHeadingMode) : undefined),
+	titleHeading: (value) => (isTitleHeadingMode(value) ? value : undefined),
 	onlyCountH1Headings: asBoolean,
 	allowIdInHeading: asBoolean,
 	similarNotes: asBoolean,

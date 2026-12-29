@@ -140,11 +140,10 @@ describe('buildReport', () => {
 		]);
 	});
 
-	it('gives each issue its rule summary and an empty actions list', () => {
+	it('gives each issue its rule summary', () => {
 		const [issue] = report([note('Loose')]).unsortable[0]?.issues ?? [];
 		expect(issue).toMatchObject({
 			ruleSummary: "A main note's filename starts with a valid Dotted Folgezettel ID.",
-			actions: [],
 		});
 	});
 

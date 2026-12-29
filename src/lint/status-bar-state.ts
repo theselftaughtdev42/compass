@@ -6,7 +6,7 @@
 import { LintRun } from './lint-store';
 
 /** The lint store's state the status bar item reads. */
-export interface StatusBarStoreState {
+interface StatusBarStoreState {
 	run: LintRun | null;
 	/** Whether a main notes folder is set. */
 	folderIsSet: boolean;

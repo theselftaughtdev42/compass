@@ -133,6 +133,11 @@ export class CompassView extends ItemView {
 			});
 			return;
 		}
+		this.renderLint(panel, tab);
+	}
+
+	/** Draws **All notes** or **This note**: the report from the run, or why there is none. */
+	private renderLint(panel: HTMLElement, tab: Exclude<PanelTabId, 'similar'>): void {
 		const view = panelView({ store: this.store, tab, mainNoteActive: this.mainNoteActive() });
 		switch (view.kind) {
 			case 'no-folder':
@@ -142,44 +147,42 @@ export class CompassView extends ItemView {
 				});
 				return;
 			case 'missing-folder':
-				renderEmptyState(panel, {
-					icon: 'alert-triangle',
-					text: missingFolderMessage(view.folder),
-				});
+				renderEmptyState(panel, { icon: 'alert-triangle', text: missingFolderMessage(view.folder) });
 				return;
 			case 'linting':
 				renderEmptyState(panel, { icon: 'loader', text: 'Linting…' });
 				return;
+			case 'no-active-note':
+				renderEmptyState(panel, { icon: 'file-question', text: this.noNoteText() });
+				return;
+			default:
+				this.renderReport(panel, this.reportFor(view.run));
 		}
+	}
 
-		if (view.kind === 'no-active-note') {
-			renderEmptyState(panel, { icon: 'file-question', text: this.noNoteText() });
-			return;
-		}
-
-		const report = this.reportFor(view.run);
-		const { scope } = report;
+	private renderReport(panel: HTMLElement, report: LintReport): void {
+		const isNote = report.scope.kind === 'note';
 		const clean = report.issues.length === 0;
 
 		const header = panel.createDiv({ cls: 'compass-lint-header' });
-		if (scope.kind === 'note') {
-			header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
-		}
+		if (isNote) header.createDiv({ cls: 'compass-lint-scope', text: report.scopeName });
 		if (!clean) header.createDiv({ cls: 'compass-lint-summary', text: report.summary });
 		if (report.elsewhereHint) header.createDiv({ cls: 'compass-lint-meta', text: report.elsewhereHint });
 
 		if (clean) {
 			renderEmptyState(panel, { icon: 'circle-check', text: report.summary });
-			return;
+		} else if (isNote) {
+			// **This note** has one group, named in the header already: list its issues without a group header.
+			const issues = panel.createDiv({ cls: 'compass-lint-issues' });
+			renderIssues(issues, report.issues, (parent, note) => this.addNoteLink(parent, note));
+		} else {
+			this.renderSections(panel, report);
 		}
+	}
 
+	/** Draws every note's issues, in sections by what is wrong with its ID or place. */
+	private renderSections(panel: HTMLElement, { unsortable, sorted, subfolder, idFirstHint }: LintReport): void {
 		const addNoteLink = (parent: HTMLElement, note: NoteRef) => this.addNoteLink(parent, note);
-		// **This note** has one group, named in the header already: list its issues without a group header.
-		if (scope.kind === 'note') {
-			renderIssues(panel.createDiv({ cls: 'compass-lint-issues' }), report.issues, addNoteLink);
-			return;
-		}
-		const { unsortable, sorted, subfolder, idFirstHint } = report;
 		// Sections get a header only when there is more than one of them.
 		const headed = [unsortable, sorted, subfolder].filter((groups) => groups.length > 0).length > 1;
 		if (unsortable.length > 0) {

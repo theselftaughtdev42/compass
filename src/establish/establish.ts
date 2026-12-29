@@ -3,6 +3,7 @@ import { newNoteBasename, NewNotePlan, planNewChain } from 'dotted-folgezettel';
 import { TitleModal } from '../create/title-modal';
 import { mainNoteIds, mainNotesFolderProblem, saveEdits } from '../lint/vault-notes';
 import type CompassPlugin from '../main';
+import { errorMessage } from '../utils/error-message';
 import { basenameOf, noteKind, pathInFolder } from '../utils/folder-path';
 import { placeBeside } from './place';
 import { withTitleHeading } from './title-heading';
@@ -89,7 +90,7 @@ async function establish(plugin: CompassPlugin, note: TFile, plan: Plan, title: 
 		// Not `vault.rename`: the file manager also updates links to the note, as the user has set in Obsidian.
 		await app.fileManager.renameFile(note, path);
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
+		const reason = errorMessage(error);
 		// Obsidian moves the note before it updates links, so the note may have moved even though this failed.
 		if (note.path === path) {
 			new Notice(`The note is established, but links to it may not be updated: ${reason}`);
