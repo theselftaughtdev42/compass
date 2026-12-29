@@ -1,5 +1,6 @@
 /** The Similar notes feature's state, request and results, kept free of `obsidian` imports so it can be tested. */
-import { idsOf, NewNotePlan, planBranch, planNewChain, planNextNote } from 'dotted-folgezettel';
+import { idsOf, NewNotePlan, planNewChain } from 'dotted-folgezettel';
+import { placeBeside, PlaceBeside } from '../establish/place';
 import type { LintState } from '../lint/lint-store';
 import { basenameOf, NoteKind, NoteRef } from '../utils/folder-path';
 import { NoteIndex, NoteIndexState, RankedNote, SearchFailure, waitingOnLint } from './note-index';
@@ -48,12 +49,11 @@ export interface SimilarNotesDeps {
 	mainNoteNames(): string[];
 	/** Puts the note at `path` to sleep, telling the user of any problem itself. */
 	putToSleep(path: string): void;
-}
-
-/** A place beside a similar note: its next note, or a branch off it. The start of a new chain is a place too, but beside no note. */
-export interface PlaceBeside {
-	kind: 'next' | 'branch';
-	id: string;
+	/**
+	 * Asks the user to confirm the title of the note at `path`, then establishes it beside the main note at `beside`,
+	 * or as a new chain if that is null, telling the user of any problem itself.
+	 */
+	establish(path: string, beside: string | null): void;
 }
 
 export interface SimilarNote extends NoteRef {
@@ -189,6 +189,11 @@ export class SimilarNotes {
 		if (this.asked) this.deps.putToSleep(this.asked.path);
 	}
 
+	/** Has the user confirm establishing the note asked about, beside the main note at `beside`, or as a new chain if that is null. */
+	establish(beside: string | null): void {
+		if (this.asked) this.deps.establish(this.asked.path, beside);
+	}
+
 	/** Takes note that a note was renamed or moved. */
 	noteRenamed(path: string, oldPath: string): void {
 		const { asked } = this;
@@ -270,14 +275,6 @@ export class SimilarNotes {
 		this.told = this.summary();
 		for (const listener of this.listeners) listener();
 	}
-}
-
-/** The next note after a last note, or the next free branch off any other main note. */
-function placeBeside(name: string, ids: ReadonlySet<string>): PlaceBeside | null {
-	const next = planNextNote(name, ids);
-	if (next.ok) return { kind: 'next', id: next.id };
-	const branch = planBranch(name, ids);
-	return branch.ok ? { kind: 'branch', id: branch.id } : null;
 }
 
 function named(path: string): NoteRef {

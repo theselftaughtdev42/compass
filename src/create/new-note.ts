@@ -1,7 +1,7 @@
 import { MarkdownView, Menu, Notice, TAbstractFile, TFile, TFolder } from 'obsidian';
 import type CompassPlugin from '../main';
-import { idsOf, newNoteBasename, NewNotePlan, planBranch, planNewChain, planNextNote } from 'dotted-folgezettel';
-import { mainNoteFiles, mainNotesFolderProblem } from '../lint/vault-notes';
+import { newNoteBasename, NewNotePlan, planBranch, planNewChain, planNextNote } from 'dotted-folgezettel';
+import { mainNoteIds, mainNotesFolderProblem } from '../lint/vault-notes';
 import { MENU_SECTION } from '../utils/constants';
 import { isFolderSet, noteKind, pathInFolder, VAULT_ROOT } from '../utils/folder-path';
 import { newNoteContent } from './new-note-content';
@@ -52,7 +52,7 @@ function addMenuItems(plugin: CompassPlugin, menu: Menu, file: TAbstractFile): v
 	const note = file instanceof TFile && noteKind(file.path, plugin.settings) === 'main' ? file : null;
 	const isFolder = file instanceof TFolder && isMainNotesFolder(file, folder);
 	if (!note && !isFolder) return;
-	const ids = existingIds(plugin);
+	const ids = mainNoteIds(plugin.app, plugin.settings);
 	for (const command of COMMANDS) {
 		let plan: NewNotePlan;
 		if (command.onNote) {
@@ -78,7 +78,7 @@ function runFromPalette(plugin: CompassPlugin, command: NewNoteCommand): void {
 		new Notice(problem);
 		return;
 	}
-	const ids = existingIds(plugin);
+	const ids = mainNoteIds(plugin.app, plugin.settings);
 	let plan: NewNotePlan;
 	if (command.onNote) {
 		const note = plugin.app.workspace.getActiveFile();
@@ -99,14 +99,22 @@ function runFromPalette(plugin: CompassPlugin, command: NewNoteCommand): void {
 }
 
 function askForTitle(plugin: CompassPlugin, command: NewNoteCommand, plan: NewNotePlan & { ok: true }): void {
-	new TitleModal(plugin.app, command.name, plan.id, (title) => createNote(plugin, plan, title)).open();
+	new TitleModal(plugin.app, {
+		heading: command.name,
+		id: plan.id,
+		button: 'Create',
+		submit: async (title, modal) => {
+			modal.close();
+			await createNote(plugin, plan, title);
+		},
+	}).open();
 }
 
 /** Creates the note at the top level of the main notes folder and opens it in the current tab, cursor at the end. */
 async function createNote(plugin: CompassPlugin, plan: NewNotePlan & { ok: true }, title: string): Promise<void> {
 	const { app, settings } = plugin;
 	// The ID may have been taken while the modal was open.
-	if (existingIds(plugin).has(plan.id)) {
+	if (mainNoteIds(app, settings).has(plan.id)) {
 		new Notice(`${plan.id} already exists`);
 		return;
 	}
@@ -129,12 +137,6 @@ async function createNote(plugin: CompassPlugin, plan: NewNotePlan & { ok: true 
 		editor.setCursor({ line: last, ch: editor.getLine(last).length });
 		editor.focus();
 	}
-}
-
-/** The IDs of every main note, as written. */
-function existingIds(plugin: CompassPlugin): Set<string> {
-	const files = mainNoteFiles(plugin.app, plugin.settings) ?? [];
-	return idsOf(files.map((file) => file.basename));
 }
 
 function isMainNotesFolder(folder: TFolder, mainNotesFolder: string): boolean {

@@ -105,6 +105,7 @@ describe('SimilarNotes, asking', () => {
 		);
 		const tryAgain = vi.fn();
 		const putToSleep = vi.fn();
+		const establish = vi.fn();
 		const similar = new SimilarNotes(
 			similarNotesDeps({
 				settings: () => ({ similarNotes: world.on, voyageKeySecret: 'voyage' }),
@@ -116,6 +117,7 @@ describe('SimilarNotes, asking', () => {
 				mainNoteNames: () =>
 					[...kinds].filter(([, kind]) => kind === 'main').map(([path]) => path.slice(path.indexOf('/') + 1, -3)),
 				putToSleep,
+				establish,
 			}),
 		);
 		const change = async (changed: Partial<typeof world>) => {
@@ -123,7 +125,7 @@ describe('SimilarNotes, asking', () => {
 			similar.refresh();
 			await settle();
 		};
-		return { similar, kinds, answers, findSimilar, tryAgain, putToSleep, change };
+		return { similar, kinds, answers, findSimilar, tryAgain, putToSleep, establish, change };
 	}
 	const settle = () => new Promise((resolve) => setTimeout(resolve));
 	const ask = async (similar: SimilarNotes, path = 'Inbox/Idea.md') => {
@@ -198,6 +200,17 @@ describe('SimilarNotes, asking', () => {
 		kinds.set('Sleeping/Idea.md', 'sleeping');
 		similar.noteRenamed('Sleeping/Idea.md', 'Inbox/Idea.md');
 		expect(results(similar)).toMatchObject({ note: { path: 'Sleeping/Idea.md' }, canSleep: false });
+	});
+
+	it('establishes the note asked about at the place picked', async () => {
+		const { similar, establish } = asking();
+		similar.establish(null);
+		expect(establish).not.toHaveBeenCalled();
+		await ask(similar);
+		similar.establish('Main/1b-Last.md');
+		expect(establish).toHaveBeenLastCalledWith('Inbox/Idea.md', 'Main/1b-Last.md');
+		similar.establish(null);
+		expect(establish).toHaveBeenLastCalledWith('Inbox/Idea.md', null);
 	});
 
 	it('follows renames of the notes it lists', async () => {

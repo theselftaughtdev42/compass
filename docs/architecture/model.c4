@@ -5,7 +5,7 @@ model {
 
   compass = system 'Compass' {
     description '''
-      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules, creates new main notes with the right ID, and moves notes with no place yet to the Sleeping folder. If the user turns on Similar notes, it also has Voyage embed main notes and sleeping notes, and lists the ones most similar to a note the user asks about, with the place each offers.
+      Obsidian plugin that lints main notes against the Dotted Folgezettel note rules, creates new main notes with the right ID, and moves notes with no place yet to the Sleeping folder. If the user turns on Similar notes, it also has Voyage embed main notes and sleeping notes, lists the ones most similar to a note the user asks about, with the place each offers, and establishes the note at the place the user picks.
 
       There is no Container view: Compass is one bundled script running in Obsidian\'s process, and its settings are stored by Obsidian, so a Container view would hold a single box.
     '''
@@ -61,13 +61,18 @@ model {
     }
 
     note-creation = component 'Note creation' {
-      description 'New next note, New branch and New chain: asks for the new note\'s title, writes its previous link and heading, creates and opens it'
+      description 'New next note, New branch and New chain: asks for the new note\'s title, writes its previous link and heading, creates and opens it; its title modal also serves Establishing'
       link ../../src/create/
     }
 
     put-to-sleep = component 'Put to sleep' {
       description 'Moves a note that isn\'t a main note to the Sleeping folder, or says why it can\'t'
       link ../../src/sleep/put-to-sleep.ts
+    }
+
+    establishing = component 'Establishing' {
+      description 'Turns an existing note into a main note at the place the user picked: confirms its title, works the place out again, sets its previous link and heading, then renames and moves it in one step'
+      link ../../src/establish/
     }
 
     similar-notes = component 'Similar notes' {
@@ -100,8 +105,12 @@ model {
     similar-notes -> plugin 'reads settings from, and adds its file menu item and opens the Compass panel through'
     similar-notes -> note-index 'finds the notes most similar to a given one, and has processing that stopped go on, using'
     similar-notes -> lint-store 'holds results back until lint results are clean, as told by'
-    similar-notes -> vault-notes 'tells main notes and sleeping notes apart and names them using'
+    similar-notes -> vault-notes 'tells main notes and sleeping notes apart, names them and saves the open note using'
     similar-notes -> put-to-sleep 'puts the note asked about to sleep using'
+    similar-notes -> establishing 'works out the place beside each similar note, and establishes the note asked about, using'
+    establishing -> note-creation 'asks for the title with the modal of'
+    establishing -> vault-notes 'checks the main notes folder and what a note is, lists main notes\' IDs and saves the open note using'
+    establishing -> plugin 'reads the folder and title heading settings from'
     settings -> similar-notes 'includes the feature\'s settings and shows the name of a missing key, as defined by'
     compass-panel -> similar-notes 'shows the feature\'s state, request and results from, and passes on what the user picks to'
 
@@ -157,7 +166,7 @@ model {
     link https://www.voyageai.com
   }
 
-  user -> compass 'reviews lint issues, creates notes, puts notes to sleep, asks for similar notes, changes settings using'
+  user -> compass 'reviews lint issues, creates notes, puts notes to sleep, asks for similar notes, establishes notes, changes settings using'
   user -> obsidian 'edits notes using'
 
   compass -> dotted-folgezettel 'parses IDs, lints main notes and plans new notes and places using'
@@ -167,7 +176,7 @@ model {
   compass -> obsidian 'saves settings to'
   compass -> obsidian 'keeps the Voyage key in the secret storage of'
   compass -> obsidian 'creates and opens notes using'
-  compass -> obsidian 'moves notes to the Sleeping folder using'
+  compass -> obsidian 'moves notes to the Sleeping folder, and establishes notes in the main notes folder, using'
 
   compass -> obsidian 'reads notes and keeps the index files in the vault of'
   compass -> voyage 'sends the text of main notes, sleeping notes and notes the user asks about to'
@@ -178,17 +187,19 @@ model {
   compass.compass-rules -> dotted-folgezettel 'runs the standard\'s lint, then checks previous links using the ID helpers of'
   compass.lint-report -> dotted-folgezettel 'reads Dotted Folgezettel IDs from'
 
-  compass.similar-notes -> dotted-folgezettel 'plans the place beside each similar note and a new chain using'
+  compass.similar-notes -> dotted-folgezettel 'plans a new chain using'
+  compass.establishing -> dotted-folgezettel 'plans places, names the note and checks its heading using'
   compass.note-index -> dotted-folgezettel 'takes the ID off main notes\' titles using'
 
   compass.plugin -> obsidian 'listens to note events, adds the panel, commands, file menu items and ribbon icon, saves settings, reads the Voyage key from secret storage using'
   compass.settings -> obsidian 'adds the settings tab, listens to folder renames, lets the user store the Voyage key using'
-  compass.vault-notes -> obsidian 'walks the main notes folder and the Sleeping folder, reads the metadata cache using'
-  compass.similar-notes -> obsidian 'adds a command, saves the open note, listens to renames, shows notices using'
+  compass.vault-notes -> obsidian 'walks the main notes folder and the Sleeping folder, reads the metadata cache, saves open notes using'
+  compass.similar-notes -> obsidian 'adds a command, listens to renames, shows notices using'
   compass.note-index -> obsidian 'listens to note and index file events, reads notes, keeps the index files and sends requests using'
   compass.embedding-service -> voyage 'sends note texts to'
   compass.compass-panel -> obsidian 'listens to note events, opens notes using'
   compass.status-bar -> obsidian 'adds the status bar item to'
   compass.note-creation -> obsidian 'adds file menu items, creates notes in the vault, opens them in the workspace using'
+  compass.establishing -> obsidian 'reads headings from the metadata cache, edits notes, renames and moves them with the file manager, shows notices using'
   compass.put-to-sleep -> obsidian 'adds a command, moves notes with the file manager, shows notices using'
 }

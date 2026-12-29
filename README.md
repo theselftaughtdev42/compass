@@ -10,7 +10,7 @@ Dotted Folgezettel is a flavour of classic Folgezettel. Classic IDs alternate nu
 - **Lint checks**: missing, malformed and duplicate IDs; orphans and skipped branches; missing or mismatched previous links; and, optionally, headings that don't match the note's title. See the [note rules](packages/core/spec/dotted-folgezettel-ids.md#5-note-rules) and the [Compass rules](docs/spec/compass-rules.md) for what each check flags.
 - **New notes**: right-click a main note in the file explorer, or run the command on the open note, for **New next note** (on a last note: `3a` → `3b`), **New branch** (once the next note exists: `3a` → `3a1`, or the next free `3a.1`) and **New chain** (the next unused root: `5a`). Compass picks the ID, asks for a title and adds the previous link.
 - **Sleeping notes**: right-click a note with no place among your main notes yet, or run the command on the open note, and choose **Put to sleep** to move it to your Sleeping folder. Compass never lints sleeping notes.
-- **Similar notes** (off until you turn it on): right-click a note with no place yet, or run the command on the open note, and choose **Find similar notes** to see which notes are close to it in meaning and the place each offers. It uses Voyage, an online service, with your own key. See [Similar notes](#similar-notes).
+- **Similar notes** (off until you turn it on): right-click a note with no place yet, or run the command on the open note, and choose **Find similar notes** to see which notes are close to it in meaning, then select a place to establish the note there. It uses Voyage, an online service, with your own key. See [Similar notes](#similar-notes).
 - **Always up to date**: Compass lints when Obsidian starts, and again when a main note, the main notes folder or a setting changes. **Compass: Show lint issues for this note** and **Compass: Show lint issues for all notes** open the panel on either tab.
 
 ## Install
@@ -61,7 +61,15 @@ To find where a note belongs, run **Compass: Find similar notes** on it, or righ
 - **Strong** or **Weak**: how similar it is. Notes that aren't similar enough are left out, and the tab says if there are none.
 - **The place it offers**: its next note if it is a last note, otherwise its next free branch. A sleeping note offers none, as it isn't in a chain.
 
-Below them are the ID a new chain would get and **Put to sleep**. This version only shows places: to use one, rename and move the note yourself.
+Below them are the ID a new chain would get and **Put to sleep**.
+
+To establish the note, making it a main note, select a place or the new chain and confirm its title. Nothing changes until you do. Compass then:
+
+- sets its previous link, replacing any it has, or removes it for a new chain;
+- corrects or adds its heading, if you have the title heading check on and the note needs it;
+- renames it with its ID and title and moves it to the main notes folder. Obsidian updates links to it as you have set.
+
+If main notes changed while you were confirming and the place has been taken, Compass offers the new one. If establishing fails, the note stays where it was and the title you typed is kept, so you can try again.
 
 Results stay while you open the notes listed, until you ask again or close Obsidian. If main notes or sleeping notes change meanwhile, the tab says that some are out of date and offers **Ask again**. While notes are still being prepared, or a lint is due, your request waits. With lint issues the tab shows no results, only a link to the issues, and carries on once they are fixed. If a request fails, the tab says why and offers **Try again**.
 

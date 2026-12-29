@@ -1,12 +1,12 @@
 import { missingFolderMessage } from '../lint/vault-notes';
 import type { NoteIndexState, SearchFailure, StopReason } from '../similar-notes/note-index';
-import type { PlaceBeside, SimilarNote, SimilarNotes, SimilarNotesRequest } from '../similar-notes/similar-notes';
+import type { SimilarNote, SimilarNotes, SimilarNotesRequest } from '../similar-notes/similar-notes';
 import { INDEX_FOLDER } from '../utils/constants';
 import type { NoteRef } from '../utils/folder-path';
 import { EmptyStateOptions, PanelAction, renderAction, renderEmptyState } from './panel-chrome';
 
 export interface SimilarNotesTabOptions {
-	similarNotes: Pick<SimilarNotes, 'state' | 'missingKey' | 'request' | 'tryAgain' | 'putToSleep'>;
+	similarNotes: Pick<SimilarNotes, 'state' | 'missingKey' | 'request' | 'tryAgain' | 'putToSleep' | 'establish'>;
 	index: NoteIndexState;
 	/** The main notes folder set, if it doesn't exist. */
 	missingFolder: string | null;
@@ -114,19 +114,26 @@ function renderResults(panel: HTMLElement, results: Results, { similarNotes, add
 
 	if (similar.length === 0) renderEmptyState(panel, { icon: 'search-x', text: 'No similar notes found.' });
 	const list = panel.createDiv({ cls: 'compass-similar-notes' });
-	for (const one of similar) renderSimilarNote(list, one, addNoteLink);
+	for (const one of similar) renderSimilarNote(list, one, { similarNotes, addNoteLink });
 
 	panel.createDiv({ cls: 'compass-lint-section', text: 'Other options' });
-	const chain = newChain.ok ? `New chain: ${newChain.id}` : `No new chain: ${newChain.reason}`;
-	panel.createDiv({ cls: 'compass-similar-new-chain', text: chain });
-	if (!canSleep) return;
-	const button = panel.createEl('button', { cls: 'compass-similar-sleep', text: 'Put to sleep' });
-	// Not registerDomEvent: the button goes away on the next render, and its listener with it.
-	button.addEventListener('click', () => similarNotes.putToSleep());
+	const chain = panel.createDiv({ cls: 'compass-similar-new-chain' });
+	if (newChain.ok) renderButton(chain, { text: `New chain: ${newChain.id}`, onSelect: () => similarNotes.establish(null) });
+	else chain.setText(`No new chain: ${newChain.reason}`);
+	if (canSleep) renderButton(panel, { text: 'Put to sleep', onSelect: () => similarNotes.putToSleep() }, 'compass-similar-sleep');
 }
 
-/** A similar note's name and how similar it is, with the place it offers underneath. */
-function renderSimilarNote(list: HTMLElement, note: SimilarNote, addNoteLink: SimilarNotesTabOptions['addNoteLink']): void {
+function renderButton(parent: HTMLElement, { text, onSelect }: PanelAction, cls?: string): void {
+	// Not registerDomEvent: the button goes away on the next render, and its listener with it.
+	parent.createEl('button', { cls, text }).addEventListener('click', onSelect);
+}
+
+/** A similar note's name and how similar it is, with the place it offers underneath, which establishes the note asked about there. */
+function renderSimilarNote(
+	list: HTMLElement,
+	note: SimilarNote,
+	{ similarNotes, addNoteLink }: Pick<SimilarNotesTabOptions, 'similarNotes' | 'addNoteLink'>,
+): void {
 	const item = list.createDiv({ cls: 'compass-similar-note' });
 	const row = item.createDiv({ cls: 'compass-similar-note-row' });
 	addNoteLink(row.createDiv({ cls: 'compass-similar-note-name' }), note);
@@ -134,11 +141,13 @@ function renderSimilarNote(list: HTMLElement, note: SimilarNote, addNoteLink: Si
 		cls: `compass-similar-strength mod-${note.strength}`,
 		text: note.strength === 'strong' ? 'Strong' : 'Weak',
 	});
-	const detail = note.asleep ? 'Sleeping' : placeText(note.place);
-	if (detail) item.createDiv({ cls: 'compass-similar-place', text: detail });
+	const { asleep, place, path } = note;
+	if (asleep) item.createDiv({ cls: 'compass-similar-place', text: 'Sleeping' });
+	if (!place) return;
+	const offer = item.createDiv({ cls: 'compass-similar-place' });
+	renderButton(offer, { text: placeText(place), onSelect: () => similarNotes.establish(path) });
 }
 
-function placeText(place: PlaceBeside | null): string {
-	if (!place) return '';
+function placeText(place: NonNullable<SimilarNote['place']>): string {
 	return `${place.kind === 'next' ? 'Next note' : 'Branch'}: ${place.id}`;
 }

@@ -1,4 +1,5 @@
-import { App, TFile, TFolder, Vault } from 'obsidian';
+import { App, MarkdownView, TFile, TFolder, Vault } from 'obsidian';
+import { idsOf } from 'dotted-folgezettel';
 import { CompassNoteInput } from '../compass-rules/lint';
 import { areFoldersSame, isFolderSet, isLinted, NoteFolders, noteKind, VAULT_ROOT } from '../utils/folder-path';
 
@@ -32,6 +33,11 @@ export function mainNoteFiles(app: App, folders: NoteFolders): TFile[] | null {
 	if (folder === undefined) return [];
 	if (!folder) return null;
 	return folder.children.filter((file): file is TFile => file instanceof TFile && noteKind(file.path, folders) === 'main');
+}
+
+/** The IDs of every main note, as written. */
+export function mainNoteIds(app: App, folders: NoteFolders): Set<string> {
+	return idsOf((mainNoteFiles(app, folders) ?? []).map((file) => file.basename));
 }
 
 /** Every sleeping note, in subfolders of the Sleeping folder too. None if that folder isn't set or doesn't exist. */
@@ -71,6 +77,19 @@ export function sleepingFolderProblem(app: App, folders: NoteFolders): string | 
 /** Why a command that works on a note can't use `file`, or null if it is a note. */
 export function notANoteProblem(file: TFile): string | null {
 	return file.extension === 'md' ? null : `"${file.name}" isn't a note`;
+}
+
+/** Saves what the user has just typed in `note`, which Obsidian does a moment later, so that it is used as it is. */
+export async function saveEdits(app: App, note: TFile): Promise<void> {
+	const views = app.workspace.getLeavesOfType('markdown').map(({ view }) => view);
+	for (const view of views) {
+		if (!(view instanceof MarkdownView) || view.file !== note) continue;
+		try {
+			await view.save();
+		} catch {
+			// Obsidian tries again itself. Meanwhile the note is used as last saved.
+		}
+	}
 }
 
 /** What to tell the user when the main notes folder set doesn't exist. */

@@ -61,6 +61,7 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	const isMainNote = (file: ObsidianFile) => file.path.startsWith('Main/');
 	const similarSettings = { similarNotes, voyageKeySecret: '' };
 	const putToSleep = vi.fn();
+	const establish = vi.fn();
 	const tryAgain = vi.fn();
 	/** What asking for similar notes finds. */
 	const search = { result: { ok: true, notes: [] } as SearchResult };
@@ -73,6 +74,7 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 			noteKind: (path) => (files.has(path) ? noteKind(path, folders) : null),
 			mainNoteNames: () => [...files].filter((path) => path.startsWith('Main/')).map((path) => path.slice(5, -3)),
 			putToSleep,
+			establish,
 		}),
 	);
 	/** Changes the Similar notes settings, as the settings tab does. */
@@ -97,7 +99,7 @@ async function setup({ settings = {}, notes = NOTES, active = null as string | n
 	const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...args);
 	const emptyText = () => texts(el, '.compass-lint-empty-text')[0];
 	const groups = () => texts(el, '.compass-lint-group > .tree-item-self .tree-item-inner');
-	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar, setIndex, similar, search, putToSleep, tryAgain };
+	return { view, store, relint, el, files, fire, emptyText, groups, openFile, getLeaf, lintSettings, vaultNotes, setSimilar, setIndex, similar, search, putToSleep, establish, tryAgain };
 }
 
 beforeEach(() => {
@@ -312,6 +314,14 @@ describe('CompassView', () => {
 				await Promise.resolve();
 				expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ path: 'Main/1a-B.md' }));
 				expect(texts(el, '.compass-similar-note-name')).toHaveLength(2);
+			});
+
+			it('establishes the note at the place or new chain picked', async () => {
+				const { el, establish } = await asked(FOUND);
+				el.querySelector<HTMLElement>('.compass-similar-place button')!.click();
+				expect(establish).toHaveBeenLastCalledWith('Inbox/Idea.md', 'Main/1a-B.md');
+				el.querySelector<HTMLElement>('.compass-similar-new-chain button')!.click();
+				expect(establish).toHaveBeenLastCalledWith('Inbox/Idea.md', null);
 			});
 
 			it('says nothing is similar, still offering a new chain and putting the note to sleep', async () => {
