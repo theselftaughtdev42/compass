@@ -1,9 +1,9 @@
-import { getFrontMatterInfo, Notice, TFile } from 'obsidian';
+import { App, getFrontMatterInfo, normalizePath, Notice, parseYaml, TFile } from 'obsidian';
 import { newNoteBasename, NewNotePlan, planNewChain } from 'dotted-folgezettel';
 import { TitleModal } from '../create/title-modal';
 import { mainNoteIds, mainNotesFolderProblem, saveEdits } from '../lint/vault-notes';
 import type CompassPlugin from '../main';
-import { noteKind, pathInFolder } from '../utils/folder-path';
+import { basenameOf, noteKind, pathInFolder } from '../utils/folder-path';
 import { placeBeside } from './place';
 import { withTitleHeading } from './title-heading';
 
@@ -67,18 +67,24 @@ function planEstablishing({ app, settings }: CompassPlugin, note: TFile, beside:
  */
 async function establish(plugin: CompassPlugin, note: TFile, plan: Plan, title: string): Promise<string | null> {
 	const { app, settings } = plugin;
-	const basename = newNoteBasename(plan.id, title);
-	const path = pathInFolder(settings.mainNotesFolder, `${basename}.md`);
+	// As Obsidian will name it: it replaces characters such as non-breaking spaces, so the heading must have them replaced too.
+	const path = normalizePath(pathInFolder(settings.mainNotesFolder, `${newNoteBasename(plan.id, title)}.md`));
+	const basename = basenameOf(path);
 	let original: string | null = null;
 	let written = '';
 	try {
 		await saveEdits(app, note);
+		await cacheUpToDate(app);
 		original = written = await app.vault.read(note);
 		// The heading first, as where it is comes from Obsidian's reading of the unchanged text.
-		if (withHeading(plugin, note, original, basename) !== original) {
-			written = await app.vault.process(note, (text) => withHeading(plugin, note, text, basename));
+		const headed = withHeading(plugin, note, original, basename);
+		if (headed !== original) {
+			written = await app.vault.process(note, (text) => {
+				if (text !== original) throw new Error('its text has just changed, so try again');
+				return headed;
+			});
 		}
-		await setPreviousLink(plugin, note, plan.previous);
+		await setPreviousLink(app, note, written, plan.previous);
 		written = await app.vault.read(note);
 		// Not `vault.rename`: the file manager also updates links to the note, as the user has set in Obsidian.
 		await app.fileManager.renameFile(note, path);
@@ -104,11 +110,25 @@ function withHeading({ app, settings }: CompassPlugin, note: TFile, text: string
 	return withTitleHeading({ text, contentStart: getFrontMatterInfo(text).contentStart, heading }, basename, settings);
 }
 
-/** Makes `previous` the only previous link of `note`, or removes any it has if that is null. */
-async function setPreviousLink({ app }: CompassPlugin, note: TFile, previous: string | null): Promise<void> {
-	const isPrevious = (key: string) => key.toLowerCase() === 'previous';
+/**
+ * Resolves once Obsidian's metadata cache has read every file as it is now. Obsidian doesn't document this method, but
+ * waits on it itself before it renames a file. Without it, a heading changed a moment ago could be missed.
+ */
+function cacheUpToDate({ metadataCache }: App): Promise<void> {
+	const { onCleanCache } = metadataCache as { onCleanCache?: (callback: () => void) => void };
+	return new Promise((resolve) => (onCleanCache ? onCleanCache.call(metadataCache, resolve) : resolve()));
+}
+
+/** Makes `previous` the only previous link of `note`, whose text is `text`, or removes any it has if that is null. */
+async function setPreviousLink(app: App, note: TFile, text: string, previous: string | null): Promise<void> {
+	const { frontmatter } = getFrontMatterInfo(text);
 	// Obsidian rewrites the properties even if nothing in them changes.
-	if (previous === null && !Object.keys(app.metadataCache.getFileCache(note)?.frontmatter ?? {}).some(isPrevious)) return;
+	if (previous === null && !/previous/i.test(frontmatter)) return;
+	if (!holdsProperties(frontmatter)) {
+		if (previous === null) return;
+		throw new Error('it starts with text between two "---" lines, where its properties go. Add a blank line above the first and try again');
+	}
+	const isPrevious = (key: string) => key.toLowerCase() === 'previous';
 	await app.fileManager.processFrontMatter(note, (properties: Record<string, unknown>) => {
 		// Obsidian takes `Previous` for the same property, but lint doesn't.
 		for (const key of Object.keys(properties)) {
@@ -116,6 +136,16 @@ async function setPreviousLink({ app }: CompassPlugin, note: TFile, previous: st
 		}
 		if (previous !== null) properties.previous = `[[${previous}]]`;
 	});
+}
+
+/**
+ * Whether `frontmatter`, what is between the `---` lines a note starts with, is properties or empty. Obsidian would
+ * replace anything else, such as a sentence between two horizontal rules, when setting a property.
+ */
+function holdsProperties(frontmatter: string): boolean {
+	if (frontmatter.trim() === '') return true;
+	const parsed: unknown = parseYaml(frontmatter);
+	return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
 }
 
 /** Puts the text of `note` back to `original`, unless something else has changed it since it was `written`. Returns whether it is back. */

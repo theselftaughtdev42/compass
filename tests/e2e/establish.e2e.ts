@@ -46,11 +46,12 @@ async function expectClean(obsidian: Obsidian, name: string): Promise<void> {
 }
 
 test.describe('with the title heading check on', () => {
+	const RULED = '---\nA quick thought\n---\nMore, similarity 1.\n';
 	test.use({
 		launch: {
 			...LAUNCH,
 			settings: { ...SETTINGS, titleHeading: 'required' },
-			files: { ...FILES, 'main/1.md': '', 'Inbox/Plain.md': '## Part\n\nSimilarity 1.\n' },
+			files: { ...FILES, 'main/1.md': '', 'Inbox/Plain.md': '## Part\n\nSimilarity 1.\n', 'Inbox/Ruled.md': RULED, 'Inbox/Bare.md': 'No heading, similarity 1.\n' },
 		},
 	});
 
@@ -96,6 +97,37 @@ test.describe('with the title heading check on', () => {
 		await expect.poll(() => activePath(page)).toBe('main/2a-Plain.md');
 		expect(read(obsidian, 'main/2a-Plain.md')).toBe('# Plain\n\n## Part\n\nSimilarity 1.\n');
 		await expectClean(obsidian, '2a-Plain');
+	});
+
+	test('a heading Obsidian has yet to read is corrected, with the title as Obsidian names the file', async ({ obsidian }) => {
+		const { page } = obsidian;
+		await alwaysUpdateLinks(page);
+		await ask(obsidian, 'Inbox/Bare.md');
+		await pick(page, 'Next note: 1c');
+		await title(page).fill('Tidy\u00a0cafe\u0301');
+		await page.evaluate(async () => {
+			const { metadataCache, vault } = (window as unknown as { app: SlowApp }).app;
+			const work = metadataCache.work.bind(metadataCache);
+			metadataCache.work = async (data) => {
+				await new Promise((resolve) => setTimeout(resolve, 1500));
+				return work(data);
+			};
+			await vault.process(vault.getFileByPath('Inbox/Bare.md'), () => '# Synced\n\nSimilarity 1.\n');
+		});
+		await confirm(page);
+		await expect.poll(() => activePath(page)).toBe('main/1c-Tidy caf\u00e9.md');
+		expect(read(obsidian, 'main/1c-Tidy caf\u00e9.md')).toBe('---\nprevious: "[[1b]]"\n---\n# Tidy caf\u00e9\n\nSimilarity 1.\n');
+		await expectClean(obsidian, '1c-Tidy caf\u00e9');
+	});
+
+	test('text between two rules at the top is never taken for properties and lost', async ({ obsidian }) => {
+		const { page } = obsidian;
+		await ask(obsidian, 'Inbox/Ruled.md');
+		await pick(page, 'Next note: 1c');
+		await confirm(page);
+		await expect(error(page)).toContainText('it starts with text between two "---" lines');
+		await obsidian.screenshot('rules-refused');
+		expect(read(obsidian, 'Inbox/Ruled.md')).toBe(RULED);
 	});
 });
 
@@ -191,3 +223,9 @@ test.describe('with the title heading check off', () => {
 		expect(read(obsidian, 'main/1c-Idea.md')).toBe(IDEA.replace('[[Welcome]]', '[[1b]]'));
 	});
 });
+
+/** The parts of Obsidian that a test slows the reading of notes with. */
+interface SlowApp {
+	metadataCache: { work(data: ArrayBuffer): Promise<unknown> };
+	vault: { getFileByPath(path: string): object | null; process(file: object | null, change: () => string): Promise<string> };
+}

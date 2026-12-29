@@ -21,7 +21,8 @@ export interface TextToHead {
  */
 export function withTitleHeading({ text, contentStart, heading }: TextToHead, basename: string, options: LintOptions): string {
 	if (headingMatchesTitle(heading, basename, options)) return text;
-	const title = titleFromBasename(basename);
+	// With no title, a heading that is the ID passes if the options allow it.
+	const title = titleFromBasename(basename) ?? (options.allowIdInHeading ? basename : null);
 	// The only way to pass would be to delete the user's heading.
 	if (title === null) throw new Error('it has a heading, so the title heading check needs it to have a title');
 	if (heading && countedHeading(heading, options) !== null) {

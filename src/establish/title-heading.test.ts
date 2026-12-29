@@ -33,6 +33,7 @@ describe('withTitleHeading', () => {
 		);
 		expect(headed('## Old\nText', { onlyCountH1Headings: false })).toBe('## New\nText');
 		expect(headed('# 1c-New\n')).toBe('# New\n');
+		expect(headed('# Old\n', { allowIdInHeading: true }, { basename: '1c' })).toBe('# 1c\n');
 	});
 
 	it('adds a heading above the text if none counts and one is required', () => {
