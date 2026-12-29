@@ -28,3 +28,23 @@ export async function expectSubfolder(page: Page, folder: string, name: string):
 		await expect(page.locator(`.nav-folder-title[data-path="${folder}/${name}"]`)).toHaveCount(1, { timeout: 1000 });
 	}).toPass({ timeout: 15_000 });
 }
+
+/** Expands every folder, so each note can be right-clicked. */
+export async function expandFolders(page: Page): Promise<void> {
+	const collapsed = page.locator('.nav-folder.is-collapsed > .nav-folder-title');
+	while (await collapsed.count()) await collapsed.first().click();
+}
+
+/** Right-clicks a note whose folder is expanded, and waits for its menu. */
+export async function rightClickNote(page: Page, note: string): Promise<void> {
+	await page.locator(`.nav-file-title[data-path="${note}"]`).click({ button: 'right' });
+	await expect(page.locator('.menu')).toBeVisible();
+}
+
+/** Obsidian sometimes drops an Escape sent the moment a menu opens: press it until the menu closes. */
+export async function closeMenu(page: Page): Promise<void> {
+	await expect(async () => {
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.menu')).toBeHidden({ timeout: 1000 });
+	}).toPass();
+}

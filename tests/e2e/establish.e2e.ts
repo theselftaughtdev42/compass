@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import type { Obsidian } from './support/fixtures';
 import type { ObsidianWindow } from './support/obsidian';
+import { activePath, openAndFocus } from './support/steps';
 
 const SETTINGS = { mainNotesFolder: 'main', sleepingFolder: 'Sleeping', similarNotes: true, voyageKeySecret: 'voyage' };
 const LAUNCH = { vault: 'basic', settings: SETTINGS, secrets: { voyage: 'pa-E2eMadeUpVoyageKey' } };
@@ -24,16 +25,13 @@ const pick = (page: Page, place: string) => panel(page).getByRole('button', { na
 const confirm = (page: Page) => modal(page).getByRole('button', { name: 'Establish' }).click();
 const read = (obsidian: Obsidian, file: string) => readFileSync(path.join(obsidian.vaultPath, file), 'utf8');
 const exists = (obsidian: Obsidian, file: string) => existsSync(path.join(obsidian.vaultPath, file));
-const activePath = (page: Page) =>
-	page.evaluate(() => (window as unknown as ObsidianWindow).app?.workspace.getActiveFile()?.path);
 
 /** Has Obsidian update links without asking, as **Automatically update internal links** does. */
 const alwaysUpdateLinks = (page: Page) =>
 	page.evaluate(() => (window as unknown as ObsidianWindow).app?.vault.setConfig('alwaysUpdateLinks', true));
 
 async function ask(obsidian: Obsidian, note = 'Inbox/Idea.md'): Promise<void> {
-	await obsidian.openNote(note);
-	await expect.poll(() => activePath(obsidian.page)).toBe(note);
+	await openAndFocus(obsidian, note);
 	await obsidian.runCommand('Compass: Find similar notes');
 	await expect(panel(obsidian.page).getByRole('button', { name: 'New chain' })).toBeVisible();
 }

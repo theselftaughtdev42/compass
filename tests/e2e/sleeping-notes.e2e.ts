@@ -2,24 +2,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
+import { closeMenu, expandFolders, rightClickNote } from './support/file-explorer';
 import type { Obsidian } from './support/fixtures';
 import { ObsidianWindow } from './support/obsidian';
+import { activePath, openAndFocus } from './support/steps';
 
 const IDEA = '---\ntags:\n  - later\n---\n# An idea\n\nNot settled, see [[1a]].\n';
-
-const activePath = (page: Page) =>
-	page.evaluate(() => (window as unknown as ObsidianWindow).app?.workspace.getActiveFile()?.path);
-
-/** Opens a note and waits until it has focus, or it can steal the palette's Enter. */
-async function open(obsidian: Obsidian, note: string): Promise<void> {
-	await obsidian.openNote(note);
-	await expect.poll(() => activePath(obsidian.page)).toBe(note);
-}
 
 /** Runs Put to sleep on the open note, checking it only says `message` and the note stays where it was. */
 async function expectRefused(obsidian: Obsidian, note: string, message: string): Promise<void> {
 	const { page } = obsidian;
-	await open(obsidian, note);
+	await openAndFocus(obsidian, note);
 	await obsidian.runCommand('Compass: Put to sleep');
 	const notice = page.locator('.notice', { hasText: message });
 	await expect(notice).toBeVisible();
@@ -28,25 +21,6 @@ async function expectRefused(obsidian: Obsidian, note: string, message: string):
 	await expect(notice).toBeHidden();
 	expect(await activePath(page)).toBe(note);
 	expect(existsSync(path.join(obsidian.vaultPath, note))).toBe(true);
-}
-
-/** Expands every folder in the file explorer, so each note can be right-clicked. */
-async function expandFolders(page: Page): Promise<void> {
-	const collapsed = page.locator('.nav-folder.is-collapsed > .nav-folder-title');
-	while (await collapsed.count()) await collapsed.first().click();
-}
-
-async function rightClick(page: Page, note: string): Promise<void> {
-	await page.locator(`.nav-file-title[data-path="${note}"]`).click({ button: 'right' });
-	await expect(page.locator('.menu')).toBeVisible();
-}
-
-/** Obsidian sometimes drops an Escape sent the moment a menu opens: press it until the menu closes. */
-async function closeMenu(page: Page): Promise<void> {
-	await expect(async () => {
-		await page.keyboard.press('Escape');
-		await expect(page.locator('.menu')).toBeHidden({ timeout: 1000 });
-	}).toPass();
 }
 
 const putToSleepItem = (page: Page) => page.locator('.menu .menu-item', { hasText: 'Put to sleep' });
@@ -93,7 +67,7 @@ test.describe('with the Sleeping folder inside the main notes folder', () => {
 		await settings.close();
 		await expect(panel).toContainText('3 lint issues in 3 notes');
 
-		await open(obsidian, 'main/Inbox/Idea.md');
+		await openAndFocus(obsidian, 'main/Inbox/Idea.md');
 		await obsidian.runCommand('Compass: Put to sleep');
 		await expect.poll(() => activePath(page)).toBe('main/Sleeping/Idea.md');
 		await expect(panel).toContainText('2 lint issues in 2 notes');
@@ -103,7 +77,7 @@ test.describe('with the Sleeping folder inside the main notes folder', () => {
 		await obsidian.screenshot('3-asleep-by-command');
 
 		// The link still opens the note.
-		await open(obsidian, 'Links.md');
+		await openAndFocus(obsidian, 'Links.md');
 		await page.locator('.workspace-leaf.mod-active .cm-hmd-internal-link').click({ modifiers: ['ControlOrMeta'] });
 		await expect.poll(() => activePath(page)).toBe('main/Sleeping/Idea.md');
 
@@ -113,7 +87,7 @@ test.describe('with the Sleeping folder inside the main notes folder', () => {
 		await page.getByRole('tab', { name: 'All notes' }).click();
 
 		await expandFolders(page);
-		await rightClick(page, 'main/Inbox/Second.md');
+		await rightClickNote(page, 'main/Inbox/Second.md');
 		await expect(putToSleepItem(page)).toBeVisible();
 		await obsidian.screenshot('4-put-to-sleep-in-menu');
 		await putToSleepItem(page).click();
@@ -123,7 +97,7 @@ test.describe('with the Sleeping folder inside the main notes folder', () => {
 
 		// Main notes and sleeping notes have no item.
 		for (const note of ['main/1a.md', 'main/Sleeping/Idea.md']) {
-			await rightClick(page, note);
+			await rightClickNote(page, note);
 			await expect(putToSleepItem(page)).toHaveCount(0);
 			await closeMenu(page);
 		}
@@ -163,7 +137,7 @@ test.describe('when Obsidian fails to update links', () => {
 			const { app } = window as unknown as ObsidianWindow;
 			if (app) app.fileManager.updateAllLinks = () => Promise.reject(new Error('disk full'));
 		});
-		await open(obsidian, 'Idea.md');
+		await openAndFocus(obsidian, 'Idea.md');
 		await obsidian.runCommand('Compass: Put to sleep');
 		await expect(
 			page.locator('.notice', { hasText: 'The note is asleep, but links to it may not be updated: disk full' }),
@@ -186,7 +160,7 @@ for (const [state, sleepingFolder, message] of [
 			const { page } = obsidian;
 			await expect(page.locator('.compass-status-bar')).toHaveText('1 issue');
 			await expectRefused(obsidian, 'Welcome.md', message);
-			await rightClick(page, 'Welcome.md');
+			await rightClickNote(page, 'Welcome.md');
 			await expect(putToSleepItem(page)).toHaveCount(0);
 		});
 	});

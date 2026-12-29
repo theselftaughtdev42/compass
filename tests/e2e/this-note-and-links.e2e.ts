@@ -1,5 +1,6 @@
 import { ObsidianWindow } from './support/obsidian';
 import { expect, test } from './support/fixtures';
+import { activePath } from './support/steps';
 
 test.use({ launch: { vault: 'basic', settings: { mainNotesFolder: 'main' } } });
 
@@ -8,7 +9,6 @@ test('This note follows the active note, note links open notes, and a deleted no
 }) => {
 	const { page } = obsidian;
 	const panel = page.locator('.compass-lint-panel');
-	const activePath = () => page.evaluate(() => (window as unknown as ObsidianWindow).app?.workspace.getActiveFile()?.path);
 	const noteLink = (name: string) => panel.locator('a.internal-link', { hasText: new RegExp(`^${name}$`) });
 	const thisNote = page.getByRole('tab', { name: 'This note' });
 	const allNotes = page.getByRole('tab', { name: 'All notes' });
@@ -21,7 +21,7 @@ test('This note follows the active note, note links open notes, and a deleted no
 
 	// The note link in the group header opens the note.
 	await noteLink('1b').first().click();
-	await expect.poll(activePath).toBe('main/1b.md');
+	await expect.poll(() => activePath(page)).toBe('main/1b.md');
 
 	await thisNote.click();
 	await expect(panel.locator('.compass-lint-scope')).toHaveText('1b');
@@ -31,7 +31,7 @@ test('This note follows the active note, note links open notes, and a deleted no
 
 	// The link in the issue opens the note it names, and This note follows it.
 	await noteLink('1a').click();
-	await expect.poll(activePath).toBe('main/1a.md');
+	await expect.poll(() => activePath(page)).toBe('main/1a.md');
 	await expect(panel.locator('.compass-lint-scope')).toHaveText('1a');
 	await expect(panel).toContainText('No lint issues');
 	await obsidian.screenshot('2-this-note-1a');

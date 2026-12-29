@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
 import type { Obsidian } from './support/fixtures';
+import { toggleSimilarNotes } from './support/steps';
 import { fingerprint } from '../../src/similar-notes/note-text';
 
 /** A made-up key, unlike anything else in the vault. */
@@ -30,13 +31,6 @@ async function openTab(obsidian: Obsidian): Promise<void> {
 		await obsidian.page.waitForTimeout(200);
 		await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 500 });
 	}).toPass();
-}
-
-/** Clicks **Find similar notes** in Settings, turning it on or off. */
-async function toggle(obsidian: Obsidian): Promise<void> {
-	const settings = await obsidian.openSettings('Compass');
-	await settings.setting('Find similar notes').locator('.checkbox-container').click();
-	await settings.close();
 }
 
 /** Past the second a re-lint waits, and long enough for a request that shouldn't be made to arrive. */
@@ -100,10 +94,10 @@ test.describe('with clean main notes', () => {
 		]);
 		for (const content of indexFiles(vaultPath)) expect(content).not.toContain(KEY);
 
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await expect(page.getByRole('tab', { name: 'Similar notes' })).toHaveCount(0);
 		expect(indexFiles(vaultPath)).toHaveLength(1);
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Ready: 6 notes');
 
@@ -269,14 +263,14 @@ test.describe('with notes that take several requests', () => {
 		expect(voyage.requests.length).toBeGreaterThan(2);
 
 		// Start again from nothing, holding the answers after the first.
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await page.evaluate(async () => {
 			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
 			await vault.delete(vault.getFolderByPath('compass-embeddings'), true);
 		});
 		voyage.requests.length = 0;
 		voyage.hold();
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await openTab(obsidian);
 		await expect(panel(page)).toHaveText('Preparing your notes: 0 of 6');
 		await expect.poll(() => voyage.requests.length).toBe(1);
@@ -303,16 +297,16 @@ test.describe('with notes that take several requests', () => {
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Ready: 6 notes');
 		// New text for every long note, so there is more to send.
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await page.evaluate(async (names) => {
 			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
 			for (const name of names) await vault.adapter.write(name, 'New'.repeat(8000) + name);
 		}, Object.keys(LONG));
 		voyage.requests.length = 0;
 		voyage.hold();
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await expect.poll(() => voyage.requests.length).toBe(1);
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		voyage.release();
 		await wait(page);
 		expect(voyage.requests).toHaveLength(1);
@@ -338,7 +332,7 @@ test.describe('when the index files fail to save', () => {
 		const { page, vaultPath } = obsidian;
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Ready: 3 notes');
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await page.evaluate(async () => {
 			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
 			await vault.delete(vault.getFolderByPath('compass-embeddings'), true);
@@ -346,7 +340,7 @@ test.describe('when the index files fail to save', () => {
 			vault.create = () => Promise.reject(new Error('locked'));
 		});
 		voyage.requests.length = 0;
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Preparing your notes has stopped.');
 		expect(voyage.texts()).toHaveLength(3);
@@ -355,8 +349,8 @@ test.describe('when the index files fail to save', () => {
 		await page.evaluate(() => {
 			delete (window as unknown as { app: { vault: FolderVault } }).app.vault.create;
 		});
-		await toggle(obsidian);
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await openTab(obsidian);
 		await expect(panel(page)).toContainText('Ready: 3 notes');
 		expect(voyage.texts()).toHaveLength(3);
@@ -400,7 +394,7 @@ test.describe('when Voyage rejects the key', () => {
 		const { page, vaultPath } = obsidian;
 		voyage.status = 401;
 		// The first try, as Obsidian starts, may have been answered already: start again without what it saved.
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await page.evaluate(async () => {
 			const { vault } = (window as unknown as { app: { vault: FolderVault } }).app;
 			const folder = vault.getFolderByPath('compass-embeddings');
@@ -410,7 +404,7 @@ test.describe('when Voyage rejects the key', () => {
 		const notice = page.locator('.notice', { hasText: 'Similar notes: Preparing your notes has stopped. Voyage rejected your key.' });
 		// Answered only once Settings is closed, as a notice shows in the window in use.
 		voyage.hold();
-		await toggle(obsidian);
+		await toggleSimilarNotes(obsidian);
 		await expect.poll(() => voyage.requests.length).toBe(1);
 		voyage.release();
 		await expect(notice).toHaveCount(1);
